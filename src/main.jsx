@@ -1,27 +1,25 @@
 import {useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Package,UsersRound,Settings2,Download,ScanLine,Printer,ContactRound,ArrowUpRight,ShieldCheck,Share2,Plus,ChevronRight,Search,ArrowRight,Send,UserRoundPlus} from 'lucide-react';
+import {Package,UsersRound,Settings2,Download,ScanLine,Printer,ContactRound,ArrowUpRight,ShieldCheck,CirclePlay,Share2,Plus,ChevronRight,Search,ArrowRight,Send,UserRoundPlus} from 'lucide-react';
 import {loadState,saveState} from './store';
-import {newId,blankAddress} from './model';
+import {newId} from './model';
 import {ContactEditor,ParcelEditor,Detail} from './Forms';
 import {Data} from './Data';
 import {Scanner} from './Scanner';
 import {Preview} from './Preview';
-import {statuses,day,today,person,locationOf,statusLabel,normalize,Dialog,Install,Confirm} from './common';
+import {statuses,day,person,locationOf,statusLabel,normalize,Dialog,Install,Confirm} from './common';
 import './style.css';
+import {Tutorial,sample as example} from './Tutorial';
 
 const android=location.hostname==='appassets.androidplatform.net';
 const navigation=[['parcels','Colis',Package],['clients','Destinataires',UsersRound],['data','Données',Settings2]];
 const TITLES={parcels:'Mes colis',clients:'Destinataires',data:'Données et réglages'};
 const APP='/colispret/',NO_SENDER=Object.freeze({});
-function example(){
- return {id:newId(),ref:'EXEMPLE-01',order:'ESSAI',createdAt:new Date().toISOString(),date:today(),recipient:{...blankAddress(),name:'Camille Exemple',address:'12 rue de la Démonstration',postalCode:'69001',city:'Lyon'},clientId:'',carrier:'',tracking:'',weight:1.5,items:[{name:'Carnet de voyage',sku:'ESSAI',quantity:1}],notes:'',status:'ready'};
-}
-function Shell({tab,go,open,installed}){
+function Shell({tab,go,open,installed,launch}){
  return <aside>
   <div className="brand"><img src={APP+'logo.svg'} width="42" height="42" alt=""/>ColisPrêt</div>
   <nav aria-label="Navigation principale">{navigation.map(([k,label,Icon])=><button key={k} aria-current={k===tab?'page':undefined} onClick={()=>go(k)}><Icon/>{label}</button>)}</nav>
-  <div className="aside-end"><button className="install" onClick={()=>open({type:'install'})}>{installed?<Share2/>:<Download/>}{installed?'Partager':'Installer'}<ArrowUpRight/></button><small>Créé par Samir Medjaher</small></div>
+  <div className="aside-end"><button type="button" className="btn try-launch" aria-label="Essai guidé" onClick={launch}><CirclePlay/><span className="try-label">Essai <span>guidé</span></span></button><button className="install" onClick={()=>open({type:'install'})}>{installed?<Share2/>:<Download/>}{installed?'Partager':'Installer'}<ArrowUpRight/></button><small>Créé par Samir Medjaher</small></div>
  </aside>
 }
 function Empty({open,go,preview,clients}){
@@ -81,19 +79,43 @@ function Catalogue({tab,state,open,preview,go}){
 function App(){
  const [state,update]=useState(null), [error,fail]=useState(''),[tab,setTab]=useState('parcels'), [modal,open]=useState(location.hash==='#installer'?{type:'install'}:null);
  const [sheets,print]=useState(null),[notice,say]=useState(''),[prompt,setPrompt]=useState(null),[installed,install]=useState(android||matchMedia('(display-mode: standalone)').matches||!!navigator.standalone);
- const timer=useRef(),heading=useRef();
+ const timer=useRef(),heading=useRef(),lastFocus=useRef(),scroll=useRef(0);
+ const [tutorial,guide]=useState(location.hash==='#demo');
+ function launch(){
+  if(document.querySelector('dialog[open],.cp-preview-active,[data-guide]'))return;
+  lastFocus.current=document.activeElement;scroll.current=window.scrollY;
+  if(location.hash!=='#demo')history.replaceState(null,'',location.pathname+'#demo');
+  guide(true);
+ }
+ function exitGuide(create=false){
+  if(location.hash==='#demo')history.replaceState(null,'',location.pathname);
+  guide(false);
+  if(create){go('parcels');open({type:'new'})}
+  else requestAnimationFrame(()=>{
+    window.scrollTo(0,scroll.current);
+    const el=lastFocus.current;
+    (el?.isConnected&&el!==document.body?el:heading.current)?.focus({preventScroll:true});
+  });
+ }
+ useEffect(()=>{
+  if(!state&&!tutorial&&!error)loadState().then(update).catch(e=>fail(e.message));
+ },[tutorial,state,error]);
  function notify(text){say(text);clearTimeout(timer.current);timer.current=setTimeout(()=>say(''),5500)}
  useEffect(()=>{
-  loadState().then(update).catch(e=>fail(e.message));
   function offer(e){e.preventDefault();setPrompt(e)}
   function done(){install(true);setPrompt(null)}
-  function shortcut(){if(location.hash==='#installer'){open({type:'install'});history.replaceState(null,'',location.pathname)}}
+  function shortcut(){
+   if(document.querySelector('dialog[open],.cp-preview-active'))return;
+   if(location.hash==='#demo')launch();
+   else if(location.hash==='#installer'){guide(false);open({type:'install'});history.replaceState(null,'',location.pathname)}
+   else if(document.querySelector('[data-guide]'))guide(false);
+  }
   function goBack(event){
    const dialog=document.querySelector('dialog[open]');
    if(dialog){
     event.preventDefault();
     dialog.dispatchEvent(new Event('cancel',{cancelable:true}));
-   }else if(document.body.classList.contains('cp-preview-active')){
+   }else if(document.body.classList.contains('cp-preview-active')||document.querySelector('[data-guide]')){
     event.preventDefault();
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}));
    }
@@ -110,7 +132,9 @@ function App(){
  function close(){open(null)}
  function go(t){setTab(t);window.scrollTo(0,0);requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}))}
  function preview(parcels,demo=false,initialFormat='a4'){close();print({parcels,demo,initialFormat});window.scrollTo(0,0)}
- if(error)return <main className="body flow"><h1>Stockage indisponible</h1><p role="alert">{error}</p><p>Vérifiez que le stockage de ce site est autorisé. Conservez vos données locales.</p><button className="btn primary" onClick={()=>location.reload()}>Réessayer</button></main>;
+ const guideView=tutorial?<Tutorial exit={exitGuide}/>:null;
+ if(tutorial&&!state)return <>{guideView}{notice&&<div role="status" className="toast">{notice}</div>}</>;
+ if(error)return <main className="body flow"><h1>Stockage indisponible</h1><p role="alert">{error}</p><p>Vérifiez que le stockage de ce site est autorisé. Conservez vos données locales.</p><button className="btn primary" onClick={()=>location.reload()}>Réessayer</button><button className="btn secondary" onClick={launch}>Essai guidé</button></main>;
  if(!state)return <p className="body" role="status">Ouverture de ColisPrêt…</p>;
  if(sheets)return <><Preview initialFormat={sheets.initialFormat} demo={sheets.demo} parcels={sheets.parcels} sender={sheets.demo||!person(state.sender)?NO_SENDER:state.sender} close={()=>{print(null);go(tab)}}/>{notice&&<div role="status" className="toast">{notice}</div>}</>;
  const props={state,open,save,close,notify,preview};
@@ -122,9 +146,11 @@ function App(){
  }
  const hasData=tab==='parcels'?state.parcels.length:state.clients.length;
  return <>
+  {guideView}
+  <div hidden={tutorial}>
   <a className="skip" href="#contenu">Aller au contenu</a>
   <div className="shell">
-   <Shell {...{tab,go,open,installed}}/>
+   <Shell {...{tab,go,open,installed,launch}}/>
    <main className="main" id="contenu">
     <header>
      <div><p className="eyebrow">{tab==='parcels'?'Expéditions':tab==='clients'?'Carnet d’adresses':'Préférences'}</p><h1 ref={heading} tabIndex={-1}>{TITLES[tab]}</h1></div>
@@ -135,6 +161,7 @@ function App(){
     </header>
     {tab==='data'?<Data {...props}/>:<Catalogue key={tab} tab={tab} go={go} {...props}/>}
    </main>
+  </div>
   </div>
   {notice&&<div role="status" className="toast">{notice}</div>}
   {['new','duplicate','edit'].includes(t)&&<ParcelEditor key={t} {...props} {...modal} duplicate={t==='duplicate'}/>}

@@ -1,0 +1,109 @@
+.try-top,.try-row,.try-end,.try-people,.try-actions,.try-formats,.try-slots{display:flex;align-items:center;gap:12px}
+.try-top,.try-row,.try-end{justify-content:space-between}
+.try-top{background:var(--ink);color:#fff;padding:calc(16px + env(safe-area-inset-top)) max(24px,calc((100vw - 1140px)/2)) 16px}
+.try-top .brand{font-size:1.28rem;padding:0}
+.try-top .btn,.tutorial .try-top .btn:hover{color:white;background:#29484b}
+#root .try-top button:focus-visible{outline-color:#ffb582}
+.try-wrap{max-width:1188px;margin:auto;padding:clamp(28px,4.4vw,60px) 24px;display:grid;grid-template-columns:1fr 1fr;gap:32px clamp(36px,6vw,86px)}
+.try-settings,.try-view{min-width:0}
+#root .try-settings>h1{font-size:clamp(2rem,3.8vw,3rem);line-height:1.06;letter-spacing:-.043em;margin:12px 0 15px;outline:none}
+.try-lead,.try-help,.try-note,.try-caption{color:var(--muted)}
+.try-lead{max-width:46ch}
+#root .try-settings fieldset{margin-top:24px}
+.try-settings legend,.try-position{padding:0;font-size:1rem;font-weight:650;letter-spacing:-.025em;margin-bottom:12px}
+.try-settings legend>span{display:inline-grid;place-items:center;vertical-align:1px;width:26px;height:26px;border-radius:20px;background:#dce7e1;color:#214348;font-size:.83rem;margin-right:10px}
+.try-people button,.try-formats button,.try-slots button{flex:1;align-self:stretch;background:white;border-radius:13px;border:1px solid #becac6;padding:14px;text-align:left;position:relative;font-size:.93rem;line-height:1.4;min-height:44px}
+.try-people button{padding-right:36px}
+.try-people button svg,.try-formats button>svg:last-child{position:absolute;right:11px;top:14px;stroke-width:3}
+.try-settings button[aria-pressed=true]{background:#fff1e5;color:#8f2c07;border-color:#ac4017;box-shadow:inset 0 0 0 1px #ac4017}
+.try-settings button[aria-pressed=false]:hover{border-color:var(--ink)}
+.try-formats{gap:9px}
+.try-formats button{display:flex;flex-direction:column;gap:10px;padding:13px 10px}
+.try-formats button small{color:#535f5d}
+#root .try-formats small{font-size:.77rem}
+.try-settings legend.try-position{font-size:.9rem}
+.try-slots{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.try-slots button{display:flex;gap:8px;align-items:center;font-size:.82rem;padding:9px 10px}
+.try-slot{width:18px;height:20px;border:1px solid;display:inline-block;position:relative;flex-shrink:0;background:linear-gradient(to bottom,transparent 46%,currentColor 46% 52%,transparent 52%),linear-gradient(to right,transparent 46%,currentColor 46% 52%,transparent 52%)}
+.try-slot:before{content:'';position:absolute;inset:0 auto auto 0;background:currentColor;width:50%;height:50%}
+.try-slot.pos1:before,.try-slot.pos3:before{left:50%}
+.try-slot.pos2:before,.try-slot.pos3:before{top:50%}
+#root .try-help{font-size:.875rem;line-height:1.5;margin:16px 0 22px;min-height:2.62em}
+.try-actions{flex-wrap:wrap}
+.try-actions .btn{flex:1 auto;padding-inline:12px;min-height:51px}
+.try-view{align-self:start;position:sticky;top:20px;background:#eaf0ec;border:1px solid #dae2dc;border-radius:22px;padding:16px 24px 24px}
+.try-row h2{font-size:1.2rem}
+.try-row .btn{font-size:.85rem;padding:7px 0}
+.try-paper{height:clamp(355px,55vh,548px);position:relative;margin:20px 0}
+.try-paper>p{position:absolute;inset:45% 0 auto;text-align:center}
+.try-fit{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center}
+.try-fit .cp-print-root{margin:0;padding:0;border-radius:2px;box-shadow:0 12px 26px #173a3027;overflow-wrap:normal;letter-spacing:normal}
+.try-fit .cp-sheet{margin:0}
+.try-caption{font-size:.88rem}
+.try-note{font-size:.84rem;line-height:1.5}
+.try-end{border-top:1px solid var(--line);padding-top:12px;grid-column:1/-1;flex-wrap:wrap}
+.try-end .btn{padding-inline:0;color:#34585a}
+.try-copy input{width:100%}
+.try-launch{background:#ffdebe;color:#70290b;border-radius:12px;padding:0 16px;justify-content:flex-start}
+.try-launch svg{width:20px}
+aside .try-launch:hover{background:#ffd3a8;color:#70290b}
+@media(min-width:921px){.try-launch{margin-bottom:4px}}
+@media(max-width:920px){
+ .aside-end{display:flex;gap:10px;align-items:center}
+ .try-launch{padding:8px 10px;font-size:.83rem;min-height:44px;gap:7px}
+ .try-wrap{gap:20px;grid-template-columns:1.08fr 1fr;padding:24px 18px}
+ .try-view{padding:10px 14px 18px}
+ .try-people button{padding:12px 10px}
+ .try-people button svg{position:static;display:inline-block;margin-left:4px}
+ .try-people button small{display:inline!important}
+ .try-people button strong{display:block}
+ #root .try-settings fieldset{margin-top:18px}
+}
+@media(max-width:745px){
+ .try-top{padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+ .try-top .brand{font-size:1.13rem;gap:8px}
+ .try-top .btn{font-size:.84rem;gap:7px;padding:9px 12px}
+ .try-wrap{display:block;max-width:535px;padding:22px 16px calc(105px + env(safe-area-inset-bottom))}
+ #root .try-settings>h1{font-size:clamp(1.48rem,6.45vw,2rem);margin:7px 0 9px}
+ .try-lead{font-size:.875rem}
+ .try-settings legend{font-size:.94rem;margin-bottom:8px}
+ .try-people,.try-formats{gap:7px}
+ .try-people button{font-size:.87rem;padding:9px}
+ .try-people svg{width:14px;height:14px}
+ .try-people button small{font-size:.77rem!important}
+ .try-formats button{font-size:.82rem;padding:10px 8px;gap:6px}
+ .try-formats button>svg:last-child{top:10px;right:9px}
+ .try-formats button small{display:none!important}
+ .try-settings .try-actions{position:fixed;inset:auto 0 0;z-index:5;gap:7px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#fff;box-shadow:0 -4px 14px #14363512;flex-wrap:nowrap}
+ .try-actions .btn{font-size:.855rem;min-height:50px;padding:8px;gap:6px;flex:1;align-self:stretch}
+ .try-actions .btn svg{width:18px}
+ #root .try-help{margin:11px 0 15px;font-size:.82rem}
+ .try-view{position:static;border-radius:16px}
+ .try-paper{height:390px;margin:12px 0 20px}
+ .try-row .btn{min-height:40px}
+ .try-row h2{font-size:1.1rem}
+ .try-caption{font-size:.82rem}
+ .try-end{gap:6px;justify-content:center;margin-top:18px}
+ .try-end .btn{font-size:.86rem}
+}
+@media(max-width:510px){
+ .aside-end{gap:8px}
+ .aside-end .install{font-size:.8rem;padding:0}
+ .try-launch{font-size:.8rem;padding:8px 9px}
+ aside{gap:7px;padding-inline:15px}
+ .brand{font-size:1.09rem;gap:7px}
+ .brand img{width:31px;height:31px}
+ .aside-end .install svg{width:17px}
+}
+@media(max-width:400px){
+ .try-launch .try-label span{display:none}
+ .aside-end .install svg{display:none}
+ #root .tutorial .try-wrap{padding-inline:12px}
+ .try-top .brand{font-size:1rem}
+ .try-top .btn{padding-inline:8px}
+ .try-actions .btn{font-size:.81rem}
+}
+@media(max-height:500px){
+ .try-settings .try-actions{position:static;padding:0;box-shadow:none;background:none;flex-wrap:wrap;margin-bottom:20px}
+ .try-view{position:static}
+}

@@ -36,6 +36,7 @@ jobs:
           npm run preview -- --host 127.0.0.1 --port 35982 --strictPort &
           for n in {1..30}; do curl -fsS http://127.0.0.1:35982/colispret/ >/dev/null && break || sleep 1; done
           npm run test:ui
+          node tests/tutorial.mjs
           node tests/data-ui.mjs
       - uses: actions/configure-pages@v6
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

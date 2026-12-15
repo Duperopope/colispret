@@ -68,7 +68,7 @@ export function Data({state,save,open,notify}){
    <section className="box flow" aria-labelledby="data-share"><h2 id="data-share"><MonitorSmartphone aria-hidden="true"/>Installer et partager</h2>
     <p>Retrouvez ColisPrêt sur ordinateur, tablette ou téléphone et faites découvrir l’application autour de vous.</p>
     <div className="row"><button className="btn secondary" disabled={busy} onClick={()=>open({type:'install'})}>Installer ou partager ColisPrêt</button></div>
-    <p>ColisPrêt 1.0.0 · Une application conçue par <strong>Samir Medjaher</strong>.</p>
+    <p>ColisPrêt 1.1.0 · Une application conçue par <strong>Samir Medjaher</strong>.</p>
     <div className="row"><button className="btn secondary" disabled={busy} onClick={()=>run(async()=>{
       const {default:notices}=await import('../THIRD_PARTY_NOTICES.md?raw');
       show({type:'licenses',notices});

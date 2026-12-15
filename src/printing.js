@@ -92,7 +92,7 @@ export async function preparePrint({parcels,sender,format,offset=0}){
         const blank=index<offset;
         const slot=el('div','cp-slot'+(blank?' cp-slot-blank':''));
         if(!blank)slot.append(label(shipments[index-offset],from,urls[index-offset]));
-        else slot.setAttribute('aria-label','Emplacement déjà utilisé, laissé vide');
+        else {slot.setAttribute('role','group');slot.setAttribute('aria-label','Emplacement déjà utilisé, laissé vide');}
         page.append(slot);
       }
     }else shipments.forEach((p,i)=>{if(format==='thermal')root.append(append(sheet('thermal'),label(p,from,urls[i])));else root.append(...slip(p,from,urls[i]));});

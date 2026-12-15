@@ -5,8 +5,8 @@ import {native} from './common.jsx';
 import './Preview.css';
 
 const formats=[['a4','Étiquettes A4 · 4 par page'],['thermal','Étiquettes thermiques · 100 × 150 mm'],['slip','Bons de livraison · A4'],['manifest','Liste de remise groupée · A4']];
-export function Preview({parcels,sender,close,initialFormat='a4',demo=false}){
- const [format,setFormat]=useState(initialFormat),[offset,setOffset]=useState(0),[attempt,setAttempt]=useState(0);
+export function Preview({parcels,sender,close,initialFormat='a4',initialOffset=0,demo=false}){
+ const [format,setFormat]=useState(initialFormat),[offset,setOffset]=useState(initialOffset),[attempt,setAttempt]=useState(0);
  const [state,setState]=useState({loading:true,pages:0,error:''});
  const toolbar=useRef(null),back=useRef(null),documentRoot=useRef(null),closeRef=useRef(close);
  closeRef.current=close;

@@ -6,6 +6,19 @@
 
 ![Présentation de ColisPrêt](public/preview.png)
 
+<a id="demo"></a>
+## Imprimer votre première étiquette
+
+[Essayer avec un colis fictif](https://duperopope.github.io/colispret/#demo) · [Installer ColisPrêt](https://duperopope.github.io/colispret/#installer)
+
+1. Sélectionnez **Sacha Démo**. Son adresse à Nantes remplace celle de Camille dans l’aperçu.
+2. Choisissez **Planche A4** puis **En bas à droite**. L’étiquette se place dans le dernier emplacement de la feuille. Les trois autres restent vierges.
+3. Ouvrez **Aperçu et impression**. Vous pouvez changer le format ou enregistrer un PDF si votre appareil le propose.
+
+Vous souhaitez faire votre premier envoi ? **Créer mon colis** ouvre une fiche vierge. **Quitter l’essai** revient à l’outil. Le bouton **Essai guidé** permet de recommencer. Sur un petit écran, cherchez **Essai** en haut de la page.
+
+Le lien partagé mène uniquement à l’exemple. L’ouverture directe de l’essai n’accède pas à votre carnet local. Les coordonnées fictives et leur QR ne créent aucune fiche. Les documents ne sont pas affranchis.
+
 ## Préparer et retrouver ses envois
 
 - Carnet de destinataires et coordonnées de l’expéditeur.
@@ -106,6 +119,7 @@ Après démarrage du preview local :
 ```sh
 npm run test:ui
 node tests/data-ui.mjs
+node tests/tutorial.mjs
 ```
 
 Les tests PDF nécessitent Poppler (pdfinfo, pdftotext et pdftoppm). Les tests navigateur requièrent Chromium pour Playwright (`npx playwright install chromium` si absent). Les tests automatisés utilisent des données fictives ; ils ne prouvent ni le bon fonctionnement d’un modèle d’imprimante ni une validation native Android sur appareil. Consultez les tests et les rapports de la révision distribuée pour connaître les contrôles effectivement exécutés.

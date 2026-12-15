@@ -56,6 +56,10 @@ Les éventuels services workers web doivent rester optionnels : la coque les blo
 - Sauvegarde système désactivée (`allowBackup=false`, `fullBackupContent=false`). Aucun nom, contenu client ou URI sélectionnée n’est journalisé par la coque. Les fichiers d’export restent seulement en mémoire pendant le dialogue et sont libérés après l’écriture ou l’annulation.
 - Le SAF demande des documents locaux via `EXTRA_LOCAL_ONLY`. Les fournisseurs système restent responsables de respecter cette indication ; choisir un emplacement local pour conserver les données hors cloud. Impression et navigateur sont déclenchés explicitement dans des applications/services système choisis par l’utilisateur.
 
+## Vérifier la mise à jour 1.1.0
+
+L’édition 1.1.0 utilise le même identifiant d’application, avec un code de version 2. Avant une mise à jour, sauvegardez votre carnet. Installez l’APK signé par-dessus la version précédente. Vérifiez la présence de vos fiches, puis ouvrez **Essai**. Sélectionnez Sacha et la planche A4. Utilisez Retour pour quitter. Aucune adresse de cet exemple ne doit apparaître parmi vos destinataires.
+
 ## Vérification réalisée et limites
 
 Compilation réelle SDK 35 / JDK 25, génération DEX, signature de test v2/v3 et alignement APK vérifiés. Tests JVM exécutés sur la politique des URL (origine trompeuse, identifiants dans l’URL, traversée encodée, schémas externes, URL avec paramètres), noms de fichiers ; tests Node sur origine/fenêtre principale/activation utilisateur/limite et messages du pont. Contrôles manifeste et CSP exécutés. Le mini site propose des essais d’impression, SAF et IndexedDB sans données personnelles.
@@ -69,7 +73,7 @@ Le 15 décembre 2026, la version signée 1.0.0 a aussi été installée et utili
 - Pont d’export : dialogue SAF, sauvegarde chiffrée enregistrée, récupérée puis déchiffrée et vérifiée ; le colis et le destinataire attendus sont présents.
 - Import : ouverture du sélecteur SAF, sélection de cette sauvegarde et présentation du dialogue de déchiffrement dans l’application.
 
-La dernière version signée contrôlée porte l’empreinte SHA-256 `4658ab92182bcc68b8eb1e2cd8bd2ab32ae369f389c2225c845b4c1adabcc7f5`. Les essais n’utilisent aucune donnée réelle. Aucun appareil ou service utilisateur existant n’a été piloté.
+La version 1.0.0 de référence porte l’empreinte SHA-256 `4658ab92182bcc68b8eb1e2cd8bd2ab32ae369f389c2225c845b4c1adabcc7f5`. Les essais n’utilisent aucune donnée réelle. Aucun appareil ou service utilisateur existant n’a été piloté.
 
 Restent non vérifiés : imprimante physique, pilotes et formats thermiques réels, modèles Android et versions 8 à 14, lecteurs d’écran Android et fonctionnement à très grande taille de données. Le PDF généré par Android WebView n’est pas balisé pour les lecteurs d’écran. L’essai émulé ne remplace pas ces contrôles sur matériel réel.
 
