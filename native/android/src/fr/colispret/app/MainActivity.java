@@ -7,6 +7,8 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
+import android.window.OnBackInvokedDispatcher;
 import android.print.PrintAttributes;
 import android.print.PrintJob;
 import android.print.PrintManager;
@@ -35,6 +37,7 @@ public final class MainActivity extends Activity {
     private byte[] pendingExport;
     private boolean busy;
     private boolean destroyed;
+    private boolean backPending;
     private PrintJob printJob;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
@@ -117,6 +120,10 @@ public final class MainActivity extends Activity {
             @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) { callback.invoke(origin, false, false); }
         });
         web.setDownloadListener((url, agent, disposition, mime, size) -> notice("Utilisez le bouton Exporter de ColisPrêt."));
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
         web.loadUrl(HOME);
     }
 
@@ -238,6 +245,16 @@ public final class MainActivity extends Activity {
         while ((n=input.read(buffer))!=-1) out.write(buffer,0,n); return out.toByteArray();
     }
     private void closePort() { if (port != null) { port.close(); port = null; } }
+    @Override public void onBackPressed() { handleBack(); }
+    private void handleBack() {
+        if (backPending || destroyed) return;
+        if (web == null || !LocalPolicy.localPage(web.getUrl())) { super.onBackPressed(); return; }
+        backPending = true;
+        web.evaluateJavascript("window.dispatchEvent(new Event('colispret-native-back',{cancelable:true}))", value -> {
+            backPending = false;
+            if (!destroyed && !"false".equals(value)) MainActivity.super.onBackPressed();
+        });
+    }
     @Override protected void onDestroy() {
         destroyed = true; closePort(); pendingExport = null;
         if (chooser != null) { chooser.onReceiveValue(null); chooser = null; }

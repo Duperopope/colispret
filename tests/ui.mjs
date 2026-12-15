@@ -16,6 +16,7 @@ try{
   p.on('request',r=>{if(/^https?:/.test(r.url())&&(!r.url().startsWith(base)||r.method()!=='GET'||r.url().includes('?')))errors.push('Requête imprévue '+r.url())});
   const btn=name=>p.getByRole('button',{name,exact:true});
   const click=name=>btn(name).click();
+  const nativeBack=()=>p.evaluate(()=>window.dispatchEvent(new Event('colispret-native-back',{cancelable:true})));
   const field=(name,value)=>p.locator('[name="'+name+'"]').fill(value);
   async function check(name){
    await p.evaluate(()=>document.fonts.ready);
@@ -30,10 +31,16 @@ try{
   }
   await p.goto(base+'#installer');
   await p.getByRole('dialog',{name:'Installation et partage'}).waitFor();
-  await check('installer');await p.keyboard.press('Escape');
+  await check('installer');
+  if(width===390)assert.equal(await nativeBack(),false);
+  else await p.keyboard.press('Escape');
+  await p.getByRole('dialog').waitFor({state:'detached'});
+  assert.equal(await nativeBack(),true);
   await p.getByText('Du premier colis à l’étiquette.').waitFor();
   await check('accueil');await click('Voir un exemple');
-  await p.locator('.cp-sheet').first().waitFor();await click('Retour');
+  await p.locator('.cp-slip').first().waitFor();
+  if(width===390)assert.equal(await nativeBack(),false);
+  else await click('Retour');
   await click('Nouveau colis');await check('saisie');
   for(const [k,v] of Object.entries({name:'Amel Exemple',address:'13 allée des Essais',postalCode:'69007',city:'Lyon',weight:'1.275',order:'ESSAI-07',tracking:'SUIVI-22',carrier:'Test'}))await field(k,v);
   await click('Ajouter un article');await field('itemName','Tapis en coton');await field('quantity','2');await p.locator('textarea').fill('note confidentielle');
@@ -70,6 +77,10 @@ try{
   await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
   await context.setOffline(true);await p.reload();await p.locator('.records li').first().waitFor();
   assert.equal(await p.locator('.records li').count(),2);
+  await click('Données');await click('Crédits et licences');
+  await p.locator('dialog .licenses').waitFor();
+  assert.match(await p.locator('dialog .licenses').innerText(),/OFL-1.1/);
+  await click('Fermer');await click('Colis');
   await click('Scanner');await p.locator('#cp-scan-reference').fill('cp-000002');await click('Retrouver');await click('Supprimer');await click('Supprimer');
   await p.locator('.records li').nth(1).waitFor({state:'detached'});
   assert.equal(await p.locator('.records li').count(),1);

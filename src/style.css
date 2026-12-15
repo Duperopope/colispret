@@ -216,3 +216,5 @@ dt{font-weight:600;margin-top:8px}
 #root .body .apk{display:block;margin:10px 0}
 #root .cp-preview-toolbar .btn{white-space:normal}
 @media (max-width:380px){.cp-preview-topline>.btn{padding-inline:6px}}
+
+.licenses{white-space:pre-wrap;overflow-wrap:anywhere;font:400 .9rem/1.6 Inter,sans-serif}

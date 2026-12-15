@@ -41,6 +41,8 @@ Base64 sans préfixe `data:` ; préparer le contenu avant le clic si l’encodag
 
 `print(title)` imprime le DOM actuel : préparer l’étiquette dans la page et définir les styles `@media print` **avant** l’appel. `opened` indique seulement que le dialogue Android s’est ouvert. Ne pas supprimer le contenu à imprimer à réception de cet événement. Un seul travail d’impression est autorisé à la fois. Les formats proposés sont A4, 100 × 150 mm et 80 × 150 mm. Les dimensions demandées restent soumises au service d’impression et au pilote sélectionnés ; la coque ne pilote pas directement Bluetooth/USB ni les langages ZPL/ESC-POS. L’utilisateur peut choisir « Enregistrer au format PDF » si disponible. Les propriétés CSS `@page`, pagination et marges dépendent des limites de WebView ; le format natif doit être choisi dans le dialogue.
 
+Le retour système Android émet `window.dispatchEvent(new Event('colispret-native-back', {cancelable: true}))`. L’interface appelle `event.preventDefault()` lorsqu’elle ferme une modale ou quitte l’aperçu. Sans interception, le comportement Android normal s’applique. Le pont prend en charge les mécanismes de retour Android 8 à 12 et Android 13 ou ultérieur ; le comportement réel a été contrôlé sous Android 15.
+
 Les imports utilisent les éléments standards `<input type="file">`, traduits en `ACTION_OPEN_DOCUMENT`, MIME et sélection multiple inclus. Les URI non `content:` sont rejetées. `capture` ne lance pas une caméra et aucune permission caméra n’est demandée : une image existante peut être choisie. Pas de partage natif dans cette version.
 
 Les éventuels services workers web doivent rester optionnels : la coque les bloque et fournit elle-même tous les fichiers hors ligne. L’application ne doit pas dépendre d’un service externe, d’un iframe, d’un worker ou d’un script inline pour sa fonction principale.
@@ -58,7 +60,18 @@ Les éventuels services workers web doivent rester optionnels : la coque les blo
 
 Compilation réelle SDK 35 / JDK 25, génération DEX, signature de test v2/v3 et alignement APK vérifiés. Tests JVM exécutés sur la politique des URL (origine trompeuse, identifiants dans l’URL, traversée encodée, schémas externes, URL avec paramètres), noms de fichiers ; tests Node sur origine/fenêtre principale/activation utilisateur/limite et messages du pont. Contrôles manifeste et CSP exécutés. Le mini site propose des essais d’impression, SAF et IndexedDB sans données personnelles.
 
-Aucun appareil ni émulateur n’a été utilisé. L’impression physique, les marges réelles, les dialogues SAF, l’injection effective du canal dans Android System WebView, les encarts système Android 15 et la persistance après arrêt du processus doivent être contrôlés sur appareil avant de qualifier cette version pour distribution. Un APK de test compilé n’est pas une validation de ces comportements.
+Le 15 décembre 2026, la version signée 1.0.0 a aussi été installée et utilisée dans un émulateur Android 15 neuf, sans affichage sur le bureau, avec stockage, réseau et adb isolés, sans accès aux appareils USB ni au GPU de l’utilisateur. Vérifications réalisées :
+
+- Affichage mobile à 320 × 640, boutons et champs utilisables ; correction puis contrôle des zones de sécurité autour des barres système.
+- Création d’un colis et d’un destinataire fictifs ; données conservées après arrêt forcé/reprise puis après deux mises à jour successives signées avec la même clé.
+- Bouton Retour Android dans une fiche modale et dans l’aperçu : retour à la liste sans quitter l’application, après correction.
+- Pont d’impression : dialogue natif A4, enregistrement système d’un PDF d’une page A4 ; fichier récupéré et vérifié, référence et destinataire fictifs présents.
+- Pont d’export : dialogue SAF, sauvegarde chiffrée enregistrée, récupérée puis déchiffrée et vérifiée ; le colis et le destinataire attendus sont présents.
+- Import : ouverture du sélecteur SAF, sélection de cette sauvegarde et présentation du dialogue de déchiffrement dans l’application.
+
+La dernière version signée contrôlée porte l’empreinte SHA-256 `4658ab92182bcc68b8eb1e2cd8bd2ab32ae369f389c2225c845b4c1adabcc7f5`. Les essais n’utilisent aucune donnée réelle. Aucun appareil ou service utilisateur existant n’a été piloté.
+
+Restent non vérifiés : imprimante physique, pilotes et formats thermiques réels, modèles Android et versions 8 à 14, lecteurs d’écran Android et fonctionnement à très grande taille de données. Le PDF généré par Android WebView n’est pas balisé pour les lecteurs d’écran. L’essai émulé ne remplace pas ces contrôles sur matériel réel.
 
 ## Références officielles
 
@@ -70,12 +83,6 @@ Aucun appareil ni émulateur n’a été utilisé. L’impression physique, les 
 - [Construction d’APK avec aapt2](https://developer.android.com/tools/aapt2)
 - [D8](https://developer.android.com/tools/d8) et [apksigner](https://developer.android.com/tools/apksigner)
 
-## Intégration dans le dépôt et essais isolés
+## Intégration dans le dépôt
 
 Ce répertoire est destiné à `native/android` ; exécuter les commandes ci-dessus depuis ce répertoire ou fournir les chemins explicites depuis la racine du dépôt. Ne versionner que les sources, ressources et tests. `.gitignore` exclut APK, clés, caches Python et `.build/`. Les sorties de compilation, certificats jetables et journaux doivent rester dans ce répertoire ignoré ou dans un dossier de laboratoire extérieur au dépôt.
-
-Contrôle de faisabilité local, sans démarrer d’émulateur : SDK/image Android 35 x86_64 et émulateur 37.2 présents, accès lecture/écriture à `/dev/kvm`. Un espace réseau Linux vierge a été créé puis immédiatement terminé avec `unshare --user --map-root-user --net` ; seule son interface loopback existait. Un serveur adb préexistant a été détecté par le nom de processus, sans connexion ni commande adressée à ce serveur.
-
-Un essai Android isolé nécessiterait un nouvel AVD dans un dossier dédié, `ANDROID_USER_HOME`, `ANDROID_EMULATOR_HOME` et `ANDROID_AVD_HOME` distincts, un réseau privé avec son propre adb, un espace de montage privé masquant les périphériques USB, aucune variable d’affichage de la session, `-no-window`, `-no-audio`, rendu logiciel et aucun snapshot réutilisé. Un simple port adb alternatif n’isole pas les appareils USB ni le réseau. Cette configuration complète n’a pas été lancée ni validée ici ; elle ne doit pas être présentée comme un test Android effectué.
-
-Références : [paramètres de l’émulateur](https://developer.android.com/studio/run/emulator-commandline), [variables des outils Android](https://developer.android.com/tools/variables).

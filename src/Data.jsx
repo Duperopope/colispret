@@ -38,7 +38,7 @@ export function Data({state,save,open,notify}){
  })}
  const hasSender=Boolean(state.sender.name||state.sender.company||state.sender.address);
  const subtitle=<p className="hint">{state.clients.length.toLocaleString('fr-FR')} client{state.clients.length===1?'':'s'} · {state.parcels.length.toLocaleString('fr-FR')} envoi{state.parcels.length===1?'':'s'} enregistrés sur cet appareil.</p>;
- const modalTitle=modal?.type==='export'?'Créer une sauvegarde chiffrée':modal?.type==='unlock'?'Ouvrir une sauvegarde':modal?.type==='restore'?'Vérifier la restauration':modal?.type==='csv'?'Vérifier les clients à importer':'Effacer les données locales';
+ const modalTitle=modal?.type==='licenses'?'Crédits et licences':modal?.type==='export'?'Créer une sauvegarde chiffrée':modal?.type==='unlock'?'Ouvrir une sauvegarde':modal?.type==='restore'?'Vérifier la restauration':modal?.type==='csv'?'Vérifier les clients à importer':'Effacer les données locales';
  return <>
   <div className="settings">
    <section className="box flow" aria-labelledby="data-sender"><h2 id="data-sender"><MapPin aria-hidden="true"/>Votre adresse d’expédition</h2>
@@ -68,7 +68,11 @@ export function Data({state,save,open,notify}){
    <section className="box flow" aria-labelledby="data-share"><h2 id="data-share"><MonitorSmartphone aria-hidden="true"/>Installer et partager</h2>
     <p>Retrouvez ColisPrêt sur ordinateur, tablette ou téléphone et faites découvrir l’application autour de vous.</p>
     <div className="row"><button className="btn secondary" disabled={busy} onClick={()=>open({type:'install'})}>Installer ou partager ColisPrêt</button></div>
-    <p>Une application conçue par <strong>Samir Medjaher</strong>.</p>
+    <p>ColisPrêt 1.0.0 · Une application conçue par <strong>Samir Medjaher</strong>.</p>
+    <div className="row"><button className="btn secondary" disabled={busy} onClick={()=>run(async()=>{
+      const {default:notices}=await import('../THIRD_PARTY_NOTICES.md?raw');
+      show({type:'licenses',notices});
+    })}>Crédits et licences</button></div>
     <p className="hint">Vous souhaitez proposer un partenariat ou contribuer au projet ? Le soutien est facultatif. Aucune publicité ne s’affiche sur vos documents.</p>
     <a className="btn secondary" href="https://duperopope.github.io/SamirMedjaher/contact.html" target="_blank" rel="noopener noreferrer">Contacter Samir pour un partenariat <ArrowUpRight aria-hidden="true"/><span className="sr-only"> (nouvel onglet)</span></a>
    </section>
@@ -82,6 +86,7 @@ export function Data({state,save,open,notify}){
   {error&&!modal&&<p role="alert">{error}</p>}
   {modal&&<Dialog title={modalTitle} close={close}>
    <div className="body flow" aria-busy={busy}>
+    {modal.type==='licenses'&&<><p>Conception et développement · Samir Medjaher</p><pre className="licenses">{modal.notices}</pre></>}
     {modal.type==='export'&&<form className="flow" onSubmit={event=>{event.preventDefault();run(async()=>{
      if(password!==repeat)throw Error('Les deux mots de passe ne correspondent pas.');
      const protectedText=await encryptBackup(modal.base,password);

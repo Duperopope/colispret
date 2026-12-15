@@ -5,8 +5,8 @@ import {native} from './common.jsx';
 import './Preview.css';
 
 const formats=[['a4','Étiquettes A4 · 4 par page'],['thermal','Étiquettes thermiques · 100 × 150 mm'],['slip','Bons de livraison · A4'],['manifest','Liste de remise groupée · A4']];
-export function Preview({parcels,sender,close}){
- const [format,setFormat]=useState('a4'),[offset,setOffset]=useState(0),[attempt,setAttempt]=useState(0);
+export function Preview({parcels,sender,close,initialFormat='a4',demo=false}){
+ const [format,setFormat]=useState(initialFormat),[offset,setOffset]=useState(0),[attempt,setAttempt]=useState(0);
  const [state,setState]=useState({loading:true,pages:0,error:''});
  const toolbar=useRef(null),back=useRef(null),documentRoot=useRef(null),closeRef=useRef(close);
  closeRef.current=close;
@@ -65,7 +65,7 @@ export function Preview({parcels,sender,close}){
     {format==='a4'&&<label htmlFor="cp-print-offset">Emplacements déjà utilisés<select id="cp-print-offset" value={offset} onChange={event=>setOffset(Number(event.target.value))}><option value={0}>0 · commencer en haut à gauche</option><option value={1}>1 · commencer en haut à droite</option><option value={2}>2 · commencer en bas à gauche</option><option value={3}>3 · commencer en bas à droite</option></select></label>}
     <p className="cp-preview-guidance">{format==='thermal'?'Papier 100 × 150 mm.':'Papier A4.'} Taille réelle / 100 %, sans marges ni en-têtes ajoutés. Choisissez « Enregistrer au format PDF » dans la fenêtre d’impression pour télécharger le document.</p>
    </div>
-   <p className="cp-preview-disclaimer">Documents internes : ils ne constituent pas un affranchissement.</p>
+   <p className="cp-preview-disclaimer">{demo?'Exemple fictif, non enregistré. ':''}Ces documents ne constituent pas un affranchissement.</p>
    {state.error&&<div className="cp-preview-error" role="alert"><p>{state.error}</p><button type="button" className="btn secondary" onClick={()=>setAttempt(value=>value+1)}><RotateCcw size={20} aria-hidden="true"/>Réessayer</button></div>}
   </header>
  </>;

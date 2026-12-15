@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Package,UsersRound,Settings2,Download,ScanLine,Printer,ContactRound,ArrowUpRight,ShieldCheck,Plus,ChevronRight,Search,ArrowRight,Send,UserRoundPlus} from 'lucide-react';
+import {Package,UsersRound,Settings2,Download,ScanLine,Printer,ContactRound,ArrowUpRight,ShieldCheck,Share2,Plus,ChevronRight,Search,ArrowRight,Send,UserRoundPlus} from 'lucide-react';
 import {loadState,saveState} from './store';
 import {newId,blankAddress} from './model';
 import {ContactEditor,ParcelEditor,Detail} from './Forms';
@@ -21,14 +21,14 @@ function Shell({tab,go,open,installed}){
  return <aside>
   <div className="brand"><img src={APP+'logo.svg'} width="42" height="42" alt=""/>ColisPrêt</div>
   <nav aria-label="Navigation principale">{navigation.map(([k,label,Icon])=><button key={k} aria-current={k===tab?'page':undefined} onClick={()=>go(k)}><Icon/>{label}</button>)}</nav>
-  <div className="aside-end"><button className="install" onClick={()=>open({type:'install'})}><Download/>{installed?'Partager':'Installer'}<ArrowUpRight/></button><small>Créé par Samir Medjaher</small></div>
+  <div className="aside-end"><button className="install" onClick={()=>open({type:'install'})}>{installed?<Share2/>:<Download/>}{installed?'Partager':'Installer'}<ArrowUpRight/></button><small>Créé par Samir Medjaher</small></div>
  </aside>
 }
 function Empty({open,go,preview,clients}){
  return <div className="welcome">
   <section className="hero">
    <div><p className="kicker">Votre atelier d’expédition</p><h2>Du premier colis à l’étiquette.</h2><p>Renseignez une adresse, ajoutez vos articles et imprimez vos étiquettes avec QR ou vos bons de livraison.</p>
-   <div className="row"><button className="btn primary" onClick={()=>open({type:'new'})}><Plus/>Nouveau colis</button><button className="btn text" onClick={()=>preview([example()],true)}>Voir un exemple <ArrowRight/></button></div></div>
+   <div className="row"><button className="btn primary" onClick={()=>open({type:'new'})}><Plus/>Nouveau colis</button><button className="btn text" onClick={()=>preview([example()],true,'slip')}>Voir un exemple <ArrowRight/></button></div></div>
    <img src={APP+'parcel.svg'} width="300" height="190" alt=""/>
   </section>
   <h2 className="subhead">Accès rapide</h2>
@@ -88,20 +88,31 @@ function App(){
   function offer(e){e.preventDefault();setPrompt(e)}
   function done(){install(true);setPrompt(null)}
   function shortcut(){if(location.hash==='#installer'){open({type:'install'});history.replaceState(null,'',location.pathname)}}
+  function goBack(event){
+   const dialog=document.querySelector('dialog[open]');
+   if(dialog){
+    event.preventDefault();
+    dialog.dispatchEvent(new Event('cancel',{cancelable:true}));
+   }else if(document.body.classList.contains('cp-preview-active')){
+    event.preventDefault();
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}));
+   }
+  }
+  addEventListener('colispret-native-back',goBack);
   function result({detail:d}){notify(({saved:'Fichier enregistré.',opened:'Dialogue ouvert.',cancelled:'Opération annulée.',busy:'Action déjà en cours.'})[d.status]||'Opération Android impossible. Réessayez.')}
   shortcut();
   addEventListener('beforeinstallprompt',offer);addEventListener('appinstalled',done);
   addEventListener('colispret-native-result',result);addEventListener('hashchange',shortcut);
   if(import.meta.env.PROD&&!android&&'serviceWorker' in navigator)navigator.serviceWorker.register(APP+'sw.js',{scope:APP}).catch(()=>notify('Le mode hors connexion est indisponible.'));
-  return ()=>{removeEventListener('beforeinstallprompt',offer);removeEventListener('appinstalled',done);removeEventListener('hashchange',shortcut);removeEventListener('colispret-native-result',result);clearTimeout(timer.current)}
+  return ()=>{removeEventListener('colispret-native-back',goBack);removeEventListener('beforeinstallprompt',offer);removeEventListener('appinstalled',done);removeEventListener('hashchange',shortcut);removeEventListener('colispret-native-result',result);clearTimeout(timer.current)}
  },[]);
  async function save(next){const saved=await saveState(next);update(saved);return saved}
  function close(){open(null)}
  function go(t){setTab(t);window.scrollTo(0,0);requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}))}
- function preview(parcels,demo=false){close();print({parcels,demo});window.scrollTo(0,0)}
+ function preview(parcels,demo=false,initialFormat='a4'){close();print({parcels,demo,initialFormat});window.scrollTo(0,0)}
  if(error)return <main className="body flow"><h1>Stockage indisponible</h1><p role="alert">{error}</p><p>Vérifiez que le stockage de ce site est autorisé. Conservez vos données locales.</p><button className="btn primary" onClick={()=>location.reload()}>Réessayer</button></main>;
  if(!state)return <p className="body" role="status">Ouverture de ColisPrêt…</p>;
- if(sheets)return <><Preview parcels={sheets.parcels} sender={sheets.demo||!person(state.sender)?NO_SENDER:state.sender} close={()=>{print(null);go(tab)}}/>{notice&&<div role="status" className="toast">{notice}</div>}</>;
+ if(sheets)return <><Preview initialFormat={sheets.initialFormat} demo={sheets.demo} parcels={sheets.parcels} sender={sheets.demo||!person(state.sender)?NO_SENDER:state.sender} close={()=>{print(null);go(tab)}}/>{notice&&<div role="status" className="toast">{notice}</div>}</>;
  const props={state,open,save,close,notify,preview};
  const t=modal?.type;
  function find(code){
