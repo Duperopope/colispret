@@ -1,0 +1,85 @@
+/* Physical dimensions are independent of the application's screen styles. */
+.cp-print-root{--cp-ink:#111;--cp-accent:#b94a20;color:var(--cp-ink);font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.25;text-align:left;background:#e8e5e0;padding:16px;}
+.cp-print-root,.cp-print-root *{box-sizing:border-box;}
+.cp-print-root *{text-shadow:none;letter-spacing:normal;}
+.cp-print-root h1,.cp-print-root h2,.cp-print-root p{margin:0;}
+.cp-sheet{background:#fff;color:#111;position:relative;margin:0 auto 16px;break-after:page;page-break-after:always;overflow:visible;flex-shrink:0;}
+.cp-sheet:last-child{break-after:auto;page-break-after:auto;}
+.cp-a4,.cp-slip,.cp-manifest{width:210mm;height:297mm;page:cp-a4;}
+.cp-a4{padding:10mm;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:4mm;}
+.cp-slot{position:relative;min-width:0;min-height:0;outline:.2mm dashed #aaa;outline-offset:1mm;}
+.cp-slot-blank{outline:0;}
+.cp-label{height:100%;padding:4mm;display:flex;flex-direction:column;gap:2mm;min-width:0;}
+.cp-heading{display:flex;align-items:center;gap:3mm;border-bottom:.5mm solid var(--cp-accent);padding-bottom:2mm;}
+.cp-logo{width:27mm;height:8mm;object-fit:contain;object-position:left center;flex-shrink:0;}
+.cp-heading>div{min-width:0;}
+.cp-heading h1{font-size:18px;font-weight:700;line-height:1.1;}
+.cp-heading p{font-size:9px;overflow-wrap:anywhere;}
+.cp-address{font-size:11px;line-height:12px;overflow-wrap:anywhere;min-width:0;}
+.cp-address h2{font-size:8px;line-height:10px;text-transform:uppercase;letter-spacing:.7px;color:#333;margin-bottom:1mm;}
+.cp-address>div:first-of-type{font-weight:bold;}
+.cp-address-small{font-size:8px;line-height:9px;}
+.cp-phone{margin-top:.5mm;}
+.cp-fields{display:grid;grid-template-columns:1fr 1fr;gap:1.5mm 3mm;min-width:0;}
+.cp-field{min-width:0;overflow-wrap:anywhere;font-size:9px;line-height:10px;}
+.cp-field span{display:block;color:#444;font-size:8px;line-height:10px;}
+.cp-field strong{font-weight:600;}
+.cp-label-bottom{display:flex;gap:2mm;margin-top:auto;align-items:center;min-width:0;}
+.cp-qr{width:23mm;height:23mm;flex-shrink:0;object-fit:contain;image-rendering:pixelated;background:#fff;}
+.cp-carrier{min-width:0;flex:1;display:grid;gap:1mm;}
+.cp-id{font-size:6px;line-height:7px;overflow-wrap:anywhere;}
+.cp-footer{font-size:7px;line-height:9px;color:#222;border-top:.2mm solid #bbb;padding-top:1mm;}
+.cp-thermal{width:100mm;height:150mm;padding:2mm;page:cp-thermal;}
+.cp-thermal .cp-label{padding:3mm;}
+.cp-thermal .cp-heading{border-color:#111;}
+.cp-slip,.cp-manifest{padding:12mm;display:flex;flex-direction:column;gap:4mm;}
+.cp-slip .cp-heading h1,.cp-manifest .cp-heading h1{font-size:24px;}
+.cp-slip .cp-heading,.cp-manifest .cp-heading{padding-bottom:3mm;}
+.cp-slip>.cp-fields{grid-template-columns:2fr 2fr 1fr 1fr;}
+.cp-slip .cp-field{font-size:11px;line-height:14px;}
+.cp-addresses{display:grid;grid-template-columns:1fr 1fr;gap:8mm;}
+.cp-addresses .cp-address{font-size:11px;line-height:14px;}
+.cp-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px;line-height:14px;}
+.cp-table th{text-align:left;border-bottom:.5mm solid #333;padding:2mm 1.5mm;font-size:9px;text-transform:uppercase;}
+.cp-table td{padding:2mm 1.5mm;border-bottom:.2mm solid #ccc;vertical-align:top;overflow-wrap:anywhere;}
+.cp-table th:last-child,.cp-table td:last-child{text-align:right;}
+.cp-total{font-size:10px;}
+.cp-slip-bottom{display:flex;gap:6mm;align-items:flex-start;margin-top:auto;}
+.cp-signatures{display:grid;grid-template-columns:1fr 1fr;gap:5mm;flex:1;font-size:10px;}
+.cp-signatures section{border:.2mm solid #bbb;height:24mm;padding:2mm;}
+.cp-manifest .cp-address-small{font-size:10px;line-height:12px;}
+.cp-manifest .cp-table{font-size:10px;line-height:12px;}
+.cp-manifest-sign{margin-top:auto;padding-top:6mm;font-size:10px;}
+@page cp-a4{size:210mm 297mm;margin:0;}
+@page cp-thermal{size:100mm 150mm;margin:0;}
+@media print{
+  html,body{margin:0!important;padding:0!important;background:white!important;}
+  body:has(>.cp-print-root)> :not(.cp-print-root){display:none!important;}
+  body>.cp-print-root{display:block!important;padding:0!important;margin:0!important;background:white!important;width:auto!important;max-width:none!important;}
+  .cp-sheet{margin:0!important;box-shadow:none!important;}
+  .cp-print-root{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+}
+.cp-a4 .cp-label{padding:3mm;gap:1mm;}
+.cp-a4 .cp-address{font-size:10px;line-height:11px;}
+.cp-a4 .cp-address-small{font-size:7.5px;line-height:8.5px;}
+/* Standard addresses get a generous hierarchy; long records keep the tested
+   compact layout above. The threshold estimates wrapped lines, never truncates. */
+.cp-logo{width:8mm;height:8mm;object-position:center;}
+.cp-label-roomy .cp-logo{width:11mm;height:11mm;}
+.cp-label-roomy .cp-heading{gap:4mm;}
+.cp-label-roomy .cp-heading h1{font-size:23px;}
+.cp-label-roomy .cp-heading p{font-size:10px;line-height:13px;}
+.cp-label.cp-label-roomy{padding:3mm;gap:2mm;}
+.cp-label.cp-label-roomy>.cp-address-small{font-size:10px;line-height:12px;}
+.cp-label.cp-label-roomy>.cp-address:not(.cp-address-small){font-size:18px;line-height:22px;flex:1;display:flex;flex-direction:column;justify-content:center;padding:2mm 0;}
+.cp-label-roomy>.cp-address:not(.cp-address-small)>div:first-of-type{font-size:20px;line-height:24px;}
+.cp-label-roomy .cp-address h2{font-size:9px;line-height:12px;margin-bottom:2mm;}
+.cp-label-roomy .cp-fields{gap:2mm 3mm;}
+.cp-label-roomy .cp-field{font-size:11px;line-height:14px;}
+.cp-label-roomy .cp-field span{font-size:9px;line-height:12px;}
+.cp-label-roomy .cp-label-bottom{margin-top:1mm;gap:3mm;}
+.cp-label-roomy .cp-qr{width:26mm;height:26mm;}
+.cp-label-roomy .cp-id{font-size:7px;line-height:9px;}
+.cp-slip .cp-logo,.cp-manifest .cp-logo{width:12mm;height:12mm;}
+.cp-slip .cp-address-readable{font-size:14px;line-height:18px;}
+.cp-slip .cp-address-readable>div:first-of-type{font-size:16px;line-height:20px;}

@@ -1,0 +1,19 @@
+{
+  "id": "/colispret/",
+  "name": "ColisPrêt",
+  "short_name": "ColisPrêt",
+  "description": "Gestion locale des envois et destinataires, étiquettes QR et bons de livraison. Sans compte ni affranchissement.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "/colispret/",
+  "scope": "/colispret/",
+  "display": "standalone",
+  "background_color": "#f8f8f6",
+  "theme_color": "#132e32",
+  "categories": ["productivity", "business"],
+  "icons": [
+    {"src": "/colispret/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/colispret/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ],
+  "shortcuts": [{"name": "Installation et partage", "short_name": "Installation", "url": "/colispret/#installer"}]
+}

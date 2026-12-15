@@ -1,0 +1,138 @@
+import {useEffect,useRef,useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {Package,UsersRound,Settings2,Download,ScanLine,Printer,ContactRound,ArrowUpRight,ShieldCheck,Plus,ChevronRight,Search,ArrowRight,Send,UserRoundPlus} from 'lucide-react';
+import {loadState,saveState} from './store';
+import {newId,blankAddress} from './model';
+import {ContactEditor,ParcelEditor,Detail} from './Forms';
+import {Data} from './Data';
+import {Scanner} from './Scanner';
+import {Preview} from './Preview';
+import {statuses,day,today,person,locationOf,statusLabel,normalize,Dialog,Install,Confirm} from './common';
+import './style.css';
+
+const android=location.hostname==='appassets.androidplatform.net';
+const navigation=[['parcels','Colis',Package],['clients','Destinataires',UsersRound],['data','Données',Settings2]];
+const TITLES={parcels:'Mes colis',clients:'Destinataires',data:'Données et réglages'};
+const APP='/colispret/',NO_SENDER=Object.freeze({});
+function example(){
+ return {id:newId(),ref:'EXEMPLE-01',order:'ESSAI',createdAt:new Date().toISOString(),date:today(),recipient:{...blankAddress(),name:'Camille Exemple',address:'12 rue de la Démonstration',postalCode:'69001',city:'Lyon'},clientId:'',carrier:'',tracking:'',weight:1.5,items:[{name:'Carnet de voyage',sku:'ESSAI',quantity:1}],notes:'',status:'ready'};
+}
+function Shell({tab,go,open,installed}){
+ return <aside>
+  <div className="brand"><img src={APP+'logo.svg'} width="42" height="42" alt=""/>ColisPrêt</div>
+  <nav aria-label="Navigation principale">{navigation.map(([k,label,Icon])=><button key={k} aria-current={k===tab?'page':undefined} onClick={()=>go(k)}><Icon/>{label}</button>)}</nav>
+  <div className="aside-end"><button className="install" onClick={()=>open({type:'install'})}><Download/>{installed?'Partager':'Installer'}<ArrowUpRight/></button><small>Créé par Samir Medjaher</small></div>
+ </aside>
+}
+function Empty({open,go,preview,clients}){
+ return <div className="welcome">
+  <section className="hero">
+   <div><p className="kicker">Votre atelier d’expédition</p><h2>Du premier colis à l’étiquette.</h2><p>Renseignez une adresse, ajoutez vos articles et imprimez vos étiquettes avec QR ou vos bons de livraison.</p>
+   <div className="row"><button className="btn primary" onClick={()=>open({type:'new'})}><Plus/>Nouveau colis</button><button className="btn text" onClick={()=>preview([example()],true)}>Voir un exemple <ArrowRight/></button></div></div>
+   <img src={APP+'parcel.svg'} width="300" height="190" alt=""/>
+  </section>
+  <h2 className="subhead">Accès rapide</h2>
+  <div className="shortcuts">{[
+   [ContactRound,clients?'Mon carnet':'Ajouter un destinataire',clients?'Retrouver une adresse':'Réutiliser une adresse',()=>clients?go('clients'):open({type:'newClient'})],
+   [Send,'Mon expéditeur','Préparer l’adresse de retour',()=>open({type:'sender'})],
+   [Printer,'Tester l’impression','A4 ou étiquette 100 × 150 mm',()=>preview([example()],true)]
+  ].map(([Icon,label,detail,action])=><button key={label} onClick={action}><Icon/><span><strong>{label}</strong><small>{detail}</small></span><ChevronRight/></button>)}</div>
+  <p className="hint"><ShieldCheck/>Vos données restent sur cet appareil. Pensez à créer une sauvegarde dans Données.</p>
+ </div>
+}
+function Catalogue({tab,state,open,preview,go}){
+ const contacts=tab==='clients', list=contacts?state.clients:state.parcels;
+ const [q,query]=useState(''),[status,filter]=useState(''),[selection,pick]=useState([]),[limit,extend]=useState(40);
+ const needle=normalize(q);
+ const filtered=list.filter(x=>(!status||x.status===status)&&(!needle||normalize([...(contacts?[]:[x.ref,x.order,x.tracking,x.carrier,...x.items.map(i=>i.name+' '+i.sku)]),...Object.values(contacts?x:x.recipient)].join(' ')).includes(needle)));
+ const shown=filtered.slice(0,limit);
+ const selected=new Set(selection),batch=filtered.filter(x=>selected.has(x.id));
+ const all=shown.length>0&&shown.every(x=>selected.has(x.id));
+ function reset(){pick([]);extend(40)}
+ function select(on,items){const ids=items.map(x=>x.id);pick(on?[...new Set([...selection,...ids])]:selection.filter(id=>!ids.includes(id)))}
+ if(!list.length)return contacts?<section className="box empty"><UsersRound/><h2>Votre carnet d’adresses</h2><p>Enregistrez une première adresse ou importez les destinataires d’un fichier CSV.</p><div className="row"><button className="btn primary" onClick={()=>open({type:'newClient'})}><UserRoundPlus/>Ajouter un destinataire</button><button className="btn secondary" onClick={()=>go('data')}>Accéder à l’import CSV</button></div></section>:<Empty {...{open,go,preview}} clients={state.clients.length}/>;
+ return <section className="catalog">
+  <div className="bar">
+   <label className="search"><Search/><input type="search" aria-label="Rechercher" value={q} placeholder={contacts?'Nom, adresse, entreprise…':'Référence, destinataire, commande…'} onChange={e=>{query(e.target.value);reset()}}/></label>
+   {!contacts&&<select aria-label="Filtrer par statut" value={status} onChange={e=>{filter(e.target.value);reset()}}><option value="">Tous les statuts</option>{Object.entries(statuses).map(([v,s])=><option key={v} value={v}>{s}</option>)}</select>}
+  </div>
+  <div className="row controls">
+   {!contacts&&<label className="check"><input disabled={!shown.length} type="checkbox" checked={all} onChange={e=>select(e.target.checked,shown)}/>Tout sélectionner ({shown.length})</label>}
+   <span role="status">{filtered.length} résultat{filtered.length>1?'s':''}</span>
+   {!!batch.length&&<button className="btn primary" disabled={batch.length>500} onClick={()=>preview(batch)}><Printer/>Imprimer ({batch.length})</button>}
+   {batch.length>500&&<span role="alert">Maximum 500 colis par impression.</span>}
+  </div>
+  <ul className="records">{shown.map(x=>{
+   const a=contacts?x:x.recipient;
+   return <li key={x.id}>
+    {!contacts&&<label className="cb"><input type="checkbox" aria-label={'Sélectionner '+x.ref} checked={selected.has(x.id)} onChange={e=>select(e.target.checked,[x])}/></label>}
+    <button className="record" onClick={()=>open({type:contacts?'contact':'parcel',id:x.id})}>
+     {contacts?<span className="avatar">{person(a).slice(0,1).toUpperCase()}</span>:<span className="ref"><strong>{x.ref}</strong><small>{day(x.date)}</small></span>}
+     <span className="name" dir="auto"><strong>{person(a)}</strong><small>{contacts?a.address+' · ':''}{locationOf(a)}</small></span>
+     {!contacts&&statusLabel(x.status)}<ChevronRight/>
+    </button>
+    {contacts?<button aria-label={'Créer un colis pour '+person(a)} className="icon" onClick={()=>open({type:'new',client:x})}><Plus/></button>:<button aria-label={'Imprimer '+x.ref} className="icon" onClick={()=>preview([x])}><Printer/></button>}
+   </li>
+  })}</ul>
+  {!filtered.length&&<p className="empty">Aucun résultat pour cette recherche.</p>}
+  {limit<filtered.length&&<button className="btn secondary more" onClick={()=>extend(limit+40)}>Afficher la suite</button>}
+ </section>
+}
+function App(){
+ const [state,update]=useState(null), [error,fail]=useState(''),[tab,setTab]=useState('parcels'), [modal,open]=useState(location.hash==='#installer'?{type:'install'}:null);
+ const [sheets,print]=useState(null),[notice,say]=useState(''),[prompt,setPrompt]=useState(null),[installed,install]=useState(android||matchMedia('(display-mode: standalone)').matches||!!navigator.standalone);
+ const timer=useRef(),heading=useRef();
+ function notify(text){say(text);clearTimeout(timer.current);timer.current=setTimeout(()=>say(''),5500)}
+ useEffect(()=>{
+  loadState().then(update).catch(e=>fail(e.message));
+  function offer(e){e.preventDefault();setPrompt(e)}
+  function done(){install(true);setPrompt(null)}
+  function shortcut(){if(location.hash==='#installer'){open({type:'install'});history.replaceState(null,'',location.pathname)}}
+  function result({detail:d}){notify(({saved:'Fichier enregistré.',opened:'Dialogue ouvert.',cancelled:'Opération annulée.',busy:'Action déjà en cours.'})[d.status]||'Opération Android impossible. Réessayez.')}
+  shortcut();
+  addEventListener('beforeinstallprompt',offer);addEventListener('appinstalled',done);
+  addEventListener('colispret-native-result',result);addEventListener('hashchange',shortcut);
+  if(import.meta.env.PROD&&!android&&'serviceWorker' in navigator)navigator.serviceWorker.register(APP+'sw.js',{scope:APP}).catch(()=>notify('Le mode hors connexion est indisponible.'));
+  return ()=>{removeEventListener('beforeinstallprompt',offer);removeEventListener('appinstalled',done);removeEventListener('hashchange',shortcut);removeEventListener('colispret-native-result',result);clearTimeout(timer.current)}
+ },[]);
+ async function save(next){const saved=await saveState(next);update(saved);return saved}
+ function close(){open(null)}
+ function go(t){setTab(t);window.scrollTo(0,0);requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}))}
+ function preview(parcels,demo=false){close();print({parcels,demo});window.scrollTo(0,0)}
+ if(error)return <main className="body flow"><h1>Stockage indisponible</h1><p role="alert">{error}</p><p>Vérifiez que le stockage de ce site est autorisé. Conservez vos données locales.</p><button className="btn primary" onClick={()=>location.reload()}>Réessayer</button></main>;
+ if(!state)return <p className="body" role="status">Ouverture de ColisPrêt…</p>;
+ if(sheets)return <><Preview parcels={sheets.parcels} sender={sheets.demo||!person(state.sender)?NO_SENDER:state.sender} close={()=>{print(null);go(tab)}}/>{notice&&<div role="status" className="toast">{notice}</div>}</>;
+ const props={state,open,save,close,notify,preview};
+ const t=modal?.type;
+ function find(code){
+  const found=state.parcels.filter(x=>normalize(x.ref)===normalize(code)||x.id===code.toLowerCase());
+  if(found.length===1)open({type:'parcel',id:found[0].id});
+  else open({type:'scan',attempt:newId(),error:found.length?'Plusieurs colis correspondent. Recherchez la référence dans Mes colis.':'Colis introuvable sur cet appareil. Vérifiez la référence ou restaurez votre sauvegarde.'})
+ }
+ const hasData=tab==='parcels'?state.parcels.length:state.clients.length;
+ return <>
+  <a className="skip" href="#contenu">Aller au contenu</a>
+  <div className="shell">
+   <Shell {...{tab,go,open,installed}}/>
+   <main className="main" id="contenu">
+    <header>
+     <div><p className="eyebrow">{tab==='parcels'?'Expéditions':tab==='clients'?'Carnet d’adresses':'Préférences'}</p><h1 ref={heading} tabIndex={-1}>{TITLES[tab]}</h1></div>
+     <div className="row">
+      {tab==='parcels'&&<button className="btn secondary" onClick={()=>open({type:'scan'})}><ScanLine/>Scanner</button>}
+      {tab!=='data'&&!!hasData&&<button className="btn primary" onClick={()=>open({type:tab==='parcels'?'new':'newClient'})}><Plus/>{tab==='parcels'?'Nouveau colis':'Ajouter un destinataire'}</button>}
+     </div>
+    </header>
+    {tab==='data'?<Data {...props}/>:<Catalogue key={tab} tab={tab} go={go} {...props}/>}
+   </main>
+  </div>
+  {notice&&<div role="status" className="toast">{notice}</div>}
+  {['new','duplicate','edit'].includes(t)&&<ParcelEditor key={t} {...props} {...modal} duplicate={t==='duplicate'}/>}
+  {['sender','newClient','editClient'].includes(t)&&<ContactEditor key={t} {...props} {...modal} sender={t==='sender'}/>}
+  {t==='parcel'&&<Detail {...props} parcel={state.parcels.find(x=>x.id===modal.id)}/>}
+  {t==='contact'&&<Detail {...props} client={state.clients.find(x=>x.id===modal.id)}/>}
+  {t==='confirm'&&<Dialog title="Confirmer la suppression" close={close}><Confirm {...modal} label="Supprimer" close={close}/></Dialog>}
+  {t==='scan'&&<Dialog title="Scanner un colis" close={close}><div className="body">{modal.error&&<p role="alert">{modal.error}</p>}<Scanner key={modal.attempt||'scan'} onRead={find}/></div></Dialog>}
+  {t==='install'&&<Dialog title="Installation et partage" close={close}><Install {...{prompt,setPrompt,installed}}/></Dialog>}
+ </>
+}
+createRoot(document.getElementById('root')).render(<App/>);

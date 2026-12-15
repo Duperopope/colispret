@@ -1,0 +1,79 @@
+import {chromium} from 'playwright';
+import {strict as assert} from 'node:assert';
+import {readFile,mkdir} from 'node:fs/promises';
+const base=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
+const out=process.env.CAPTURES;
+if(out)await mkdir(out,{recursive:true});
+const axe=await readFile('node_modules/axe-core/axe.min.js','utf8');
+const browser=await chromium.launch();
+const violations=[];
+try{
+ for(const width of [320,390,1440]){
+  const context=await browser.newContext({viewport:{width,height:width===320?680:910},reducedMotion:'reduce',locale:'fr-FR'});
+  const p=await context.newPage(),errors=[];
+  p.setDefaultTimeout(7500);
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('request',r=>{if(/^https?:/.test(r.url())&&(!r.url().startsWith(base)||r.method()!=='GET'||r.url().includes('?')))errors.push('Requête imprévue '+r.url())});
+  const btn=name=>p.getByRole('button',{name,exact:true});
+  const click=name=>btn(name).click();
+  const field=(name,value)=>p.locator('[name="'+name+'"]').fill(value);
+  async function check(name){
+   await p.evaluate(()=>document.fonts.ready);
+   const overflow=await p.evaluate(()=>[document.body,...document.querySelectorAll('dialog[open]')].some(e=>e.scrollWidth>e.clientWidth+1));
+   assert(!overflow,'débordement '+width+' '+name);
+   if(out)await p.screenshot({path:out+'/'+name+width+'.png'});
+   if(width!==390){
+    if(!await p.evaluate(()=>!!window.axe))await p.evaluate(axe);
+    const issues=await p.evaluate(async()=>(await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>[v.id,v.nodes.slice(0,2).map(n=>n.target+' '+n.failureSummary)]));
+    if(issues.length){violations.push([width,name,issues]);console.log(name,JSON.stringify(issues))}
+   }
+  }
+  await p.goto(base+'#installer');
+  await p.getByRole('dialog',{name:'Installation et partage'}).waitFor();
+  await check('installer');await p.keyboard.press('Escape');
+  await p.getByText('Du premier colis à l’étiquette.').waitFor();
+  await check('accueil');await click('Voir un exemple');
+  await p.locator('.cp-sheet').first().waitFor();await click('Retour');
+  await click('Nouveau colis');await check('saisie');
+  for(const [k,v] of Object.entries({name:'Amel Exemple',address:'13 allée des Essais',postalCode:'69007',city:'Lyon',weight:'1.275',order:'ESSAI-07',tracking:'SUIVI-22',carrier:'Test'}))await field(k,v);
+  await click('Ajouter un article');await field('itemName','Tapis en coton');await field('quantity','2');await p.locator('textarea').fill('note confidentielle');
+  await click('Créer le colis');await p.getByRole('dialog',{name:'CP-000001'}).waitFor();
+  const qr=await p.getByAltText('QR du colis CP-000001').getAttribute('src');
+  await check('fiche');
+  await p.getByRole('dialog').getByRole('combobox',{name:'Statut',exact:true}).selectOption('sent');
+  await p.waitForFunction(()=>!document.querySelector('fieldset').disabled);
+  await click('Imprimer ou enregistrer en PDF');
+  for(const format of ['a4','thermal','slip','manifest']){
+   await p.locator('#cp-print-format').selectOption(format);
+   await p.locator('.cp-'+format).first().waitFor();
+   const text=await p.locator('.cp-print-root').textContent();
+   assert(text.includes('Amel Exemple')&&!text.includes('note confidentielle'));
+   if(format==='slip')assert(text.includes('Tapis en coton'));
+   if(format==='a4')await check('impression');
+   if(out&&width===1440)await p.pdf({path:out+'/'+format+'.pdf',preferCSSPageSize:true,printBackground:true});
+  }
+  await p.keyboard.press('Escape');await p.getByText('Expédié',{exact:true}).filter({visible:true}).waitFor();await check('colis');
+  await click('Scanner');await check('scan');
+  await p.locator('.cp-scan input[type=file]').setInputFiles({name:'code.png',mimeType:'image/png',buffer:Buffer.from(qr.split(',')[1],'base64')});
+  await p.getByRole('dialog',{name:'CP-000001'}).waitFor();await click('Dupliquer');
+  assert.equal(await p.locator('[name=tracking]').inputValue(),'');
+  await click('Créer le colis');await p.getByRole('dialog',{name:'CP-000002'}).waitFor();await click('Fermer');
+  await p.getByLabel('Tout sélectionner',{exact:false}).check();await click('Imprimer (2)');
+  await p.locator('.cp-sheet').first().waitFor();
+  await p.locator('#cp-print-offset').selectOption('3');await p.getByText('2 pages · 2 colis',{exact:true}).waitFor();
+  await click('Retour');await click('Destinataires');await check('clients');
+  assert.equal(await p.locator('.records li').count(),1);
+  await p.locator('.record').click();await click('Modifier');await field('city','Grenoble');await click('Enregistrer');await click('Fermer');
+  await click('Colis');assert.equal(await p.getByText('69007 Lyon',{exact:true}).count(),2);
+  await p.getByLabel('Filtrer par statut').selectOption('sent');assert.equal(await p.locator('.records li').count(),1);
+  await click('Données');await check('donnees');await click('Colis');
+  await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+  await context.setOffline(true);await p.reload();await p.locator('.records li').first().waitFor();
+  assert.equal(await p.locator('.records li').count(),2);
+  await click('Scanner');await p.locator('#cp-scan-reference').fill('cp-000002');await click('Retrouver');await click('Supprimer');await click('Supprimer');
+  await p.locator('.records li').nth(1).waitFor({state:'detached'});
+  assert.equal(await p.locator('.records li').count(),1);
+  assert.deepEqual(errors,[]);await context.close();console.log(width+'px • colis, adresses, QR, impression, hors ligne, accessibilité');
+ }
+ assert.deepEqual(violations,[]);
+}finally{await browser.close()}
