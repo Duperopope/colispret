@@ -12,6 +12,7 @@ import android.print.PrintJob;
 import android.print.PrintManager;
 import android.util.Base64;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.webkit.*;
 import android.widget.Toast;
 import org.json.JSONObject;
@@ -41,9 +42,13 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         web = new WebView(this);
         web.setBackgroundColor(0xfff4f6fb);
-        setContentView(web);
-        // Android 15 edge-to-edge: keep controls outside system bars and keyboard.
-        web.setOnApplyWindowInsetsListener((view, insets) -> {
+        // WebView does not reliably apply content padding under Android 15 edge-to-edge.
+        // Insets belong to a real layout parent so the page is measured inside safe bounds.
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xfff8f8f6);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
             view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                 insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets;
