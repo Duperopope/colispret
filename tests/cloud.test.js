@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cloudRPC,getCloudSession,signIn,signOut} from '../src/cloud.js';
+import {cloudRPC,getCloudSession,register,signIn,signOut} from '../src/cloud.js';
 
 test('La passerelle refuse les appels hors session et les fonctions non prévues',async()=>{
  await assert.rejects(cloudRPC('cp_list_parcels'),{status:401});
@@ -24,4 +24,17 @@ test('Jeton limité à la mémoire, appels authentifiés et déconnexion',async(
  await signOut();
  assert.equal(getCloudSession(),null);
  await assert.rejects(cloudRPC('cp_list_parcels'),{status:401});
+});
+
+test('L’activation ne crée pas de session utilisable depuis un lien de confirmation',async(t)=>{
+ t.mock.method(globalThis,'fetch',async(url,request)=>{
+  assert.match(url,/\/auth\/v1\/signup\?redirect_to=/);
+  const fields=JSON.parse(request.body);
+  assert.match(fields.code_challenge,/^[A-Za-z0-9_-]{43}$/);
+  assert.equal(fields.code_challenge_method,'s256');
+  assert.equal(fields.code_verifier,undefined);
+  return new Response('{"user":{"id":"fixture"}}');
+ });
+ await register('fixture@example.invalid','un secret fictif');
+ assert.equal(getCloudSession(),null);
 });

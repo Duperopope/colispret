@@ -41,7 +41,13 @@ export async function signIn(email,password){
  return getCloudSession();
 }
 export async function register(email,password){
- await request('/auth/v1/signup',{email:email.trim(),password});
+ // A confirmation redirect must not deliver reusable session credentials to a fallback URL.
+ // We only need email confirmation; password login is a separate, explicit action.
+ const verifier=Array.from(crypto.getRandomValues(new Uint8Array(32)), x=>x.toString(16).padStart(2,'0')).join('');
+ const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+ const codeChallenge=btoa(String.fromCharCode(...hash)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
+ const callback='https://duperopope.github.io/colispret/';
+ await request('/auth/v1/signup?redirect_to='+encodeURIComponent(callback),{email:email.trim(),password,code_challenge:codeChallenge,code_challenge_method:'s256'});
 }
 async function liveToken(){
  if(!current)throw fail('Connectez-vous à l’espace équipe.',401);
