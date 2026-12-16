@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {cloudConfigured,cloudRPC,getCloudSession,signIn,signOut} from './cloud.js';
+import {cloudConfigured,cloudRPC,getCloudSession,register,signIn,signOut} from './cloud.js';
 import {Dialog,statusLabel,statuses} from './common.jsx';
 import {DeliveryProof,ProofReader} from './DeliveryProof.jsx';
 import {Preview} from './Preview.jsx';
@@ -17,12 +17,14 @@ const labelOf=p=>p.data.ref||p.id;
 const showError=e=>e?.message||'Impossible de joindre le suivi partagé. Réessayez.';
 const streetFields={name:'Nom',address:'Adresse',city:'Ville',postalCode:'Code postal',country:'Pays',phone:'Téléphone'};
 
-function ConnectForm({submit,busy}) {
- return <form className="flow" onSubmit={e=>{e.preventDefault();const fields=new FormData(e.currentTarget);submit(fields.get('email'),fields.get('password'));}}>
-  <p>Identifiez-vous avec le compte fourni par votre responsable.</p>
+function ConnectForm({submit,activate,busy}) {
+ const [newAccount,setNewAccount]=useState(false);
+ return <form className="flow" onSubmit={e=>{e.preventDefault();const fields=new FormData(e.currentTarget);(newAccount?activate:submit)(fields.get('email'),fields.get('password'));}}>
+  <p>{newAccount?'Créez un compte avec l’adresse autorisée par Tata Golden. Confirmez le courriel reçu avant de revenir vous connecter.':'Identifiez-vous avec le compte autorisé par votre responsable.'}</p>
   <label className="field">Courriel<input type="email" name="email" autoComplete="username" required/></label>
-  <label className="field">Mot de passe<input type="password" name="password" autoComplete="current-password" required/></label>
-  <button className="btn primary" disabled={busy}>Se connecter</button>
+  <label className="field">Mot de passe<input type="password" name="password" autoComplete={newAccount?'new-password':'current-password'} minLength={newAccount?12:undefined} required/></label>
+  <button className="btn primary" disabled={busy}>{newAccount?'Créer mon compte':'Se connecter'}</button>
+  <button type="button" className="btn secondary" disabled={busy} onClick={()=>setNewAccount(x=>!x)}>{newAccount?'Retour à la connexion':'Première connexion'}</button>
  </form>;
 }
 function AddressFields({prefix,label,country}) {
@@ -100,6 +102,7 @@ function ParcelDetail({parcel,actor,busy,advance,scannedId,startScan,print}) {
 }
 export function Connected({close,cityColors}) {
  const [session,setSession]=useState(null), [actor,setActor]=useState(null), [rows,setRows]=useState([]);
+ const [notice,setNotice]=useState('');
  const [error,setError]=useState(''),[busy,setBusy]=useState(cloudConfigured),[selected,select]=useState(null);
  const [scan,setScan]=useState(false),[scanError,setScanError]=useState(''),[scanAttempt,setScanAttempt]=useState(0),[scannedId,setScanId]=useState(null);
  const [options,setOptions]=useState(null),[print,setPrint]=useState(null);
@@ -123,7 +126,9 @@ export function Connected({close,cityColors}) {
   finally{setBusy(false);}
  }
  async function refresh(){
-  const id=await cloudRPC('cp_my_actor');setActor(id);if(!id){setRows([]);return;}
+  let id=await cloudRPC('cp_my_actor');
+  if(!id&&await cloudRPC('cp_activate_my_agency'))id=await cloudRPC('cp_my_actor');
+  setActor(id);if(!id){setRows([]);return;}
   setRows(await cloudRPC('cp_list_parcels'));
  }
  const parcel=rows.find(p=>p.id===selected);
@@ -139,8 +144,11 @@ export function Connected({close,cityColors}) {
  return <section className="cp-connected body flow" aria-label="Suivi partagé">
   <div className="row cp-connected-top"><h1>Suivi partagé</h1><button className="btn secondary" onClick={close}>Retour</button></div>
   {!cloudConfigured&&<p role="status">Le suivi partagé n’est pas encore configuré. Aucun colis partagé ne sera enregistré sur cet appareil.</p>}
-  {cloudConfigured&&!session&&!busy&&<ConnectForm busy={busy} submit={(email,password)=>perform(async()=>{
-   setSession(await signIn(email,password));await refresh();
+  {notice&&<p role="status">{notice}</p>}
+  {cloudConfigured&&!session&&!busy&&<ConnectForm busy={busy} activate={(email,password)=>perform(async()=>{
+   await register(email,password);setNotice('Vérifiez votre boîte mail et confirmez votre adresse, puis revenez sur cette page pour vous connecter.');
+  })} submit={(email,password)=>perform(async()=>{
+   setNotice('');setSession(await signIn(email,password));await refresh();
   },{clearRows:true})}/>}
   {busy&&<p role="status">Communication avec le serveur…</p>}
   {error&&<p role="alert">{error}</p>}
