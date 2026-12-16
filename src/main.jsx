@@ -25,7 +25,7 @@ function App(){
   }
   addEventListener('colispret-native-back',closeDialog);
   if(import.meta.env.PROD&&location.hostname!=='appassets.androidplatform.net'&&'serviceWorker' in navigator)
-   navigator.serviceWorker.register(APP+'sw.js',{scope:APP}).catch(()=>{});
+   navigator.serviceWorker.register(APP+'sw.js',{scope:APP,updateViaCache:'none'}).catch(()=>{});
   return ()=>{removeEventListener('hashchange',sync);removeEventListener('colispret-native-back',closeDialog);};
  },[]);
  useEffect(()=>{document.title=team?'Espace équipe · TATA GOLDEN':'Suivre un colis France–Maroc · TATA GOLDEN';},[team]);

@@ -32,26 +32,35 @@ test('rejects symlink assets and wrong manifest scope',async t=>{
 });
 test('worker only handles exact public GETs, no queries/ranges/external requests; cleans its own caches only',async t=>{
  const {generate}=await fixture(t);const source=await generate();const handlers={},cacheNames=new Map([['neighbor-cache',new Map()],['colispret-shell-v1-old',new Map()]]);
- const precached=[];let claimed=0,network=0;
+ const precached=[];let claimed=0,skipped=0,network=0,down=false;
  const origin='https://example.test';
  const normalize=value=>new URL(typeof value==='string'?value:value.url,origin).href;
  const caches={keys:async()=>[...cacheNames.keys()],delete:async key=>cacheNames.delete(key),open:async name=>{
   if(!cacheNames.has(name))cacheNames.set(name,new Map());const entries=cacheNames.get(name);
-  return {addAll:async requests=>{for(const request of requests){precached.push(request);entries.set(normalize(request),new Response('cached'));}},match:async key=>entries.get(normalize(key))?.clone()};
+  return {addAll:async requests=>{for(const request of requests){precached.push(request);entries.set(normalize(request),new Response('cached'));}},match:async key=>entries.get(normalize(key))?.clone(),put:async(key,value)=>{entries.set(normalize(key),value.clone());},delete:async key=>entries.delete(normalize(key))};
  }};
  class LocalRequest extends Request{constructor(url,options){super(normalize(url),options);}}
- vm.runInNewContext(source,{URL,Request:LocalRequest,caches,fetch:async()=>{network++;return new Response('network');},self:{location:{origin},clients:{claim:async()=>{claimed++;}},addEventListener:(type,handler)=>{handlers[type]=handler;},skipWaiting:()=>{throw Error('must not skip waiting');}}});
+ vm.runInNewContext(source,{URL,Request:LocalRequest,caches,Response,fetch:async(url,options)=>{
+  network++;assert.match(url,/\/colispret\/index\.html\?shell=[0-9a-z]+$/);
+  assert.equal(options.cache,'no-store');assert.equal(options.credentials,'omit');
+  if(down)throw new TypeError('offline');
+  return new Response('network');
+ },self:{location:{origin},clients:{claim:async()=>{claimed++;}},addEventListener:(type,handler)=>{handlers[type]=handler;},skipWaiting:()=>{skipped++;}}});
  let pending;handlers.install({waitUntil:value=>{pending=value;}});await pending;
  assert(cacheNames.has('colispret-shell-v1-old'),'Installation must not delete active cache');
- assert(precached.every(request=>request.credentials==='omit'&&request.url.startsWith(origin+'/colispret/')));
+ assert.equal(skipped,1);
+ assert(precached.every(request=>request.credentials==='omit'&&request.url.startsWith(origin+'/colispret/')&&new URL(request.url).searchParams.has('build')));
+ assert(![...cacheNames.values()].flatMap(cache=>[...cache.keys()]).some(url=>url.includes('?')));
  handlers.activate({waitUntil:value=>{pending=value;}});await pending;
  assert(cacheNames.has('neighbor-cache'));assert(!cacheNames.has('colispret-shell-v1-old'));assert.equal(claimed,1);
  function fetchEvent(path,{method='GET',mode='cors',headers=new Headers()}={}){
   let response;handlers.fetch({request:{url:new URL(path,origin).href,method,mode,headers},respondWith:value=>{response=value;}});return response;
  }
  for(const [path,options] of [['/colispret/private.json',{}],['/colispret/?recipient=PRIVATE',{mode:'navigate'}],['/colispret/index.html?recipient=PRIVATE',{}],['/neighbor/',{mode:'navigate'}],['https://external.test/colispret/index.html',{}],['/colispret/index.html',{method:'POST'}],['/colispret/index.html',{headers:new Headers({Range:'bytes=0-4'})}]])assert.equal(fetchEvent(path,options),undefined,path);
- assert.equal(await (await fetchEvent('/colispret/',{mode:'navigate'})).text(),'cached');
- assert.equal(await (await fetchEvent('/colispret/assets/app.js')).text(),'cached');assert.equal(network,0);
+ assert.equal(await (await fetchEvent('/colispret/',{mode:'navigate'})).text(),'network');
+ assert.equal(await (await fetchEvent('/colispret/assets/app.js')).text(),'cached');assert.equal(network,1);
+ down=true;
+ assert.equal(await (await fetchEvent('/colispret/',{mode:'navigate'})).text(),'cached');assert.equal(network,2);
 });
 test('public metadata and CSP are explicit; no invented ratings',async()=>{
  const html=await readFile(join(root,'index.html'),'utf8');

@@ -19,7 +19,7 @@ async function assets(dir){
 const files=[...new Set(['index.html','manifest.webmanifest','logo.svg','icon-192.png','icon-512.png','parcel.svg',...await assets(join(out,'assets'))])].sort();
 const manifest=JSON.parse(await readFile(join(out,'manifest.webmanifest'),'utf8'));
 if(manifest.id!==base||manifest.scope!==base||manifest.start_url!==base)throw Error('Unexpected ColisPrêt manifest scope or identity');
-const hash=createHash('sha256');
+const hash=createHash('sha256').update(await readFile(new URL(import.meta.url)));
 for(const file of files){
   if(!(await lstat(join(out,file))).isFile())throw Error('Expected regular public file: '+file);
   hash.update(file).update(await readFile(join(out,file)));
@@ -32,8 +32,24 @@ const URLS=${JSON.stringify(files.map(file=>base+file))};
 const HOME=${JSON.stringify(base)};
 const ENTRY=HOME+'index.html';
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(URLS.map(url=>new Request(url,{cache:'reload',credentials:'omit'})))));
-  // Deliberately no skipWaiting: an open app keeps its coherent version.
+  event.waitUntil((async()=>{
+    const cache=await caches.open(CACHE);
+    const requests=URLS.map(path=>{
+      const asset=new URL(path,self.location.origin);
+      asset.searchParams.set('build',CACHE.slice(PREFIX.length));
+      return new Request(asset.href,{cache:'reload',credentials:'omit',mode:'same-origin',redirect:'error'});
+    });
+    await cache.addAll(requests);
+    // Canonicalize only the generated public build requests, never user URLs.
+    for(let i=0;i<requests.length;i++){
+      const saved=await cache.match(requests[i]);
+      if(!saved)throw new Error('Public asset missing from precache');
+      await cache.put(URLS[i],saved);
+      await cache.delete(requests[i]);
+    }
+    // Switch routing only once the complete build is cached. Never reload open tabs.
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
@@ -49,8 +65,22 @@ self.addEventListener('fetch',event=>{
   const navigation=request.mode==='navigate'&&(url.pathname===HOME||url.pathname===ENTRY);
   if(!navigation&&!URLS.includes(url.pathname))return;
   // Exact allowlist only: never store requests/responses generated during use.
-  const key=navigation?ENTRY:url.pathname;
-  event.respondWith(caches.open(CACHE).then(cache=>cache.match(key)).then(saved=>saved||fetch(request)));
+  if(navigation){
+    event.respondWith((async()=>{
+      try{
+        const entry=new URL(ENTRY,self.location.origin);
+        // GitHub Pages can keep the public HTML at a CDN edge for ten minutes.
+        // Share a fresh URL across clients each minute without exposing user data.
+        entry.searchParams.set('shell',Math.floor(Date.now()/60000).toString(36));
+        const latest=await fetch(entry.href,{cache:'no-store',credentials:'omit',mode:'same-origin',redirect:'error'});
+        if(latest.ok)return latest;
+      }catch{}
+      const cache=await caches.open(CACHE);
+      return (await cache.match(ENTRY))||Response.error();
+    })());
+    return;
+  }
+  event.respondWith(caches.open(CACHE).then(cache=>cache.match(url.pathname)).then(saved=>saved||fetch(request)));
 });
 `;
 await writeFile(join(out,'sw.js'),source);

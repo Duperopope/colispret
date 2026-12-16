@@ -26,7 +26,7 @@ npm run preview -- --host 127.0.0.1 --port 35982
 
 Le build écrit `dist/` puis génère `dist/sw.js`. Le site est prévu sous `/colispret/`, y compris les manifestes, ressources et périmètre du service worker. Déployez le contenu de `dist/` à cet emplacement sur un hébergement HTTPS. Ne l’ouvrez pas directement en `file://`. Un changement de base implique aussi de vérifier les chemins explicites, le manifeste et le générateur PWA ; changer le seul réglage Vite ne suffit pas.
 
-Les données personnelles ne font pas partie de `dist/`. Le service worker met en cache une liste précise de ressources publiques ; il ignore les requêtes avec paramètres, les écritures et les origines externes, et ne supprime que les caches de ColisPrêt. Les polices et bibliothèques nécessaires sont servies localement.
+Les données personnelles ne font pas partie de `dist/`. Au rechargement, la page d’accueil est récupérée en ligne en priorité ; hors connexion, seule l’interface publique mise en cache peut s’afficher. Une mise à jour ne recharge pas un onglet en cours de saisie. Le service worker ne met en cache que les fichiers publics de l’interface, jamais les liens saisis contenant des paramètres, les écritures ou les requêtes vers d’autres origines. Il ne supprime ni les données applicatives ni les caches d’autres sites. Les polices et bibliothèques nécessaires sont servies localement.
 
 ## Vérifier
 
