@@ -1,0 +1,7 @@
+.cp-options .cp-markers,.cp-options .cp-sort,.cp-options label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cp-options .cp-markers{column-gap:18px;margin-block:6px}
+.cp-options label{min-height:44px;cursor:pointer;font-size:.9rem}
+.cp-options .cp-sort{justify-content:space-between;margin-bottom:6px}
+.cp-options .cp-sort strong{padding:9px 14px;border:1px solid #444;border-radius:6px;text-transform:uppercase;overflow-wrap:anywhere;letter-spacing:.04em}
+#root .cp-options input[type=color]{width:56px;padding:3px;cursor:pointer}
+.cp-options small{display:block;color:#435654;line-height:1.45}

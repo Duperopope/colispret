@@ -48,7 +48,7 @@ test('sauvegarde chiffrée, aléatoire, intègre et réversible, sans écriture 
 test('IndexedDB réel : conflit multi-onglets, transaction atomique, refus indisponibilité et corruption',async()=>{
  const server=createServer(async(req,res)=>{
   if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><title>Test isolé ColisPrêt</title>');return}
-  if(!['/src/store.js','/src/model.js'].includes(req.url)){res.writeHead(404);res.end();return}
+  if(!['/src/store.js','/src/model.js','/src/workflow.js','/src/operators.js','/src/labels.js','/src/proof.js','/src/receipt.js'].includes(req.url)){res.writeHead(404);res.end();return}
   res.writeHead(200,{'Content-Type':'text/javascript'});res.end(await readFile(new URL('..'+req.url,import.meta.url)))
  })
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))

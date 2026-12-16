@@ -1,13 +1,15 @@
+import {validateEvents} from './workflow.js'
+import {validateCityColors,validateHandling} from './labels.js'
 export const limits = Object.freeze({name:64,company:64,address:64,address2:64,postalCode:16,city:40,region:40,country:40,phone:32,email:100,ref:64,order:64,tracking:64,carrier:40,itemName:80,sku:40,notes:2000})
 const addressFields = ['name','company','address','address2','postalCode','city','region','country','phone','email']
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-const statuses = new Set(['draft','ready','sent','delivered','returned'])
+const statuses = new Set(['draft','ready','sent','delivered','returned','received','labelled','stored','collected','transit','depot'])
 const postalCountries = new Set(['france','belgique','suisse','allemagne','espagne','italie','portugal','luxembourg','pays-bas','autriche','canada','états-unis','etats-unis','royaume-uni','australie','japon','pologne','suède','suede','norvège','norvege','finlande','danemark'])
 function fail(message) { throw new Error(message) }
 function list(value,max) {return Array.isArray(value)&&value.length<=max&&Object.keys(value).length===value.length&&Object.keys(value).every((key,index)=>key===String(index))}
-function object(value, keys, label) {
+function object(value, keys, label, optional=[]) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || ![Object.prototype,null].includes(Object.getPrototypeOf(value))) fail(`${label} : objet invalide.`)
-  if (Object.keys(value).some(key => !keys.includes(key))) fail(`${label} : champ non reconnu.`)
+  if (Object.keys(value).some(key => !keys.includes(key) && !optional.includes(key))) fail(`${label} : champ non reconnu.`)
   if (keys.some(key => !Object.hasOwn(value,key))) fail(`${label} : champ manquant.`)
 }
 function text(value, field, label = field) {
@@ -48,7 +50,7 @@ export function validateAddress(address) {
   return clean
 }
 export function validateState(state) {
-  object(state,['revision','clients','parcels','sender','sequence'],'Sauvegarde')
+  object(state,['revision','clients','parcels','sender','sequence'],'Sauvegarde',['cityColors'])
   if(!Number.isSafeInteger(state.revision)||state.revision<0||state.revision>=Number.MAX_SAFE_INTEGER) fail('Révision invalide.')
   if(!Number.isSafeInteger(state.sequence)||state.sequence<1||state.sequence>=Number.MAX_SAFE_INTEGER) fail('Compteur des envois invalide.')
   object(state.sender,addressFields,'Expéditeur')
@@ -67,7 +69,7 @@ export function validateState(state) {
     return {...address,id,createdAt,updatedAt}
   })
   const parcels=state.parcels.map(parcel=>{
-    object(parcel,['id','ref','order','createdAt','date','recipient','clientId','carrier','tracking','weight','items','notes','status'],'Envoi')
+    object(parcel,['id','ref','order','createdAt','date','recipient','clientId','carrier','tracking','weight','items','notes','status'],'Envoi',['events','handling','sender'])
     const id=validId(parcel.id,'Envoi');if(parcelIds.has(id)) fail('Identifiant envoi en double.');parcelIds.add(id)
     if(typeof parcel.status!=='string'||!statuses.has(parcel.status)) fail('Statut de l’envoi invalide.')
     const weight=parcel.weight
@@ -78,7 +80,13 @@ export function validateState(state) {
       if(!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>999999) fail('Quantité invalide : entier entre 1 et 999999.')
       return {name:text(item.name,'itemName','Nom de l’article'),sku:text(item.sku,'sku'),quantity:item.quantity}
     })
-    return {id,ref:text(parcel.ref,'ref'),order:text(parcel.order,'order'),createdAt:iso(parcel.createdAt,'Création envoi'),date:validDay(parcel.date,'Date de l’envoi'),recipient:validateAddress(parcel.recipient),clientId:parcel.clientId===''?'':validId(parcel.clientId,'Client associé'),carrier:text(parcel.carrier,'carrier'),tracking:text(parcel.tracking,'tracking'),weight,items,notes:text(parcel.notes,'notes'),status:parcel.status}
+    const events=validateEvents({...parcel,id})
+    const extra={
+      ...(Object.hasOwn(parcel,'events')?{events}:{}),
+      ...(Object.hasOwn(parcel,'handling')?{handling:validateHandling(parcel.handling)}:{}),
+      ...(Object.hasOwn(parcel,'sender')?{sender:validateAddress(parcel.sender)}:{})
+    }
+    return {...extra,id,ref:text(parcel.ref,'ref'),order:text(parcel.order,'order'),createdAt:iso(parcel.createdAt,'Création envoi'),date:validDay(parcel.date,'Date de l’envoi'),recipient:validateAddress(parcel.recipient),clientId:parcel.clientId===''?'':validId(parcel.clientId,'Client associé'),carrier:text(parcel.carrier,'carrier'),tracking:text(parcel.tracking,'tracking'),weight,items,notes:text(parcel.notes,'notes'),status:parcel.status}
   })
-  return {revision:state.revision,clients,parcels,sender,sequence:state.sequence}
+  return {revision:state.revision,clients,parcels,sender,sequence:state.sequence,...(Object.hasOwn(state,'cityColors')?{cityColors:validateCityColors(state.cityColors)}:{})}
 }

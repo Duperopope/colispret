@@ -1,0 +1,106 @@
+import {useEffect,useRef,useState} from 'react'
+import {download} from './common'
+import {archiveLimit,sealProof,readProof} from './proof.js'
+import './DeliveryProof.css'
+
+// Re-encode pixels, omitting the original file name, GPS coordinates and other metadata.
+async function photoOf(file){
+ if(!file||!['image/jpeg','image/webp','image/png'].includes(file.type)||file.size>12*1024*1024)
+  throw Error('Choisissez une photo JPEG, PNG ou WebP de 12 Mo maximum.')
+ const image=await createImageBitmap(file)
+ try{
+  if(image.width<64||image.height<64)throw Error('Photo trop petite.')
+  const canvas=document.createElement('canvas'),scale=Math.min(1,1440/Math.max(image.width,image.height))
+  canvas.width=Math.round(image.width*scale);canvas.height=Math.round(image.height*scale)
+  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height)
+  return canvas.toDataURL('image/jpeg',.82)
+ }finally{image.close()}
+}
+
+export function DeliveryProof({shipmentId,onChange}){
+ const pad=useRef(null),stroke=useRef(null),active=useRef(true)
+ const [checked,check]=useState(false),[photo,setPhoto]=useState(''),[signed,sign]=useState(false)
+ const [password,setPassword]=useState(''),[again,repeat]=useState('')
+ const [receipt,setReceipt]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ useEffect(()=>{active.current=true;return()=>{active.current=false}},[])
+ function draw(e){
+  if(busy)return
+  const canvas=e.currentTarget,rect=canvas.getBoundingClientRect(),ctx=canvas.getContext('2d')
+  const x=(e.clientX-rect.left)*canvas.width/rect.width,y=(e.clientY-rect.top)*canvas.height/rect.height
+  if(e.type==='pointerdown'){
+   if(!e.isPrimary||e.button!==0)return
+   canvas.setPointerCapture(e.pointerId)
+   stroke.current={x,y,id:e.pointerId,length:0}
+  }else if(stroke.current?.id===e.pointerId){
+   const p=stroke.current
+   ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(x,y);ctx.lineWidth=4;ctx.lineCap='round';ctx.stroke()
+   p.length+=Math.hypot(x-p.x,y-p.y);p.x=x;p.y=y
+   if(p.length>=24)sign(true)
+  }
+ }
+ async function pick(event){
+  const file=event.target.files?.[0];event.target.value=''
+  if(!file)return
+  setPhoto('');setError('');setBusy(true)
+  try{setPhoto(await photoOf(file))}catch(e){setError(e.message||'Photo illisible.')}finally{setBusy(false)}
+ }
+ async function save(){
+  if(again!==password){setError('Les mots de passe diffèrent.');return}
+  setBusy(true);setError('')
+  try{
+   const {archive,proof}=await sealProof({shipmentId,identityChecked:checked,photo,signature:pad.current.toDataURL()},password)
+   if(!active.current)return
+   await download('remise-'+shipmentId+'.json',archive)
+   setReceipt(proof);setPassword('');repeat('');setPhoto('');sign(false);check(false)
+  }catch(e){setError(e.message)}finally{setBusy(false)}
+ }
+ if(receipt)return <div className="cp-proof">
+  <label className="check"><input type="checkbox" onChange={e=>onChange(e.target.checked?receipt:null)}/>J’ai vérifié que la preuve chiffrée est enregistrée.</label>
+  <button type="button" className="btn secondary" onClick={()=>{onChange(null);setReceipt(null)}}>Refaire la preuve</button>
+ </div>
+ return <fieldset className="cp-proof" disabled={busy}>
+  <legend>Remise au destinataire</legend>
+  <label className="check"><input type="checkbox" checked={checked} onChange={e=>check(e.target.checked)}/>J’ai vérifié le nom et la photo sur la pièce d’identité présentée.</label>
+  <label>Photo du colis à la remise
+   <small>Ne photographiez ni pièce d’identité ni visage. Évitez les coordonnées sur l’étiquette.</small>
+   <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={pick}/>
+  </label>
+  {photo&&<img src={photo} alt="Colis photographié"/>}
+  <div>Signature du destinataire
+   <small>Je confirme avoir reçu le colis. Je signe dans le cadre.</small>
+   <canvas width="720" height="220" ref={pad} aria-label="Signature du destinataire au doigt ou à la souris"
+    onPointerDown={draw} onPointerMove={draw} onLostPointerCapture={()=>{stroke.current=null}}/>
+   <button type="button" className="btn secondary" onClick={()=>{pad.current.getContext('2d').clearRect(0,0,720,220);sign(false)}}>Effacer la signature</button>
+  </div>
+  <small>Seul le fichier chiffré contient les images. Conservez-le en lieu sûr. Le mot de passe est irrécupérable.</small>
+  <label>Mot de passe de la preuve (12 caractères minimum)<input type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+  <label>Confirmer le mot de passe<input type="password" autoComplete="new-password" value={again} onChange={e=>repeat(e.target.value)}/></label>
+  {error&&<p role="alert">{error}</p>}
+  <button type="button" className="btn secondary" disabled={!checked||!photo||!signed||!again||!password||busy} onClick={save}>Enregistrer la preuve chiffrée</button>
+ </fieldset>
+}
+
+export function ProofReader({proof}){
+ const [media,show]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false)
+ const input=useRef(null),pass=useRef(null)
+ async function unlock(){
+  const file=input.current.files?.[0];setError('');setBusy(true)
+  try{
+   if(!file||file.size>archiveLimit)throw Error('Sélectionnez le fichier de remise chiffré (8 Mo maximum).')
+   const password=pass.current.value;pass.current.value=''
+   show(await readProof(await file.text(),password,proof))
+  }catch(e){setError(e.message)}finally{setBusy(false)}
+ }
+ if(!proof)return null
+ return <div className="cp-proof">
+  <strong>Identité contrôlée · Remise signée</strong>
+  {media?<><img src={media.photo} alt="Photo du colis remis"/><img src={media.signature} alt="Signature de réception"/>
+   <button className="btn secondary" type="button" onClick={()=>show(null)}>Masquer les images</button></>:
+   <details><summary>Consulter la preuve chiffrée</summary>
+    <label>Fichier de remise<input type="file" ref={input} accept=".json,application/json"/></label>
+    <label>Mot de passe de la preuve<input type="password" autoComplete="off" ref={pass}/></label>
+    {error&&<p role="alert">{error}</p>}
+    <button className="btn secondary" type="button" disabled={busy} onClick={unlock}>Afficher la preuve</button>
+   </details>}
+ </div>
+}

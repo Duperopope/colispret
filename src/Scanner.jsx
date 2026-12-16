@@ -10,7 +10,7 @@ export function Scanner({onRead}){
  const cameraSupported=!native&&typeof navigator!=='undefined'&&!!navigator.mediaDevices?.getUserMedia;
  function stop(){generation.current++;clearTimeout(timer.current);clearTimeout(expiry.current);stream.current?.getTracks().forEach(track=>track.stop());stream.current=null;if(video.current)video.current.srcObject=null;if(alive.current)setActive(false);}
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;stop();};},[]);
- function finish(value){if(!alive.current||accepted.current)return;accepted.current=true;stop();setMessage('Code lu. Recherche du colis dans cet appareil…');onRead(value);}
+ function finish(value,scannedId=''){if(!alive.current||accepted.current)return;accepted.current=true;stop();setMessage('Code lu. Recherche du colis dans cet appareil…');onRead(value,scannedId);}
  function pixels(source,max){const size=imageSize(source.videoWidth||source.width,source.videoHeight||source.height,max);const canvas=document.createElement('canvas');canvas.width=size.width;canvas.height=size.height;const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)throw Error('La lecture des images est indisponible sur cet appareil.');context.drawImage(source,0,0,size.width,size.height);return context.getImageData(0,0,size.width,size.height);}
  async function startCamera(){
   stop();accepted.current=false;const request=generation.current;setBusy(true);setMessage('Autorisez la caméra pour lire le QR du colis.');
@@ -20,7 +20,7 @@ export function Scanner({onRead}){
    stream.current=media;video.current.srcObject=media;await video.current.play();
    if(!alive.current||request!==generation.current)return;
    setActive(true);setMessage('Placez le QR ColisPrêt dans le cadre.');
-   const scan=()=>{if(!alive.current||request!==generation.current)return;try{if(video.current?.readyState>=2){const result=decodeParcelQR(pixels(video.current,960));if(result.id){finish(result.id);return;}if(result.status==='foreign')setMessage('Ce QR ne correspond pas à un colis ColisPrêt.');}}catch{setMessage('Lecture difficile. Éclairez le QR ou importez une photo.');}timer.current=setTimeout(scan,150);};scan();
+   const scan=()=>{if(!alive.current||request!==generation.current)return;try{if(video.current?.readyState>=2){const result=decodeParcelQR(pixels(video.current,960));if(result.id){finish(result.id,result.id);return;}if(result.status==='foreign')setMessage('Ce QR ne correspond pas à un colis ColisPrêt.');}}catch{setMessage('Lecture difficile. Éclairez le QR ou importez une photo.');}timer.current=setTimeout(scan,150);};scan();
    if(request!==generation.current)return;
    expiry.current=setTimeout(()=>{stop();setMessage('Caméra arrêtée après 90 secondes. Vous pouvez réessayer ou importer une photo.');},90_000);
   }catch(error){if(alive.current&&request===generation.current){stop();setMessage(error?.name==='NotAllowedError'?'Accès caméra refusé. Autorisez-le dans votre navigateur ou importez une photo.':error?.name==='NotFoundError'?'Aucune caméra disponible. Importez une photo ou saisissez la référence.':'Impossible de démarrer la caméra. Importez une photo ou saisissez la référence.');}}
@@ -34,7 +34,7 @@ export function Scanner({onRead}){
    if(!/^image\/(jpeg|png|webp)$/.test(file.type))throw Error('Choisissez une photo JPEG, PNG ou WebP.');
    bitmap=await createImageBitmap(file);if(!alive.current||request!==generation.current)return;
    const result=decodeParcelQR(pixels(bitmap,1600));
-   if(result.id)finish(result.id);else setMessage(result.status==='foreign'?'Ce QR ne correspond pas à un colis ColisPrêt.':'Aucun QR ColisPrêt lisible. Recadrez la photo autour du code, sans couper ses bords.');
+   if(result.id)finish(result.id,result.id);else setMessage(result.status==='foreign'?'Ce QR ne correspond pas à un colis ColisPrêt.':'Aucun QR ColisPrêt lisible. Recadrez la photo autour du code, sans couper ses bords.');
   }catch(error){if(alive.current&&request===generation.current)setMessage(error?.message?.startsWith('Photo ')||error?.message?.startsWith('Choisissez ')||error?.message?.startsWith('Cette image ')?error.message:'Impossible de lire cette image. Essayez une photo JPEG ou saisissez la référence.');}
   finally{bitmap?.close();if(alive.current)setBusy(false);}
  }

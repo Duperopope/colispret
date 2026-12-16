@@ -5,7 +5,7 @@ const base=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
 const out=process.env.CAPTURES;
 if(out)await mkdir(out,{recursive:true});
 const axe=await readFile('node_modules/axe-core/axe.min.js','utf8');
-const browser=await chromium.launch();
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
 const violations=[];
 try{
  for(const width of [320,390,1440]){
@@ -37,20 +37,25 @@ try{
   await p.getByRole('dialog').waitFor({state:'detached'});
   assert.equal(await nativeBack(),true);
   await p.getByText('Du premier colis à l’étiquette.').waitFor();
+  await p.locator('.brand img').evaluate(async image=>{await image.decode();if(!image.naturalWidth)throw Error('Logo absent')});
   await check('accueil');await click('Voir un exemple');
   await p.locator('.cp-slip').first().waitFor();
   if(width===390)assert.equal(await nativeBack(),false);
   else await click('Retour');
   await click('Nouveau colis');await check('saisie');
   for(const [k,v] of Object.entries({name:'Amel Exemple',address:'13 allée des Essais',postalCode:'69007',city:'Lyon',weight:'1.275',order:'ESSAI-07',tracking:'SUIVI-22',carrier:'Test'}))await field(k,v);
+  await click('Renseigner l’expéditeur');
+  for(const [k,v] of Object.entries({name:'Sam Exemple',address:'1 rue Fictive',postalCode:'42000',city:'Saint-Étienne'}))await p.locator('[name="'+k+'"]').nth(1).fill(v);
   await click('Ajouter un article');await field('itemName','Tapis en coton');await field('quantity','2');await p.locator('textarea').fill('note confidentielle');
   await click('Créer le colis');await p.getByRole('dialog',{name:'CP-000001'}).waitFor();
   const qr=await p.getByAltText('QR du colis CP-000001').getAttribute('src');
   await check('fiche');
-  await p.getByRole('dialog').getByRole('combobox',{name:'Statut',exact:true}).selectOption('sent');
-  await p.waitForFunction(()=>!document.querySelector('fieldset').disabled);
-  await click('Imprimer ou enregistrer en PDF');
-  for(const format of ['a4','thermal','slip','manifest']){
+  await p.getByLabel(/Matricule ·/).fill('TG-0042');
+  await p.getByLabel(/vérifié le contenu/).check();
+  await click('Confirmer la réception');
+  await btn('Étiquette apposée').waitFor();
+  await click('Imprimer l’étiquette');
+  for(const format of ['a4','thermal','receipt','slip','manifest']){
    await p.locator('#cp-print-format').selectOption(format);
    await p.locator('.cp-'+format).first().waitFor();
    const text=await p.locator('.cp-print-root').textContent();
@@ -59,7 +64,7 @@ try{
    if(format==='a4')await check('impression');
    if(out&&width===1440)await p.pdf({path:out+'/'+format+'.pdf',preferCSSPageSize:true,printBackground:true});
   }
-  await p.keyboard.press('Escape');await p.getByText('Expédié',{exact:true}).filter({visible:true}).waitFor();await check('colis');
+  await p.keyboard.press('Escape');await p.getByText('Réceptionné',{exact:true}).filter({visible:true}).waitFor();await check('colis');
   await click('Scanner');await check('scan');
   await p.locator('.cp-scan input[type=file]').setInputFiles({name:'code.png',mimeType:'image/png',buffer:Buffer.from(qr.split(',')[1],'base64')});
   await p.getByRole('dialog',{name:'CP-000001'}).waitFor();await click('Dupliquer');
@@ -72,7 +77,7 @@ try{
   assert.equal(await p.locator('.records li').count(),1);
   await p.locator('.record').click();await click('Modifier');await field('city','Grenoble');await click('Enregistrer');await click('Fermer');
   await click('Colis');assert.equal(await p.getByText('69007 Lyon',{exact:true}).count(),2);
-  await p.getByLabel('Filtrer par statut').selectOption('sent');assert.equal(await p.locator('.records li').count(),1);
+  await p.getByLabel('Filtrer par statut').selectOption('received');assert.equal(await p.locator('.records li').count(),1);
   await click('Données');await check('donnees');await click('Colis');
   await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
   await context.setOffline(true);await p.reload();await p.locator('.records li').first().waitFor();

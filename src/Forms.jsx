@@ -1,8 +1,10 @@
 import {useEffect,useRef,useState} from 'react';
 import {Check,Copy,Edit3,PackagePlus,Plus,Printer,Trash2,UserRoundPlus} from 'lucide-react';
 import {limits,blankAddress,newId,validateAddress} from './model';
-import {statuses,day,today,person,addressOf,locationOf,Dialog,Field,Address,AddressText} from './common';
+import {day,today,person,addressOf,locationOf,Dialog,Field,Address,AddressText} from './common';
 import {qrDataUrl} from './qr';
+import {Workflow} from './Workflow';
+import {LabelOptions} from './LabelOptions';
 
 function newClient(address){
  const now=new Date().toISOString();
@@ -37,16 +39,15 @@ export function ContactEditor({state,save,open,close,notify,client,sender,initia
   {sender&&person(state.sender)&&<button type="button" className="btn danger" onClick={()=>open({type:'confirm',message:'Retirer votre adresse des prochaines impressions ?',action:async()=>{await save({...state,sender:blankAddress()});close()}})}>Retirer l’expéditeur</button>}
  </Editor>
 }
-function Status({value,set}){
- return <label className="field"><span>Statut</span><select value={value} onChange={e=>set(e.target.value)}>{Object.entries(statuses).map(([v,s])=><option key={v} value={v}>{s}</option>)}</select></label>
-}
 export function ParcelEditor({state,save,open,close,parcel,duplicate,client}){
  const edit=parcel&&!duplicate;
  const [p,set]=useState(()=>({
   order:'',carrier:'',items:[],notes:'',weight:'',clientId:client?.id||'',recipient:client?addressOf(client):blankAddress(),
-  ...parcel,...(!edit?{date:today(),tracking:'',status:'ready'}:{}),...(duplicate?{order:'',notes:''}:{})
+  ...parcel,...(!edit?{date:today(),tracking:'',status:'draft',events:[]}:{ }),...(duplicate?{order:'',notes:''}:{})
  }));
  const [keep,remember]=useState(!parcel&&!client);
+ const [cityColors,setCityColors]=useState(()=>state.cityColors||{});
+ const [sender,setSender]=useState(()=>parcel?.sender||null);
  const patch=diff=>set(x=>({...x,...diff}));
  const field=(k,label,props={})=><Field k={k} label={label} value={p[k]} set={v=>patch({[k]:v})} {...props}/>;
  function choose(id){
@@ -64,12 +65,13 @@ export function ParcelEditor({state,save,open,close,parcel,duplicate,client}){
   }
   if(p.items.some(x=>!x.name.trim()))throw Error('Indiquez un nom pour chaque article.');
   const saved={...p,weight:p.weight?Number(p.weight):null,items:p.items.map(x=>({...x,quantity:Number(x.quantity)})),clientId,recipient};
+  if(sender)saved.sender=validateAddress(sender);else delete saved.sender;
   if(!edit){
    const refs=new Set(state.parcels.map(x=>x.ref));
    do{saved.ref='CP-'+String(seq++).padStart(6,'0')}while(refs.has(saved.ref));
    saved.id=newId();saved.createdAt=new Date().toISOString();
   }
-  await save({...state,sequence:seq,clients,parcels:replace(state.parcels,saved)});
+  await save({...state,sequence:seq,clients,cityColors,parcels:replace(state.parcels,saved)});
   open({type:'parcel',id:saved.id});
  }
  return <Editor title={edit?'Modifier '+p.ref:duplicate?'Dupliquer le colis':'Nouveau colis'} button={edit?'Enregistrer':'Créer le colis'} submit={submit} close={close}>
@@ -80,12 +82,20 @@ export function ParcelEditor({state,save,open,close,parcel,duplicate,client}){
   <p className="hint">* Champs obligatoires. Indiquez un nom ou une entreprise.</p>
   <Address value={p.recipient} set={recipient=>patch({recipient})}/>
   {p.clientId?<p className="hint">Toute modification de cette adresse s’applique uniquement à ce colis.</p>:<label className="check"><input type="checkbox" checked={keep} onChange={e=>remember(e.target.checked)}/>Enregistrer dans le carnet</label>}
+  <h3 className="section">Expéditeur</h3>
+  <div className="row">
+   {!sender&&<button type="button" className="btn secondary" onClick={()=>setSender(blankAddress())}>Renseigner l’expéditeur</button>}
+   {person(state.sender)&&<button type="button" className="btn secondary" onClick={()=>setSender(addressOf(state.sender))}>Copier l’expéditeur des réglages</button>}
+   {sender&&<button type="button" className="btn secondary" onClick={()=>setSender(null)}>Retirer l’expéditeur</button>}
+  </div>
+  {sender&&<Address value={sender} set={setSender}/>}
   <h3 className="section">Expédition</h3>
   <div className="grid">
-   {field('date','Date d’envoi',{type:'date',required:true})}<Status value={p.status} set={status=>patch({status})}/>
+   {field('date','Date d’envoi',{type:'date',required:true})}
    {field('order','N° de commande')}{field('weight','Poids (kg)',{type:'number',inputMode:'decimal',min:'0.001',max:'100000',step:'0.001'})}
    {field('carrier','Transporteur')}{field('tracking','N° de suivi')}
   </div>
+  <LabelOptions city={p.recipient.city} colors={cityColors} setColors={setCityColors} handling={p.handling||[]} setHandling={handling=>patch({handling})}/>
   <h3 className="section">Articles du bon de livraison</h3>
   {p.items.map((x,i)=><div className="goods" key={i}>
     <Field k="itemName" label="Article" required value={x.name} set={name=>item(i,{name})}/>
@@ -97,14 +107,11 @@ export function ParcelEditor({state,save,open,close,parcel,duplicate,client}){
   <label className="field"><span>Notes privées · non imprimées</span><textarea rows="3" maxLength={limits.notes} value={p.notes} onChange={e=>patch({notes:e.target.value})}/></label>
  </Editor>
 }
-export function Detail({client,parcel:p,open,close,state,save,preview}){
- const [qr,show]=useState(''),[err,error]=useState(''),[busy,wait]=useState(false);
+export function Detail({client,parcel:p,open,close,state,save,preview,scannedId}){
+ const [qr,show]=useState(''),[err,error]=useState('');
+ const tracked=Boolean(p?.events?.length);
  const addr=client||p.recipient;
  useEffect(()=>{if(p)qrDataUrl('CP1:'+p.id).then(show).catch(e=>error(e.message))},[p?.id]);
- async function status(status){
-  wait(true);
-  try{await save({...state,parcels:replace(state.parcels,{...p,status})})}catch(x){error(x.message)}finally{wait(false)}
- }
  function remove(){
   open({type:'confirm',message:client?'Supprimer cette fiche du carnet ? Les adresses déjà inscrites sur les colis seront conservées.':'Supprimer définitivement le colis '+p.ref+' et ses articles ? Son QR ne permettra plus de le retrouver.',action:async()=>{
    await save(client?{...state,clients:state.clients.filter(c=>c.id!==client.id),parcels:state.parcels.map(x=>x.clientId===client.id?{...x,clientId:''}:x)}:{...state,parcels:state.parcels.filter(x=>x.id!==p.id)});close();
@@ -115,18 +122,19 @@ export function Detail({client,parcel:p,open,close,state,save,preview}){
    <div className="recipient"><AddressText a={addr}/>{qr&&<img src={qr} alt={'QR du colis '+p.ref} width="120" height="120"/>}</div>
    {p&&<>
     <div className="facts">{[day(p.date),p.weight&&p.weight.toLocaleString('fr-FR')+' kg',p.order&&'Commande '+p.order,p.carrier,p.tracking&&'Suivi '+p.tracking].filter(Boolean).map((v,i)=><span key={i}>{v}</span>)}</div>
-    <fieldset disabled={busy}><Status value={p.status} set={status}/></fieldset>
+    <Workflow parcel={p} state={state} save={save} scannedId={scannedId} open={open}/>
     {!!p.items.length&&<ul>{p.items.map((x,i)=><li key={i}>{x.quantity} × {x.name}{x.sku?' · '+x.sku:''}</li>)}</ul>}
     {p.notes&&<p className="notes">{p.notes}</p>}
     <p className="hint">Le QR contient seulement l’identifiant du colis. Scannez-le avec ColisPrêt sur cet appareil ou après restauration de vos données.</p>
    </>}
    {err&&<p role="alert">{err}</p>}
-   {client?<button className="btn primary" onClick={()=>open({type:'new',client})}><PackagePlus/>Créer un colis</button>:<button className="btn primary" onClick={()=>preview([p])}><Printer/>Imprimer ou enregistrer en PDF</button>}
+   {client?<button className="btn primary" onClick={()=>open({type:'new',client})}><PackagePlus/>Créer un colis</button>:<div className="row"><button className="btn primary" onClick={()=>preview([p])}><Printer/>Imprimer l’étiquette</button><button className="btn secondary" onClick={()=>preview([p],false,'receipt')}><Printer/>Bon de dépôt · CG en projet</button></div>}
    <div className="row">
-    <button className="btn secondary" onClick={()=>open(client?{type:'editClient',client}:{type:'edit',parcel:p})}><Edit3/>Modifier</button>
+    {!tracked&&<button className="btn secondary" onClick={()=>open(client?{type:'editClient',client}:{type:'edit',parcel:p})}><Edit3/>Modifier</button>}
+    {tracked&&<button className="btn secondary" onClick={()=>open({type:'handoffExport',id:p.id})}>Exporter le colis</button>}
     {p&&<button className="btn secondary" onClick={()=>open({type:'duplicate',parcel:p})}><Copy/>Dupliquer</button>}
     {p&&!p.clientId&&<button className="btn secondary" onClick={()=>open({type:'newClient',initial:p.recipient,link:p})}><UserRoundPlus/>Ajouter au carnet</button>}
-    <button className="btn danger" onClick={remove}><Trash2/>Supprimer</button>
+    {!tracked&&<button className="btn danger" onClick={remove}><Trash2/>Supprimer</button>}
    </div>
   </div>
  </Dialog>

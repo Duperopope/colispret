@@ -8,7 +8,7 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 const root=new URL('../',import.meta.url).pathname;
 const person={name:'N'.repeat(64),company:'C'.repeat(64),address:'A'.repeat(64),address2:'B'.repeat(64),postalCode:'1234567890123456',city:'V'.repeat(40),region:'R'.repeat(40),country:'P'.repeat(40),phone:'1'.repeat(32),email:'a'.repeat(90)+'@test.fr'};
-const parcel={id:'11111111-2222-4333-8444-555555555555',ref:'R'.repeat(64),order:'O'.repeat(64),createdAt:'2026-12-15T12:00:00Z',date:'2026-12-15',recipient:person,carrier:'T'.repeat(40),tracking:'S'.repeat(64),weight:99999,items:Array.from({length:23},()=>({name:'W'.repeat(80),sku:'X'.repeat(40),quantity:999999})),notes:'PRIVATE_NOTE_MUST_NEVER_PRINT',status:'draft'};
+const parcel={id:'11111111-2222-4333-8444-555555555555',ref:'R'.repeat(64),order:'O'.repeat(64),createdAt:'2026-12-15T12:00:00Z',date:'2026-12-15',recipient:person,handling:['fragile','upright','dry','unstackable'],carrier:'T'.repeat(40),tracking:'S'.repeat(64),weight:99999,items:Array.from({length:23},()=>({name:'W'.repeat(80),sku:'X'.repeat(40),quantity:999999})),notes:'PRIVATE_NOTE_MUST_NEVER_PRINT',status:'draft'};
 test('physical print pages, safe text and actual QR decoding',async()=>{
  const output=await mkdtemp(join(tmpdir(),'colispret-print-'));
  const server=await createServer({root,configFile:false,server:{host:'127.0.0.1',port:0},plugins:[{name:'print-test-page',configureServer(server){server.middlewares.use('/colispret/logo.svg',async(req,res)=>{res.setHeader('Content-Type','image/svg+xml');res.end(await readFile(join(root,'public/logo.svg')));});server.middlewares.use('/__print-test.html',async(req,res)=>{res.setHeader('Content-Type','text/html');res.end(await server.transformIndexHtml('/__print-test.html','<html><body><main>APPLICATION_NOT_PRINTED</main><script type="module">import {preparePrint} from "/src/printing.js";import jsQR from "jsqr";window.preparePrint=preparePrint;window.decodeQR=jsQR;</script></body></html>'));});}}]});
@@ -16,13 +16,21 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
  try{
   await server.listen();browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1200,height:1200}});
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/__print-test.html`);await page.waitForFunction(()=>window.preparePrint);
-  for(const [format,amount,offset,expectedPages] of [['a4',5,3,2],['thermal',2,0,2],['slip',1,0,3],['manifest',13,0,3]]){
+  for(const [format,amount,offset,expectedPages] of [['a4',5,3,2],['thermal',2,0,2],['slip',1,0,3],['receipt',1,0,3],['manifest',13,0,3]]){
    const check=await page.evaluate(async({format,amount,offset,parcel,person})=>{
     document.querySelector('.cp-print-root')?.remove();const before=document.body.children.length;
-    const root=await window.preparePrint({parcels:Array.from({length:amount},()=>structuredClone(parcel)),sender:person,format,offset});
+    const root=await window.preparePrint({parcels:Array.from({length:amount},()=>structuredClone(parcel)),sender:person,format,offset,cityColors:{[person.city]:'#155eef'}});
     const detached=!root.isConnected&&document.body.children.length===before;document.body.append(root);
     await Promise.all([...root.querySelectorAll('img')].map(img=>img.decode()));
     const sheets=[...root.querySelectorAll('.cp-sheet')];
+    if(format==='a4'||format==='thermal'){
+     for(const label of root.querySelectorAll('.cp-label')){
+      const title=label.querySelector('h1');
+      if(title.textContent!==person.city||!label.textContent.includes('Fragile')||
+        getComputedStyle(title).backgroundColor!=='rgb(21, 94, 239)'||
+        getComputedStyle(label).borderLeftColor!=='rgb(21, 94, 239)')throw new Error('Repères de tri absents');
+     }
+    }
     const overflow=[];
     for(const sheet of root.querySelectorAll('.cp-sheet,.cp-label')){const bounds=sheet.getBoundingClientRect();for(const node of sheet.querySelectorAll('*')){const rect=node.getBoundingClientRect();if(rect.bottom>bounds.bottom+1||rect.right>bounds.right+1||rect.left<bounds.left-1)overflow.push({tag:node.tagName,cls:node.className,text:node.textContent.slice(0,20),bounds:[bounds.left,bounds.right,bounds.bottom],rect:[rect.left,rect.right,rect.bottom]});}}
     const qr=root.querySelector('.cp-qr');let decoded=null;

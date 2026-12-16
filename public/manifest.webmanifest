@@ -1,8 +1,8 @@
 {
   "id": "/colispret/",
-  "name": "ColisPrêt",
+  "name": "ColisPrêt · TATA GOLDEN",
   "short_name": "ColisPrêt",
-  "description": "Gestion locale des envois et destinataires, étiquettes QR et bons de livraison. Sans compte ni affranchissement.",
+  "description": "Suivi local des colis TATA GOLDEN, étiquettes QR et bons de dépôt.",
   "lang": "fr",
   "dir": "ltr",
   "start_url": "/colispret/",

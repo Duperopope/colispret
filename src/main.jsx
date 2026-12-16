@@ -5,6 +5,7 @@ import {loadState,saveState} from './store';
 import {newId} from './model';
 import {ContactEditor,ParcelEditor,Detail} from './Forms';
 import {Data} from './Data';
+import {Handoff} from './Handoff';
 import {Scanner} from './Scanner';
 import {Preview} from './Preview';
 import {statuses,day,person,locationOf,statusLabel,normalize,Dialog,Install,Confirm} from './common';
@@ -136,12 +137,12 @@ function App(){
  if(tutorial&&!state)return <>{guideView}{notice&&<div role="status" className="toast">{notice}</div>}</>;
  if(error)return <main className="body flow"><h1>Stockage indisponible</h1><p role="alert">{error}</p><p>Vérifiez que le stockage de ce site est autorisé. Conservez vos données locales.</p><button className="btn primary" onClick={()=>location.reload()}>Réessayer</button><button className="btn secondary" onClick={launch}>Essai guidé</button></main>;
  if(!state)return <p className="body" role="status">Ouverture de ColisPrêt…</p>;
- if(sheets)return <><Preview initialFormat={sheets.initialFormat} demo={sheets.demo} parcels={sheets.parcels} sender={sheets.demo||!person(state.sender)?NO_SENDER:state.sender} close={()=>{print(null);go(tab)}}/>{notice&&<div role="status" className="toast">{notice}</div>}</>;
+ if(sheets)return <><Preview cityColors={sheets.demo?undefined:state.cityColors} initialFormat={sheets.initialFormat} demo={sheets.demo} parcels={sheets.parcels} sender={sheets.demo||!person(state.sender)?NO_SENDER:state.sender} close={()=>{print(null);go(tab)}}/>{notice&&<div role="status" className="toast">{notice}</div>}</>;
  const props={state,open,save,close,notify,preview};
  const t=modal?.type;
- function find(code){
-  const found=state.parcels.filter(x=>normalize(x.ref)===normalize(code)||x.id===code.toLowerCase());
-  if(found.length===1)open({type:'parcel',id:found[0].id});
+ function find(code,scannedId){
+  const found=state.parcels.filter(x=>scannedId?x.id===scannedId:normalize(x.ref)===normalize(code)||x.id===code.toLowerCase());
+  if(found.length===1)open({type:'parcel',id:found[0].id,scannedId:found[0].status==='stored'?scannedId:undefined});
   else open({type:'scan',attempt:newId(),error:found.length?'Plusieurs colis correspondent. Recherchez la référence dans Mes colis.':'Colis introuvable sur cet appareil. Vérifiez la référence ou restaurez votre sauvegarde.'})
  }
  const hasData=tab==='parcels'?state.parcels.length:state.clients.length;
@@ -156,6 +157,7 @@ function App(){
      <div><p className="eyebrow">{tab==='parcels'?'Expéditions':tab==='clients'?'Carnet d’adresses':'Préférences'}</p><h1 ref={heading} tabIndex={-1}>{TITLES[tab]}</h1></div>
      <div className="row">
       {tab==='parcels'&&<button className="btn secondary" onClick={()=>open({type:'scan'})}><ScanLine/>Scanner</button>}
+      {tab==='parcels'&&<button className="btn secondary" onClick={()=>open({type:'handoffImport'})}>Importer un colis</button>}
       {tab!=='data'&&!!hasData&&<button className="btn primary" onClick={()=>open({type:tab==='parcels'?'new':'newClient'})}><Plus/>{tab==='parcels'?'Nouveau colis':'Ajouter un destinataire'}</button>}
      </div>
     </header>
@@ -166,10 +168,11 @@ function App(){
   {notice&&<div role="status" className="toast">{notice}</div>}
   {['new','duplicate','edit'].includes(t)&&<ParcelEditor key={t} {...props} {...modal} duplicate={t==='duplicate'}/>}
   {['sender','newClient','editClient'].includes(t)&&<ContactEditor key={t} {...props} {...modal} sender={t==='sender'}/>}
-  {t==='parcel'&&<Detail {...props} parcel={state.parcels.find(x=>x.id===modal.id)}/>}
+  {t==='parcel'&&<Detail {...props} scannedId={modal.scannedId} parcel={state.parcels.find(x=>x.id===modal.id)}/>}
   {t==='contact'&&<Detail {...props} client={state.clients.find(x=>x.id===modal.id)}/>}
   {t==='confirm'&&<Dialog title="Confirmer la suppression" close={close}><Confirm {...modal} label="Supprimer" close={close}/></Dialog>}
   {t==='scan'&&<Dialog title="Scanner un colis" close={close}><div className="body">{modal.error&&<p role="alert">{modal.error}</p>}<Scanner key={modal.attempt||'scan'} onRead={find}/></div></Dialog>}
+  {(t==='handoffImport'||t==='handoffExport')&&<Handoff {...props} parcel={t==='handoffExport'?state.parcels.find(p=>p.id===modal.id):undefined}/>}
   {t==='install'&&<Dialog title="Installation et partage" close={close}><Install {...{prompt,setPrompt,installed}}/></Dialog>}
  </>
 }

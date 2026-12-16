@@ -1,0 +1,23 @@
+.cp-receipt{width:210mm;height:297mm;page:cp-a4;padding:12mm;display:flex;flex-direction:column;gap:3mm;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.cp-receipt>*{flex-shrink:0}
+.cp-receipt .cp-heading{border-color:#1b383b}
+.cp-receipt .cp-heading h1{font-size:23px}
+.cp-receipt .cp-heading p{font-size:11px}
+.cp-receipt .cp-logo{width:14mm;height:14mm}
+.cp-receipt .cp-qr{margin-left:auto}
+.cp-receipt .cp-fields{grid-template-columns:2fr 2fr 1fr 1fr;border-block:1px solid #aaa;padding:2mm 0}
+.cp-receipt .cp-field,.cp-receipt .cp-address-readable{font-size:12px;line-height:15px}
+.cp-receipt .cp-field span,.cp-receipt .cp-address h2{font-size:10px;line-height:14px}
+.cp-receipt-terms{padding:3mm;border:1px solid #a25419;border-left:1.3mm solid #a25419}
+.cp-receipt-terms h2{font-size:14px;color:#7a3d10}
+.cp-receipt-terms p{margin-top:1mm}
+.cp-receipt .cp-signatures{flex:none;margin-top:auto;font-size:11px}
+.cp-receipt .cp-footer{font-size:10px;line-height:14px}
+.cp-receipt-roomy{gap:5mm;font-size:14px}
+.cp-receipt-roomy .cp-heading h1{font-size:27px}
+.cp-receipt-roomy .cp-address,.cp-receipt-roomy .cp-field,.cp-receipt-roomy .cp-table{font-size:14px;line-height:18px}
+.cp-receipt-roomy .cp-address>div:first-of-type{font-size:16px;line-height:22px}
+.cp-receipt-roomy .cp-receipt-terms{padding:5mm}
+.cp-receipt-roomy .cp-receipt-terms h2{font-size:16px}
+.cp-receipt-roomy .cp-receipt-terms p{margin-top:3mm}
+.cp-receipt-roomy .cp-signatures section{height:30mm;font-size:13px;padding:3mm}

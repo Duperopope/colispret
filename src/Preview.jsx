@@ -4,8 +4,8 @@ import {preparePrint} from './printing.js';
 import {native} from './common.jsx';
 import './Preview.css';
 
-const formats=[['a4','Étiquettes A4 · 4 par page'],['thermal','Étiquettes thermiques · 100 × 150 mm'],['slip','Bons de livraison · A4'],['manifest','Liste de remise groupée · A4']];
-export function Preview({parcels,sender,close,initialFormat='a4',initialOffset=0,demo=false}){
+const formats=[['a4','Étiquettes A4 · 4 par page'],['thermal','Étiquettes thermiques · 100 × 150 mm'],['receipt','Bons de dépôt · CG en projet · A4'],['slip','Bons de livraison · A4'],['manifest','Liste de remise groupée · A4']];
+export function Preview({parcels,sender,cityColors,close,initialFormat='a4',initialOffset=0,demo=false}){
  const [format,setFormat]=useState(initialFormat),[offset,setOffset]=useState(initialOffset),[attempt,setAttempt]=useState(0);
  const [state,setState]=useState({loading:true,pages:0,error:''});
  const toolbar=useRef(null),back=useRef(null),documentRoot=useRef(null),closeRef=useRef(close);
@@ -33,7 +33,7 @@ export function Preview({parcels,sender,close,initialFormat='a4',initialOffset=0
   window.addEventListener('resize',layout);window.visualViewport?.addEventListener('resize',layout);
   (async()=>{
    try{
-    const pages=await preparePrint({parcels,sender,format,offset:format==='a4'?offset:0});
+    const pages=await preparePrint({parcels,sender,cityColors:demo?undefined:cityColors,format,offset:format==='a4'?offset:0});
     if(cancelled)return;
     await Promise.all([...pages.querySelectorAll('img')].map(img=>img.decode()));
     await document.fonts?.ready;
@@ -44,7 +44,7 @@ export function Preview({parcels,sender,close,initialFormat='a4',initialOffset=0
    }catch(error){if(!cancelled)setState({loading:false,pages:0,error:error?.name==='EncodingError'?'Le logo ou un QR n’a pas pu être chargé. Réessayez avant d’imprimer.':error?.message||'Impossible de préparer les documents. Réessayez.'});}
   })();
   return ()=>{cancelled=true;observer?.disconnect();window.removeEventListener('resize',layout);window.visualViewport?.removeEventListener('resize',layout);owned?.remove();if(documentRoot.current===owned)documentRoot.current=null;};
- },[parcels,sender,format,offset,attempt]);
+ },[parcels,sender,cityColors,demo,format,offset,attempt]);
  async function print(){
   if(state.loading||state.error||!documentRoot.current?.isConnected)return;
   try{
@@ -65,7 +65,7 @@ export function Preview({parcels,sender,close,initialFormat='a4',initialOffset=0
     {format==='a4'&&<label htmlFor="cp-print-offset">Emplacements déjà utilisés<select id="cp-print-offset" value={offset} onChange={event=>setOffset(Number(event.target.value))}><option value={0}>0 · commencer en haut à gauche</option><option value={1}>1 · commencer en haut à droite</option><option value={2}>2 · commencer en bas à gauche</option><option value={3}>3 · commencer en bas à droite</option></select></label>}
     <p className="cp-preview-guidance">{format==='thermal'?'Papier 100 × 150 mm.':'Papier A4.'} Taille réelle / 100 %, sans marges ni en-têtes ajoutés. Choisissez « Enregistrer au format PDF » dans la fenêtre d’impression pour télécharger le document.</p>
    </div>
-   <p className="cp-preview-disclaimer">{demo?'Exemple fictif, non enregistré. ':''}Ces documents ne constituent pas un affranchissement.</p>
+   <p className="cp-preview-disclaimer">{demo?'Exemple fictif, non enregistré. ':''}{format==='receipt'&&'Projet à valider par TATA GOLDEN avant utilisation. '}Ces documents ne constituent pas un affranchissement.</p>
    {state.error&&<div className="cp-preview-error" role="alert"><p>{state.error}</p><button type="button" className="btn secondary" onClick={()=>setAttempt(value=>value+1)}><RotateCcw size={20} aria-hidden="true"/>Réessayer</button></div>}
   </header>
  </>;

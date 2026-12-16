@@ -1,4 +1,7 @@
+import {cityColor,inkFor,handlingLabels,validateHandling,validateCityColors} from './labels.js';
 import './print.css';
+import './receipt.css';
+import {agency,company,receiptDetails} from './receipt.js';
 import {qrDataUrl} from './qr.js';
 const limits={name:64,company:64,address:64,address2:64,postalCode:16,city:40,region:40,country:40,phone:32,email:100,ref:64,order:64,carrier:40,tracking:64,sku:40};
 function text(value,key,max=limits[key]){
@@ -7,10 +10,11 @@ function text(value,key,max=limits[key]){
   return value;
 }
 function address(value={}){const result={};for(const key of ['name','company','address','address2','postalCode','city','region','country','phone','email'])result[key]=text(value[key],key);return result;}
-function parcel(value){
+function parcel(value,colors){
   if(!value||typeof value!=='object')throw new TypeError('Colis invalide.');
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.id))throw new TypeError('Identifiant de colis invalide.');
-  const result={id:value.id,recipient:address(value.recipient)};
+  const result={id:value.id,recipient:address(value.recipient),sender:value.sender?address(value.sender):null,handling:validateHandling(value.handling)};
+  if(result.recipient.city.trim())result.color=cityColor(result.recipient.city,colors);
   for(const key of ['ref','order','carrier','tracking'])result[key]=text(value[key],key);
   if(value.weight!==null&&value.weight!==undefined&&(!Number.isFinite(value.weight)||value.weight<0||value.weight>100000))throw new TypeError('Poids invalide.');
   result.weight=value.weight;
@@ -42,10 +46,19 @@ function fields(p){return append(el('div','cp-fields'),field('Référence',p.ref
 function qr(url){const image=el('img','cp-qr');image.src=url;image.alt='QR d’identification locale du colis';return image;}
 function footer(page){return el('footer','cp-footer',`Document interne · Ne constitue pas un affranchissement${page?' · '+page:''}`);}
 function sheet(format){const page=el('section','cp-sheet cp-'+format);page.setAttribute('aria-label',format==='thermal'?'Étiquette 100 × 150 mm':'Page A4');return page;}
-function label(p,sender,url){
+function label(p,defaultSender,url){
+  const sender=p.sender||defaultSender;
   const roomy=lineEstimate(p.recipient,18)*22+Math.max(1,lineEstimate(sender,32))*12<=170 && [p.ref,p.order,p.carrier,p.tracking].every(value=>value.length<=32);
   const label=el('article','cp-label'+(roomy?' cp-label-roomy':''));
-  label.append(header('COLIS',p.date),addressBlock(sender,'Expéditeur',true),addressBlock(p.recipient,'Destinataire'),fields(p));
+  const heading=header(p.color?p.recipient.city:'COLIS',p.handling.length?p.handling.map(code=>handlingLabels[code]).join(' · '):p.date);
+  if(p.color){
+    label.classList.add('cp-sorted');
+    label.style.setProperty('--cp-city',p.color);
+    label.style.setProperty('--cp-city-ink',inkFor(p.color));
+    if(p.recipient.city.length>18)heading.classList.add('cp-long-city');
+  }
+  if(p.handling.length)heading.classList.add('cp-handling');
+  label.append(heading,addressBlock(sender,'Expéditeur',true),addressBlock(p.recipient,'Destinataire'),fields(p));
   const bottom=el('div','cp-label-bottom');
   bottom.append(qr(url),append(el('div','cp-carrier'),field('Transporteur',p.carrier),field('Suivi',p.tracking),el('p','cp-id',p.id)));
   label.append(bottom,footer());return label;
@@ -69,12 +82,42 @@ function slip(p,sender,url){
   }
   return pages;
 }
+function receipt(p,sender,url,events){
+  const {version,terms,received,actor}=receiptDetails(events);
+  const pages=[],first=3,more=10,count=1+Math.ceil(Math.max(0,p.items.length-first)/more);
+  for(let i=0;i<count;i++){
+    const page=sheet('receipt');
+    if(!i && lineEstimate(sender,30)<=7 && lineEstimate(p.recipient,30)<=7 && p.items.slice(0,first).every(x=>x.name.length<=30&&x.sku.length<=16))page.classList.add('cp-receipt-roomy');
+    const heading=header(i?'Annexe · Contenu déclaré':'Bon de dépôt',`Réf. ${p.ref} · Colis ${p.id}`);
+    heading.append(qr(url));
+    page.append(heading,el('strong',null,agency),el('p',null,company));
+    if(!i){
+      page.append(append(el('div','cp-fields'),field('Réception',received),field('Agent de dépôt',text(actor,'agent',64)),field('Poids',p.weight==null?'Non renseigné':p.weight.toLocaleString('fr-FR')+' kg'),field('Unités',String(p.items.reduce((n,x)=>n+x.quantity,0)))));
+      page.append(append(el('div','cp-addresses'),addressBlock(sender,'Expéditeur'),addressBlock(p.recipient,'Destinataire')));
+    }
+    const start=i?first+(i-1)*more:0;
+    const rows=p.items.slice(start,start+(i?more:first)).map(x=>[x.sku,x.name,x.quantity]);
+    if(rows.length)page.append(table(['Réf. article','Contenu déclaré','Quantité'],rows,['24%','62%','14%']));
+    else page.append(el('strong',null,'Contenu non renseigné · À vérifier avant dépôt.'));
+    if(!i){
+      if(count>1)page.append(el('p',null,`Suite du contenu en annexe · ${count-1} page(s) à joindre.`));
+      const conditions=el('section','cp-receipt-terms');
+      conditions.append(el('h2',null,'Conditions générales de dépôt · Projet à valider par TATA GOLDEN'));
+      for(const [title,description] of terms)conditions.append(append(el('p'),el('strong',null,title+' : '),el('span',null,description)));
+      page.append(conditions,append(el('div','cp-signatures'),el('section',null,'Expéditeur · Nom, date et signature'),el('section',null,'Agent de dépôt · Identifiant, date et signature')));
+    }
+    page.append(footer(`Projet non contractuel · ${version} · Page ${i+1}/${count}`));
+    pages.push(page);
+  }
+  return pages;
+}
 /** Creates detached printable pages. The caller owns preview, insertion and print(). */
-export async function preparePrint({parcels,sender,format,offset=0}){
-  if(!['a4','thermal','slip','manifest'].includes(format))throw new TypeError('Format d’impression inconnu.');
+export async function preparePrint({parcels,sender,format,offset=0,cityColors}){
+  if(!['a4','thermal','slip','receipt','manifest'].includes(format))throw new TypeError('Format d’impression inconnu.');
   if(!Number.isInteger(offset)||offset<0||offset>3)throw new TypeError('Le décalage A4 doit être compris entre 0 et 3.');
   if(!Array.isArray(parcels)||!parcels.length||parcels.length>500)throw new TypeError('Sélectionnez de 1 à 500 colis.');
-  const shipments=parcels.map(parcel),from=address(sender);
+  const colors=validateCityColors(cityColors);
+  const shipments=parcels.map(item=>parcel(item,colors)),from=address(sender);
   const root=el('div','cp-print-root');root.dataset.format=format;
   if(format==='manifest'){
     const count=Math.ceil(shipments.length/6);
@@ -85,7 +128,9 @@ export async function preparePrint({parcels,sender,format,offset=0}){
     }
   }else{
     const urls=await Promise.all(shipments.map(p=>qrDataUrl('CP1:'+p.id)));
-    if(format==='a4'){
+    if(format==='receipt'){
+      shipments.forEach((p,i)=>root.append(...receipt(p,p.sender||address(),urls[i],parcels[i].events)));
+    }else if(format==='a4'){
       let page;
       for(let index=0;index<offset+shipments.length;index++){
         if(index%4===0){page=sheet('a4');root.append(page);}

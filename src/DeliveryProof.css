@@ -1,0 +1,8 @@
+.cp-proof{display:grid;gap:12px;min-width:0;font-size:.94rem}
+.cp-proof legend{font-weight:700;margin-bottom:12px}
+.cp-proof small{display:block;color:var(--muted);margin:5px 0}
+.cp-proof canvas{display:block;width:100%;touch-action:none;outline:1px dashed var(--muted);border-radius:8px;background:white;margin:10px 0}
+.cp-proof img{display:block;max-width:100%;max-height:220px;border-radius:8px;background:white}
+.cp-proof input[type=file],.cp-proof details label{display:block;margin:10px 0;width:100%;min-width:0}
+.cp-proof [role=alert]{color:#932f14}
+@media print{.cp-proof{display:none!important}}

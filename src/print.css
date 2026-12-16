@@ -83,3 +83,12 @@
 .cp-slip .cp-logo,.cp-manifest .cp-logo{width:12mm;height:12mm;}
 .cp-slip .cp-address-readable{font-size:14px;line-height:18px;}
 .cp-slip .cp-address-readable>div:first-of-type{font-size:16px;line-height:20px;}
+/* The frame occupies the existing inset; keep the QR quiet zone untouched. */
+.cp-label.cp-sorted{border:1.6mm solid var(--cp-city);padding:1.4mm;outline:.2mm solid #333;outline-offset:-.2mm}
+.cp-sorted .cp-heading{gap:2mm;border:0;padding:0}
+.cp-sorted .cp-heading>div{flex:1}
+.cp-sorted .cp-heading h1{background:var(--cp-city);color:var(--cp-city-ink);padding:.8mm 1mm;border:.25mm solid #222;font-size:17px;text-align:center;text-transform:uppercase;overflow-wrap:anywhere}
+.cp-sorted .cp-heading.cp-long-city h1{font-size:12px}
+.cp-sorted .cp-heading:not(.cp-handling) p{display:none}
+.cp-label .cp-handling p{font-size:10px;font-weight:bold;text-align:center;line-height:13px;margin-top:.5mm;text-transform:uppercase}
+.cp-thermal .cp-sorted:not(.cp-label-roomy){gap:1mm}
