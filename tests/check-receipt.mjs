@@ -8,7 +8,7 @@ const p=await browser.newPage({viewport:{width:390,height:850},locale:'fr-FR'});
 try {
  p.setDefaultTimeout(4500);
  p.on('pageerror',err=>console.error(err.message));
- await p.goto('http://127.0.0.1:'+server.httpServer.address().port+'/colispret/');
+ await p.goto('http://127.0.0.1:'+server.httpServer.address().port+'/colispret/#local');
  const click=name=>p.getByRole('button',{name,exact:true}).click();
  await click('Nouveau colis');
  await click('Renseigner l’expéditeur');

@@ -27,10 +27,10 @@ await p.route('https://*.supabase.co/**',async route=>{
  if(name==='cp_activate_my_admin')data=false;
  if(name==='cp_city_colors')data={};
  if(name==='cp_my_actor')data={user_id:role==='agency'?agency:driver,role,site_id:site,operator_id:({agency:'TG-0001',carrier:'TR-0001',depot:'DP-0001'})[role]};
- if(name==='cp_list_parcels')data=row?[{...row,data:{...row.data,
+ if(name==='cp_page_parcels'||name==='cp_get_parcel'){const view=row?{...row,data:{...row.data,
   sender:role==='agency'?row.data.sender:{city:row.data.sender.city},
   recipient:role==='carrier'?{city:row.data.recipient.city}:row.data.recipient,
- }}]:[];
+ }}:null;data=name==='cp_get_parcel'?(args.p_id===id?view:null):{parcels:view?[view]:[],next_cursor:null};}
  if(name==='cp_dispatch_options')data={depots:[{id:site,name:'Rabat'}],carriers:[{user_id:driver,operator_id:'TR-0001'}]};
  if(name==='cp_create_parcel'){
   assert.equal(role,'agency');
@@ -91,7 +91,7 @@ try{
  await click('Scanner pour le stockage');
  const alien=await qrDataUrl('CP1:e4a8f84f-e4bd-4b54-a936-b3b3e500d12d');
  await p.getByLabel('Photo du QR du colis').setInputFiles(qrFile(alien));
- await p.getByRole('alert').getByText(/aucun colis/).waitFor();
+ await p.getByRole('alert').getByText(/ne correspond pas au colis sélectionné|aucun colis/).waitFor();
  await p.getByLabel('Photo du QR du colis').setInputFiles(qrFile(png));
  await p.getByLabel('Zone de stockage').fill('A1');await click('Confirmer le stockage');
  await p.getByText('En stockage',{exact:true}).waitFor();

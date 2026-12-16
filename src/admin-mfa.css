@@ -1,0 +1,7 @@
+.cp-admin-mfa{max-width:38rem}
+.cp-admin-mfa img{display:block;width:min(100%,240px);height:auto;margin:8px 0;background:#fff}
+.cp-admin-mfa summary{cursor:pointer;padding-block:6px}
+.cp-admin-mfa .cp-mfa-key{display:block;padding:8px;background:#edf4f2;color:#123;border:1px solid #80968f;border-radius:4px;overflow-wrap:anywhere;user-select:all}
+.cp-admin-mfa form{display:grid;justify-items:start;gap:8px;margin-top:12px}
+#root .cp-admin-mfa input{max-width:12rem;font-variant-numeric:tabular-nums;letter-spacing:.13em}
+.cp-admin-mfa [role=alert]{color:#952126}

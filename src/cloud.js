@@ -2,7 +2,7 @@ const url='https://npduxphuhsalmkmlhebs.supabase.co';
 // Supabase publishable key, intended for browsers. Authorization is enforced by Postgres.
 const publicKey='sb_publishable_Mm-hU9FxjTFjnX5C52C2SA_BVaWzvBx';
 export const cloudConfigured=Boolean(publicKey&&url);
-const allowed=new Set(['cp_my_actor','cp_activate_my_agency','cp_list_parcels','cp_dispatch_options','cp_create_parcel','cp_advance_parcel','cp_city_colors','cp_set_city_color','cp_my_admin','cp_activate_my_admin','cp_admin_add_site','cp_admin_team','cp_admin_health','cp_admin_invite','cp_admin_revoke','cp_claim_invite','cp_search_contacts','cp_save_contact','cp_delete_contact']);
+const allowed=new Set(['cp_my_actor','cp_activate_my_agency','cp_list_parcels','cp_dispatch_options','cp_create_parcel','cp_advance_parcel','cp_city_colors','cp_set_city_color','cp_my_admin','cp_activate_my_admin','cp_admin_add_site','cp_admin_team','cp_admin_health','cp_admin_invite','cp_admin_revoke','cp_claim_invite','cp_search_contacts','cp_save_contact','cp_delete_contact','cp_office_profiles','cp_set_office_profile','cp_admin_update_operator','cp_admin_invite_owner','cp_admin_revoke_owner','cp_page_parcels','cp_get_parcel']);
 let current=null, pending=null, epoch=0;
 const fail=(message,status,code)=>Object.assign(new Error(message),{status,code});
 const messages={
@@ -11,12 +11,15 @@ const messages={
  '42501':'Cette action n’est pas autorisée pour ce compte.',
  '40001':'Le colis a changé sur un autre appareil. Rechargez la liste.',
  '22023':'Vérifiez les champs ou les prérequis de cette étape.',
- 'P0002':'Ce colis n’est pas accessible à votre compte.'
+ 'P0002':'Ce colis n’est pas accessible à votre compte.',
+ mfa_verification_failed:'Code incorrect ou expiré. Réessayez avec un nouveau code.',
+ mfa_challenge_expired:'Le code a expiré. Réessayez.',
+ email_address_not_authorized:'L’envoi à cette adresse doit être activé par l’administrateur du service mail.'
 };
-async function request(path,data,{token,expectsBody=true}={}){
+async function request(path,data,{token,expectsBody=true,method='POST'}={}){
  let response;
  try {
-  response=await fetch(url+path,{method:'POST',headers:{apikey:publicKey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(data),credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)});
+  response=await fetch(url+path,{method,headers:{apikey:publicKey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:['GET','DELETE'].includes(method)?undefined:JSON.stringify(data),credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)});
  } catch {
   throw fail('Le service équipe est indisponible. Réessayez sans ressaisir le colis ailleurs.',0);
  }
@@ -32,7 +35,10 @@ function session(value){
  if(!value?.access_token||!value?.refresh_token||!value?.user?.id)throw fail('Connexion incomplète.',401);
  return {token:value.access_token,refresh:value.refresh_token,until:value.expires_at||Math.floor(Date.now()/1000)+(Number(value.expires_in)||3600),user:{id:value.user.id,email:value.user.email}};
 }
-export function getCloudSession(){return current?{user:current.user}:null}
+function assurance(token){
+ try{const base=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(atob(base)).aal==='aal2'?'aal2':'aal1';}catch{return 'aal1';}
+}
+export function getCloudSession(){return current?{user:current.user,aal:assurance(current.token)}:null}
 export async function signIn(email,password){
  const turn=++epoch;current=null;pending=null;
  const value=await request('/auth/v1/token?grant_type=password',{email:email.trim(),password});
@@ -64,6 +70,34 @@ async function liveToken(){
 export async function signOut(){
  const previous=current;epoch++;current=null;pending=null;
  if(previous)await request('/auth/v1/logout?scope=local',{}, {token:previous.token,expectsBody:false}).catch(()=>{});
+}
+const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+export async function listMfaFactors(){
+ const token=await liveToken();
+ const user=await request('/auth/v1/user',undefined,{token,method:'GET'});
+ return (user?.factors||[]).filter(f=>f.factor_type==='totp');
+}
+export async function enrollMfaFactor(){
+ const token=await liveToken();
+ return request('/auth/v1/factors',{factor_type:'totp',issuer:'TATA GOLDEN',friendly_name:'ColisPrêt '+Date.now()},{token});
+}
+export async function removeMfaFactor(id){
+ if(!uuid.test(id))throw fail('Facteur inconnu.',400);
+ if(!(await listMfaFactors()).some(f=>f.id===id&&f.status==='unverified'))throw fail('Seule une configuration inachevée peut être retirée ici.',403);
+ const token=await liveToken();
+ return request('/auth/v1/factors/'+id,undefined,{token,method:'DELETE',expectsBody:false});
+}
+export async function verifyMfaFactor(id,code){
+ if(!uuid.test(id)||!/^\d{6}$/.test(code))throw fail('Saisissez les six chiffres de l’application d’authentification.',400);
+ const token=await liveToken(),turn=epoch,user=current.user;
+ const path='/auth/v1/factors/'+id;
+ const challenge=await request(path+'/challenge',{}, {token});
+ if(!uuid.test(challenge?.id||''))throw fail('Le défi de sécurité n’a pas pu être démarré.',502);
+ const response=await request(path+'/verify',{challenge_id:challenge.id,code},{token});
+ if(turn!==epoch)throw fail('Cette connexion a été fermée.',401);
+ if(assurance(response?.access_token)!=='aal2')throw fail('La double authentification n’a pas été confirmée.',403);
+ current=session({...response,user:response.user||user});pending=null;
+ return getCloudSession();
 }
 export async function cloudRPC(name,params={}){
  if(!allowed.has(name))throw fail('Action équipe inconnue.',400);

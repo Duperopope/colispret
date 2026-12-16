@@ -18,7 +18,7 @@ const browser=await chromium.launch();
 const first=await browser.newPage(), second=await browser.newPage();
 const btn=(page,name)=>page.getByRole('button',{name,exact:true});
 try{
- await first.goto(base); await btn(first,'Importer un colis').waitFor();
+ await first.goto(base+'#local'); await btn(first,'Importer un colis').waitFor();
  await first.evaluate(data=>new Promise((resolve,reject)=>{
   const req=indexedDB.open('colispret-local-v1',1);
   req.onsuccess=()=>{
@@ -33,7 +33,7 @@ try{
  const downloaded=first.waitForEvent('download');
  await btn(first,'Télécharger le transfert chiffré').click();
  const file=await downloaded;
- await second.goto(base);await btn(second,'Importer un colis').click();
+ await second.goto(base+'#local');await btn(second,'Importer un colis').click();
  await second.locator('input[type=file]').setInputFiles(await file.path());
  await second.locator('input[type=password]').fill(password);
  await btn(second,'Vérifier le transfert').click();

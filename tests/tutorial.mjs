@@ -73,7 +73,7 @@ try{
   assert.equal(await p.getByRole('searchbox').inputValue(),'personnel');
   assert(await p.locator('.cb input').isChecked());
   assert.equal(await p.locator('.records li').count(),1);
-  await click('Destinataires');assert.equal(await p.locator('.records li').count(),1);
+  await click('Données locales');await click('Ouvrir le carnet local');assert.equal(await p.locator('.records li').count(),1);
   assert.match(await p.locator('.record').textContent(),/Exemple personnel/);
   if(engine==='chromium'){
    await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await c.setOffline(true);

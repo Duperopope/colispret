@@ -1,0 +1,14 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {AdminMfaView} from '../../src/AdminMfa';
+import '../../src/style.css';
+const root=createRoot(document.querySelector('#root'));
+const totp={id:'fixture',factor_type:'totp',status:location.hash==='#return'?'verified':'unverified'};
+const calls=window.authCalls=[];
+const secret='JBSWY3DPEHPK3PXP';
+const list=async()=>[totp];
+const enroll=async()=>{calls.push('enroll');return {id:'fixture',totp:{uri:'otpauth://totp/Demo?secret='+secret,secret}}};
+const verify=async(id,code)=>{calls.push(id);if(code!=='001020')throw Error('fake diagnostic not for display');};
+const remove=async()=>calls.push('remove');
+const onVerified=()=>root.render(<p role="status">Session vérifiée</p>);
+root.render(<AdminMfaView {...{list,enroll,verify,remove,onVerified}}/>);

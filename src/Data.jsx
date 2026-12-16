@@ -5,7 +5,7 @@ import {initialState} from './model';
 import {encryptBackup,decryptBackup} from './store';
 import {exportClients,exportParcels,importClients} from './csv';
 
-export function Data({state,save,open,notify}){
+export function Data({state,save,open,notify,openLocalContacts}){
  const [modal,setModal]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [password,setPassword]=useState(''),[repeat,setRepeat]=useState(''),[erase,setErase]=useState(''),[shown,setShown]=useState(25);
  const csvInput=useRef(null),backupInput=useRef(null),working=useRef(false);
@@ -48,6 +48,11 @@ export function Data({state,save,open,notify}){
     <p>Enregistrez l’adresse d’un client régulier pour la réutiliser. TATA GOLDEN reste le prestataire, pas l’expéditeur.</p>
     {hasSender?<AddressText a={state.sender}/>:<p className="hint">Aucune adresse d’expéditeur renseignée.</p>}
     <div className="row"><button className="btn secondary" disabled={busy} onClick={()=>open({type:'sender'})}>{hasSender?'Modifier l’expéditeur':'Ajouter un expéditeur'}</button></div>
+   </section>
+   <section className="box flow" aria-labelledby="data-local-contacts">
+    <h2 id="data-local-contacts">Carnet client de cet appareil</h2>
+    <p>Consultez et modifiez les destinataires enregistrés en mode local. Ce carnet n’est pas partagé avec l’équipe.</p>
+    <div className="row"><button className="btn secondary" onClick={openLocalContacts}>Ouvrir le carnet local</button></div>
    </section>
    <section className="box flow" aria-labelledby="data-backup"><h2 id="data-backup"><LockKeyhole aria-hidden="true"/>Sauvegarde et restauration</h2>
     {subtitle}<p>Conservez une copie chiffrée de vos clients, envois et paramètres. Elle permet aussi de les transférer vers un autre appareil.</p>

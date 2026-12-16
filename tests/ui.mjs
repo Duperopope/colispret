@@ -29,6 +29,12 @@ try{
     if(issues.length){violations.push([width,name,issues]);console.log(name,JSON.stringify(issues))}
    }
   }
+  await p.goto(base);
+  await p.getByRole('link',{name:'Espace équipe',exact:true}).waitFor();
+  assert.equal(await p.getByRole('button',{name:'Destinataires',exact:true}).count(),0);
+  assert.equal(await p.getByRole('button',{name:'Nouveau colis',exact:true}).count(),0);
+  await p.getByRole('link',{name:'Mode local',exact:true}).click();
+  await p.getByRole('heading',{name:'Mes colis',exact:true}).waitFor();
   await p.goto(base+'#installer');
   await p.getByRole('dialog',{name:'Installation et partage'}).waitFor();
   await check('installer');
@@ -73,19 +79,19 @@ try{
   await p.getByLabel('Tout sélectionner',{exact:false}).check();await click('Imprimer (2)');
   await p.locator('.cp-sheet').first().waitFor();
   await p.locator('#cp-print-offset').selectOption('3');await p.getByText('2 pages · 2 colis',{exact:true}).waitFor();
-  await click('Retour');await click('Destinataires');await check('clients');
+  await click('Retour');await click('Données locales');await click('Ouvrir le carnet local');await check('clients');
   assert.equal(await p.locator('.records li').count(),1);
   await p.locator('.record').click();await click('Modifier');await field('city','Grenoble');await click('Enregistrer');await click('Fermer');
-  await click('Colis');assert.equal(await p.getByText('69007 Lyon',{exact:true}).count(),2);
+  await click('Colis locaux');assert.equal(await p.getByText('69007 Lyon',{exact:true}).count(),2);
   await p.getByLabel('Filtrer par statut').selectOption('received');assert.equal(await p.locator('.records li').count(),1);
-  await click('Données');await check('donnees');await click('Colis');
+  await click('Données locales');await check('donnees');await click('Colis locaux');
   await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
   await context.setOffline(true);await p.reload();await p.locator('.records li').first().waitFor();
   assert.equal(await p.locator('.records li').count(),2);
-  await click('Données');await click('Crédits et licences');
+  await click('Données locales');await click('Crédits et licences');
   await p.locator('dialog .licenses').waitFor();
   assert.match(await p.locator('dialog .licenses').innerText(),/OFL-1.1/);
-  await click('Fermer');await click('Colis');
+  await click('Fermer');await click('Colis locaux');
   await click('Scanner');await p.locator('#cp-scan-reference').fill('cp-000002');await click('Retrouver');await click('Supprimer');await click('Supprimer');
   await p.locator('.records li').nth(1).waitFor({state:'detached'});
   assert.equal(await p.locator('.records li').count(),1);

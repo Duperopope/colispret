@@ -9,7 +9,7 @@ try{
  const page=await browser.newPage({viewport:{width:390,height:860},locale:'fr-FR'});
  page.setDefaultTimeout(5000);
  const click=name=>page.getByRole('button',{name,exact:true}).click();
- await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/colispret/');
+ await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/colispret/#local');
  await click('Nouveau colis');
  for(const [k,v] of Object.entries({name:'Amel Exemple',address:'13 allée des Essais',postalCode:'30000',city:'Fès',country:'Maroc'}))await page.locator('[name="'+k+'"]').fill(v);
  await page.getByLabel('Fragile',{exact:true}).check();

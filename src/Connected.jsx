@@ -10,6 +10,8 @@ import {handlingLabels} from './labels.js';
 import {CitySettings} from './CitySettings.jsx';
 import {ContactBook,SelectContact} from './ContactBook.jsx';
 import {TeamAdmin,ClaimTeamInvite} from './TeamAdmin.jsx';
+import {OfficeProfiles} from './OfficeProfiles.jsx';
+import {AdminMfa} from './AdminMfa.jsx';
 import './connected.css';
 
 const names={agency:'Tata Golden',carrier:'Transporteur',depot:'Point de dépôt'};
@@ -110,6 +112,8 @@ export function Connected({close}) {
  const [session,setSession]=useState(null), [actor,setActor]=useState(null), [rows,setRows]=useState([]);
  const [notice,setNotice]=useState('');
  const [admin,setAdmin]=useState(null), [colors,setColors]=useState({}), [panel,setPanel]=useState(null);
+ const [cursor,setCursor]=useState(null), [extraParcel,setExtraParcel]=useState(null);
+ const elevated=session?.aal==='aal2';
  const [error,setError]=useState(''),[busy,setBusy]=useState(cloudConfigured),[selected,select]=useState(null);
  const [scan,setScan]=useState(false),[scanError,setScanError]=useState(''),[scanAttempt,setScanAttempt]=useState(0),[scanProof,setScanProof]=useState(null);
  const [options,setOptions]=useState(null),[print,setPrint]=useState(null);
@@ -121,8 +125,18 @@ export function Connected({close}) {
    await refresh(()=>live);
   }catch(e){if(live){if(e?.status===401)setSession(null);setError(showError(e));}}
   finally{if(live)setBusy(false);}})();
-  return ()=>{live=false};
+  return ()=>{live=false;void signOut();};
  },[]);
+ useEffect(()=>{
+  if(!session)return;
+  let timer;
+  const reset=()=>{clearTimeout(timer);timer=setTimeout(()=>{
+   setSession(null);setActor(null);setAdmin(null);setRows([]);setExtraParcel(null);setColors({});setPanel(null);setOptions(null);setPrint(null);setScan(false);select(null);setScanProof(null);
+   setNotice('Session fermée après 15 minutes sans activité.');void signOut();
+  },15*60*1000);};
+  reset();window.addEventListener('keydown',reset);window.addEventListener('pointerdown',reset);
+  return ()=>{clearTimeout(timer);window.removeEventListener('keydown',reset);window.removeEventListener('pointerdown',reset);};
+ },[session]);
  useEffect(()=>{
   if(!scanProof)return;
   const timer=setTimeout(()=>setScanProof(null),Math.max(0,scanProof.expires-Date.now()));
@@ -131,7 +145,7 @@ export function Connected({close}) {
  async function perform(task,{clearRows=false}={}) {
   setBusy(true);setError('');
   try{await task();}catch(e){
-   if(e?.status===401){setSession(null);setActor(null);setRows([]);setOptions(null);setScan(false);select(null);setScanProof(null);setAdmin(null);setColors({});setPanel(null);}
+   if(e?.status===401){setSession(null);setActor(null);setRows([]);setExtraParcel(null);setCursor(null);setOptions(null);setScan(false);select(null);setScanProof(null);setAdmin(null);setColors({});setPanel(null);}
    else if(clearRows)setRows([]);setError(showError(e));
   }
   finally{setBusy(false);}
@@ -143,25 +157,33 @@ export function Connected({close}) {
   if(!privileged&&await cloudRPC('cp_activate_my_admin'))privileged=await cloudRPC('cp_my_admin');
   if(!active())return;
   setActor(id);setAdmin(privileged);
-  const [list,palette]=await Promise.all([id?cloudRPC('cp_list_parcels'):[],(id||privileged)?cloudRPC('cp_city_colors'):{}]);
-  if(active()){setRows(list);setColors(palette||{});}
+  const [page,palette,detail]=await Promise.all([id?cloudRPC('cp_page_parcels'):{parcels:[],next_cursor:null},(id||privileged)?cloudRPC('cp_city_colors'):{},id&&selected?cloudRPC('cp_get_parcel',{p_id:selected}):null]);
+  if(active()){setRows(page.parcels);setCursor(page.next_cursor);setExtraParcel(detail);setColors(palette||{});}
  }
  function openPanel(name){setPanel(name);setOptions(null);select(null);setScanProof(null);setError('');}
- const parcel=rows.find(p=>p.id===selected);
+ async function loadMore(){
+  if(!cursor)return;
+  const page=await cloudRPC('cp_page_parcels',{p_before_created_at:cursor.created_at,p_before_id:cursor.id});
+  setRows(current=>[...current,...page.parcels.filter(item=>!current.some(old=>old.id===item.id))]);setCursor(page.next_cursor);
+ }
+ const parcel=(extraParcel?.id===selected?extraParcel:null)||rows.find(p=>p.id===selected);
  function beginScan(requiredId=null){setScanProof(null);setScanError('');setScanAttempt(k=>k+1);setScan({requiredId});}
- function scanParcel(code,id){
-  const found=id&&rows.find(p=>p.id===id);
-  if(!found){setScanError('Ce QR ne correspond à aucun colis auquel vous avez accès.');setScanAttempt(k=>k+1);return;}
-  if(scan.requiredId&&scan.requiredId!==found.id){setScanError('Le QR ne correspond pas au colis sélectionné.');setScanAttempt(k=>k+1);return;}
-  const next=scanStages[found.status];
-  select(found.id);setScanProof(next&&roleForStage(next)===actor.role?{id,status:found.status,expires:Date.now()+120000}:null);setScan(false);
+ async function scanParcel(code,id){
+  if(!id)return;
+  if(scan?.requiredId&&scan.requiredId!==id){setScanError('Le QR ne correspond pas au colis sélectionné.');setScanAttempt(k=>k+1);return;}
+  try{
+   const found=await cloudRPC('cp_get_parcel',{p_id:id});
+   if(!found){setScanError('Ce QR ne correspond à aucun colis auquel vous avez accès.');setScanAttempt(k=>k+1);return;}
+   const next=scanStages[found.status];
+   setExtraParcel(found);select(found.id);setScanProof(next&&roleForStage(next)===actor.role?{id,status:found.status,expires:Date.now()+120000}:null);setScan(false);
+  }catch(e){if(e.status===401){setSession(null);setActor(null);setAdmin(null);setRows([]);setExtraParcel(null);setScan(false);}setScanError(showError(e));setError(showError(e));setScanAttempt(k=>k+1);}
  }
  if(print&&parcel){
   const normalized={...parcel.data,ref:labelOf(parcel),id:parcel.id,date:parcel.created_at.slice(0,10),items:[],notes:'',events:parcel.events};
   return <Preview parcels={[normalized]} cityColors={colors} initialFormat={print} close={()=>setPrint(null)}/>;
  }
  return <section className="cp-connected body flow" aria-label="Suivi partagé">
-  <div className="row cp-connected-top"><h1>Suivi partagé</h1><button className="btn secondary" onClick={close}>Retour</button></div>
+  <div className="row cp-connected-top"><h1>Suivi partagé</h1></div>
   {!cloudConfigured&&<p role="status">Le suivi partagé n’est pas encore configuré. Aucun colis partagé ne sera enregistré sur cet appareil.</p>}
   {notice&&<p role="status">{notice}</p>}
   {cloudConfigured&&!session&&!busy&&<ConnectForm busy={busy} activate={(email,password)=>perform(async()=>{
@@ -176,18 +198,20 @@ export function Connected({close}) {
     <span>{actor?names[actor.role]+' · '+actor.operator_id:admin?'Administration':'Aucun rôle actif attribué à ce compte.'}</span>
     <button className="btn secondary" disabled={busy} onClick={()=>perform(refresh,{clearRows:true})}>Actualiser</button>
     <button className="btn secondary" disabled={busy} onClick={()=>perform(async()=>{
-     setRows([]);setActor(null);setAdmin(null);setColors({});setPanel(null);setScan(false);setOptions(null);setPrint(null);select(null);setScanProof(null);setSession(null);await signOut();
+     setRows([]);setExtraParcel(null);setCursor(null);setActor(null);setAdmin(null);setColors({});setPanel(null);setScan(false);setOptions(null);setPrint(null);select(null);setScanProof(null);setSession(null);await signOut();
     })}>Se déconnecter</button>
    </div>
    <nav className="row cp-connected-top" aria-label="Outils équipe">
     {actor&&<button className="btn secondary" onClick={()=>openPanel(null)}>Suivi</button>}
     {actor?.role==='agency'&&<button className="btn secondary" onClick={()=>openPanel('contacts')}>Carnets clients</button>}
     {(admin||actor?.role==='agency')&&<button className="btn secondary" onClick={()=>openPanel('cities')}>Réglages des villes</button>}
+    {(admin||actor)&&<button className="btn secondary" onClick={()=>openPanel('offices')}>Bureaux et exploitants</button>}
     {admin&&<button className="btn secondary" onClick={()=>openPanel('admin')}>Administration</button>}
     {actor?.role==='depot'&&<button className="btn secondary" onClick={()=>openPanel('proof-demo')}>Essayer la preuve fictive</button>}
    </nav>
-   {!actor&&!admin&&!busy&&<ClaimTeamInvite onClaim={()=>perform(refresh,{clearRows:true})}/>}
-   {panel==='admin'&&admin&&<TeamAdmin admin={admin} onClose={()=>openPanel(null)}/>}
+   {!admin&&!busy&&!panel&&<details><summary>J’ai un code d’invitation</summary><ClaimTeamInvite onClaim={()=>perform(refresh,{clearRows:true})}/></details>}
+   {panel==='admin'&&admin&&(elevated?<TeamAdmin admin={admin} onClose={()=>openPanel(null)}/>:<AdminMfa onVerified={()=>setSession(getCloudSession())}/>)}
+   {panel==='offices'&&(admin||actor)&&(admin&&!elevated?<AdminMfa onVerified={()=>setSession(getCloudSession())}/>:<OfficeProfiles admin={Boolean(admin&&elevated)} onClose={()=>openPanel(null)}/>)}
    {panel==='contacts'&&actor?.role==='agency'&&<ContactBook onClose={()=>openPanel(null)}/>}
    {panel==='proof-demo'&&actor?.role==='depot'&&<IdentityProofDemo/>}
    {panel==='cities'&&(admin||actor?.role==='agency')&&<CitySettings colors={colors}
@@ -213,9 +237,10 @@ export function Connected({close}) {
      {actor.role==='agency'&&<button className="btn primary" disabled={busy} onClick={()=>perform(async()=>setOptions(await cloudRPC('cp_dispatch_options')))}>Créer un colis</button>}
      <button className="btn secondary" disabled={busy} onClick={()=>beginScan()}>Scanner un colis partagé</button>
     </div>
-    {rows.length?<ul className="records">{rows.map(p=><li key={p.id}><button className="record" disabled={busy} onClick={()=>{select(p.id);setScanProof(null);setError('')}}>
+    {rows.length?<ul className="records">{rows.map(p=><li key={p.id}><button className="record" disabled={busy} onClick={()=>{setExtraParcel(null);select(p.id);setScanProof(null);setError('')}}>
      <span>{[labelOf(p),p.data.recipient?.city].filter(Boolean).join(' · ')}</span>{statusLabel(p.status)}</button></li>)}</ul>:
      !busy&&!error&&<p>Aucun colis partagé accessible.</p>}
+    {cursor&&<button className="btn secondary" disabled={busy} onClick={()=>perform(loadMore)}>Charger les colis suivants</button>}
    </>)}
   </>}
   {scan&&<Dialog title="Scanner un colis partagé" close={()=>setScan(false)}><div className="body">

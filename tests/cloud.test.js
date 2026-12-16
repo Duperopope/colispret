@@ -15,7 +15,7 @@ test('Jeton limité à la mémoire, appels authentifiés et déconnexion',async(
   return new Response('[]');
  });
  const session=await signIn('fixture@example.invalid','Un secret fictif');
- assert.deepEqual(session,{user:{id:'fixture',email:'fixture@example.invalid'}});
+ assert.deepEqual(session,{user:{id:'fixture',email:'fixture@example.invalid'},aal:'aal1'});
  assert.deepEqual(await cloudRPC('cp_list_parcels'),[]);
  assert.equal(calls[1].request.headers.Authorization,'Bearer jwt-test');
  assert.equal(calls[1].request.credentials,'omit');

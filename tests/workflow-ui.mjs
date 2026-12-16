@@ -25,7 +25,7 @@ const step=async(actor,action)=>{
   await btn(action).waitFor({state:'detached'});
 };
 try{
-  await p.goto(base);
+  await p.goto(base+'#local');
   await btn('Nouveau colis').first().waitFor();
   await p.evaluate(data=>new Promise((resolve,reject)=>{
     const req=indexedDB.open('colispret-local-v1',1);

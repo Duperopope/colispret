@@ -18,7 +18,7 @@ async function download(button) {
  return {name:file.suggestedFilename(),buffer:await readFile(await file.path())};
 }
 async function dataTab() {
- await page.getByRole('button',{name:'Données',exact:true}).click();
+ await page.getByRole('button',{name:'Données locales',exact:true}).click();
 }
 
 async function importClient(name) {
@@ -45,7 +45,7 @@ async function restoreFile(buffer) {
 }
 
 try {
- await page.goto(base,{waitUntil:'networkidle'});
+ await page.goto(base+'#local',{waitUntil:'networkidle'});
  await dataTab();
  await importClient('Client Alpha E2E');
  await exportedClients(['Client Alpha E2E']);

@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Package,UsersRound,Settings2,Download,ScanLine,Printer,ContactRound,ArrowUpRight,ShieldCheck,CirclePlay,Share2,Plus,ChevronRight,Search,ArrowRight,Send,UserRoundPlus} from 'lucide-react';
+import {Package,UsersRound,Settings2,Download,ScanLine,Printer,ArrowUpRight,ShieldCheck,CirclePlay,Share2,Plus,ChevronRight,Search,ArrowRight,UserRoundPlus} from 'lucide-react';
 import {loadState,saveState} from './store';
 import {newId} from './model';
 import {ContactEditor,ParcelEditor,Detail} from './Forms';
@@ -14,17 +14,22 @@ import {Tutorial,sample as example} from './Tutorial';
 import {Connected} from './Connected';
 
 const android=location.hostname==='appassets.androidplatform.net';
-const navigation=[['parcels','Colis',Package],['clients','Destinataires',UsersRound],['data','Données',Settings2]];
+const navigation=[['parcels','Colis locaux',Package],['data','Données locales',Settings2]];
+const isTeam=()=>!['#local','#demo','#installer'].includes(location.hash);
+function skipToContent(event){event.preventDefault();document.getElementById('contenu')?.focus();}
 const TITLES={parcels:'Mes colis',clients:'Destinataires',data:'Données et réglages'};
 const APP='/colispret/',NO_SENDER=Object.freeze({});
 function Shell({tab,go,open,installed,launch}){
- return <aside>
+ return <aside className={tab==='team'?'team-sidebar':'local-sidebar'}>
   <div className="brand"><img src={APP+'logo.svg'} width="42" height="42" alt=""/><span>TATA GOLDEN</span></div>
-  <nav aria-label="Navigation principale">{navigation.map(([k,label,Icon])=><button key={k} aria-current={k===tab?'page':undefined} onClick={()=>go(k)}><Icon/>{label}</button>)}<a className="team-link" aria-current={tab==='team'?'page':undefined} href="#equipe"><ShieldCheck aria-hidden="true"/><span>Espace équipe</span></a></nav>
+  <nav aria-label="Navigation principale">
+   <a className="team-link" aria-current={tab==='team'?'page':undefined} href="#equipe"><ShieldCheck aria-hidden="true"/><span>Espace équipe</span></a>
+   {tab==='team'?<a className="team-link" href="#local"><Package aria-hidden="true"/><span>Mode local</span></a>:navigation.map(([k,label,Icon])=><button key={k} aria-current={k===tab?'page':undefined} onClick={()=>go(k)}><Icon aria-hidden="true"/>{label}</button>)}
+  </nav>
   <div className="aside-end"><button type="button" className="btn try-launch" aria-label="Essai guidé" onClick={launch}><CirclePlay/><span className="try-label">Essai <span>guidé</span></span></button><button className="install" onClick={()=>open({type:'install'})}>{installed?<Share2/>:<Download/>}{installed?'Partager':'Installer'}<ArrowUpRight/></button><small>Créé par Samir Medjaher</small></div>
  </aside>
 }
-function Empty({open,go,preview,clients}){
+function Empty({open,preview}){
  return <div className="welcome">
   <section className="hero">
    <div><p className="kicker">France → Maroc</p><h2>Du premier colis à l’étiquette.</h2><p>Enregistrez le colis du client, imprimez son bon de dépôt et son étiquette QR, puis suivez-le jusqu’à la remise au destinataire.</p>
@@ -33,11 +38,9 @@ function Empty({open,go,preview,clients}){
   </section>
   <h2 className="subhead">Accès rapide</h2>
   <div className="shortcuts">{[
-   [ContactRound,clients?'Mon carnet':'Ajouter un destinataire',clients?'Retrouver une adresse':'Réutiliser une adresse',()=>clients?go('clients'):open({type:'newClient'})],
-   [Send,'Adresse d’expéditeur par défaut','Renseigner l’adresse d’un client expéditeur',()=>open({type:'sender'})],
    [Printer,'Tester l’impression','A4 ou étiquette 100 × 150 mm',()=>preview([example()],true)]
   ].map(([Icon,label,detail,action])=><button key={label} onClick={action}><Icon/><span><strong>{label}</strong><small>{detail}</small></span><ChevronRight/></button>)}</div>
-  <p className="hint"><ShieldCheck/>Vos données restent sur cet appareil. Pensez à créer une sauvegarde dans Données.</p>
+  <p className="hint"><ShieldCheck/>Les colis créés en mode local restent sur cet appareil. Pour les partager avec l’équipe, utilisez l’espace équipe.</p>
  </div>
 }
 function Catalogue({tab,state,open,preview,go}){
@@ -50,7 +53,7 @@ function Catalogue({tab,state,open,preview,go}){
  const all=shown.length>0&&shown.every(x=>selected.has(x.id));
  function reset(){pick([]);extend(40)}
  function select(on,items){const ids=items.map(x=>x.id);pick(on?[...new Set([...selection,...ids])]:selection.filter(id=>!ids.includes(id)))}
- if(!list.length)return contacts?<section className="box empty"><UsersRound/><h2>Votre carnet d’adresses</h2><p>Enregistrez une première adresse ou importez les destinataires d’un fichier CSV.</p><div className="row"><button className="btn primary" onClick={()=>open({type:'newClient'})}><UserRoundPlus/>Ajouter un destinataire</button><button className="btn secondary" onClick={()=>go('data')}>Accéder à l’import CSV</button></div></section>:<Empty {...{open,go,preview}} clients={state.clients.length}/>;
+ if(!list.length)return contacts?<section className="box empty"><UsersRound/><h2>Votre carnet d’adresses</h2><p>Enregistrez une première adresse ou importez les destinataires d’un fichier CSV.</p><div className="row"><button className="btn primary" onClick={()=>open({type:'newClient'})}><UserRoundPlus/>Ajouter un destinataire</button><button className="btn secondary" onClick={()=>go('data')}>Accéder à l’import CSV</button></div></section>:<Empty {...{open,preview}}/>;
  return <section className="catalog">
   <div className="bar">
    <label className="search"><Search/><input type="search" aria-label="Rechercher" value={q} placeholder={contacts?'Nom, adresse, entreprise…':'Référence, destinataire, commande…'} onChange={e=>{query(e.target.value);reset()}}/></label>
@@ -83,7 +86,7 @@ function App(){
  const [sheets,print]=useState(null),[notice,say]=useState(''),[prompt,setPrompt]=useState(null),[installed,install]=useState(android||matchMedia('(display-mode: standalone)').matches||!!navigator.standalone);
  const timer=useRef(),heading=useRef(),lastFocus=useRef(),scroll=useRef(0);
  const [tutorial,guide]=useState(location.hash==='#demo');
- const [team,setTeam]=useState(location.hash==='#equipe');
+ const [team,setTeam]=useState(isTeam);
  function launch(){
   if(document.querySelector('dialog[open],.cp-preview-active,[data-guide]'))return;
   lastFocus.current=document.activeElement;scroll.current=window.scrollY;
@@ -91,7 +94,7 @@ function App(){
   guide(true);
  }
  function exitGuide(create=false){
-  if(location.hash==='#demo')history.replaceState(null,'',location.pathname);
+  if(location.hash==='#demo')history.replaceState(null,'',location.pathname+location.search+'#local');
   guide(false);
   if(create){go('parcels');open({type:'new'})}
   else requestAnimationFrame(()=>{
@@ -101,18 +104,20 @@ function App(){
   });
  }
  useEffect(()=>{
-  if(!state&&!tutorial&&!error)loadState().then(update).catch(e=>fail(e.message));
- },[tutorial,state,error]);
+  if(!team&&!state&&!tutorial&&!error)loadState().then(update).catch(e=>fail(e.message));
+ },[team,tutorial,state,error]);
  function notify(text){say(text);clearTimeout(timer.current);timer.current=setTimeout(()=>say(''),5500)}
  useEffect(()=>{
   function offer(e){e.preventDefault();setPrompt(e)}
   function done(){install(true);setPrompt(null)}
   function shortcut(){
-   setTeam(location.hash==='#equipe');
-   if(location.hash==='#equipe'){open(null);print(null);guide(false);return;}
+   const shared=isTeam();
+   setTeam(shared);
+   if(shared){open(null);print(null);guide(false);return;}
+   if(location.hash==='#local'){setTab('parcels');open(null);print(null);guide(false);return;}
    if(document.querySelector('dialog[open],.cp-preview-active'))return;
    if(location.hash==='#demo')launch();
-   else if(location.hash==='#installer'){guide(false);open({type:'install'});history.replaceState(null,'',location.pathname)}
+   else if(location.hash==='#installer'){guide(false);open({type:'install'});history.replaceState(null,'',location.pathname+location.search+'#local')}
    else if(document.querySelector('[data-guide]'))guide(false);
   }
   function goBack(event){
@@ -135,10 +140,10 @@ function App(){
  },[]);
  async function save(next){const saved=await saveState(next);update(saved);return saved}
  function close(){open(null)}
- function go(t){if(location.hash==='#equipe')history.replaceState(null,'',location.pathname+location.search);setTeam(false);setTab(t);window.scrollTo(0,0);requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}))}
+ function go(t){if(location.hash!=='#local')history.replaceState(null,'',location.pathname+location.search+'#local');setTeam(false);setTab(t);window.scrollTo(0,0);requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}))}
  function preview(parcels,demo=false,initialFormat='a4'){close();print({parcels,demo,initialFormat});window.scrollTo(0,0)}
  const guideView=tutorial?<Tutorial exit={exitGuide}/>:null;
- if(team)return <><div className="shell"><Shell tab="team" {...{go,open,installed}} launch={()=>{go('parcels');launch();}}/><main className="main" id="contenu"><Connected close={()=>go('parcels')} cityColors={state?.cityColors}/></main></div>{modal?.type==='install'&&<Dialog title="Installation et partage" close={close}><Install {...{prompt,setPrompt,installed}}/></Dialog>}</>;
+ if(team)return <><a className="skip" href="#contenu" onClick={skipToContent}>Aller au contenu</a><div className="shell"><Shell tab="team" {...{go,open,installed}} launch={()=>{go('parcels');launch();}}/><main className="main" id="contenu" tabIndex={-1}><Connected close={()=>go('parcels')} cityColors={state?.cityColors}/></main></div>{modal?.type==='install'&&<Dialog title="Installation et partage" close={close}><Install {...{prompt,setPrompt,installed}}/></Dialog>}</>;
  if(tutorial&&!state)return <>{guideView}{notice&&<div role="status" className="toast">{notice}</div>}</>;
  if(error)return <main className="body flow"><h1>Stockage indisponible</h1><p role="alert">{error}</p><p>Vérifiez que le stockage de ce site est autorisé. Conservez vos données locales.</p><button className="btn primary" onClick={()=>location.reload()}>Réessayer</button><button className="btn secondary" onClick={launch}>Essai guidé</button></main>;
  if(!state)return <p className="body" role="status">Ouverture de l’espace TATA GOLDEN…</p>;
@@ -154,19 +159,19 @@ function App(){
  return <>
   {guideView}
   <div hidden={tutorial}>
-  <a className="skip" href="#contenu">Aller au contenu</a>
+  <a className="skip" href="#contenu" onClick={skipToContent}>Aller au contenu</a>
   <div className="shell">
    <Shell {...{tab,go,open,installed,launch}}/>
-   <main className="main" id="contenu">
+   <main className="main" id="contenu" tabIndex={-1}>
     <header>
-     <div><p className="eyebrow">{tab==='parcels'?'TATA GOLDEN · Transport de colis':tab==='clients'?'Carnet d’adresses':'Préférences'}</p><h1 ref={heading} tabIndex={-1}>{TITLES[tab]}</h1></div>
+     <div><p className="eyebrow">{tab==='parcels'?'TATA GOLDEN · Mode local':tab==='clients'?'Carnet d’adresses':'Préférences'}</p><h1 ref={heading} tabIndex={-1}>{TITLES[tab]}</h1></div>
      <div className="row">
       {tab==='parcels'&&<button className="btn secondary" onClick={()=>open({type:'scan'})}><ScanLine/>Scanner</button>}
       {tab==='parcels'&&<button className="btn secondary" onClick={()=>open({type:'handoffImport'})}>Importer un colis</button>}
       {tab!=='data'&&!!hasData&&<button className="btn primary" onClick={()=>open({type:tab==='parcels'?'new':'newClient'})}><Plus/>{tab==='parcels'?'Nouveau colis':'Ajouter un destinataire'}</button>}
      </div>
     </header>
-    {tab==='data'?<Data {...props}/>:<Catalogue key={tab} tab={tab} go={go} {...props}/>}
+    {tab==='data'?<Data {...props} openLocalContacts={()=>go('clients')}/>:<Catalogue key={tab} tab={tab} go={go} {...props}/>}
    </main>
   </div>
   </div>

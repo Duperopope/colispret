@@ -32,17 +32,18 @@ declare
   employee jsonb; unverified_invite jsonb; revoked_invite jsonb; staff jsonb; t text;
 begin
   perform set_config('request.jwt.claim.sub',dev::text,true);
-  perform set_config('request.jwt.claims',jsonb_build_object('sub',dev)::text,true);
-  if public.cp_my_admin()->>'role' is distinct from 'dev_admin' or public.cp_admin_health()->>'status' is distinct from 'ok'
-    then raise exception 'missing technical role'; end if;
-  begin perform public.cp_admin_add_site('Unauthorized office','depot'); raise exception 'technical admin can add sites'; exception when insufficient_privilege then null; end;
-  begin perform public.cp_admin_team(); raise exception 'technical admin can read team PII'; exception when insufficient_privilege then null; end;
-  begin perform public.cp_list_parcels(); raise exception 'technical admin can read parcel PII'; exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',dev,'aal','aal1')::text,true);
+  if public.cp_my_admin()->>'role' is distinct from 'dev_admin' then raise exception 'missing technical role'; end if;
+  begin perform public.cp_admin_add_site('Unauthorized office','depot'); raise exception 'AAL1 admin can add sites'; exception when insufficient_privilege then null; end;
+  begin perform public.cp_admin_team(); raise exception 'AAL1 admin can read team PII'; exception when insufficient_privilege then null; end;
   begin perform public.cp_admin_invite('cp-test-6@example.invalid','TG-7006','agency',france);
-    raise exception 'technical admin can invite'; exception when insufficient_privilege then null; end;
+    raise exception 'AAL1 admin can invite'; exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',dev,'aal','aal2')::text,true);
+  if public.cp_admin_health()->>'status' is distinct from 'ok' then raise exception 'AAL2 admin health not available'; end if;
+  begin perform public.cp_list_parcels(); raise exception 'technical admin can read parcel PII'; exception when insufficient_privilege then null; end;
 
   perform set_config('request.jwt.claim.sub',admin::text,true);
-  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin,'aal','aal2')::text,true);
   if public.cp_my_admin()->>'role' is distinct from 'tata_admin' then raise exception 'Tata role missing'; end if;
   if public.cp_admin_add_site('Casablanca, Maroc','depot')->>'kind' is distinct from 'depot' then
       raise exception 'Tata admin could not create the office'; end if;
@@ -66,17 +67,17 @@ begin
   if not public.cp_admin_revoke(p_invite_id=>(revoked_invite->>'id')::uuid) then raise exception 'revoke failed'; end if;
 
   perform set_config('request.jwt.claim.sub',other::text,true);
-  perform set_config('request.jwt.claims',jsonb_build_object('sub',other)::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',other,'aal','aal2')::text,true);
   begin perform public.cp_claim_invite(t); raise exception 'wrong mailbox accepted'; exception when insufficient_privilege then null; end;
   begin perform public.cp_claim_invite(revoked_invite->>'token'); raise exception 'revoked token accepted'; exception when insufficient_privilege then null; end;
   begin perform public.cp_admin_team(); raise exception 'external account can read team'; exception when insufficient_privilege then null; end;
   begin perform * from cp_private.team_invites; raise exception 'private invite read opened'; exception when insufficient_privilege then null; end;
   perform set_config('request.jwt.claim.sub',unverified::text,true);
-  perform set_config('request.jwt.claims',jsonb_build_object('sub',unverified)::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',unverified,'aal','aal2')::text,true);
   begin perform public.cp_claim_invite(unverified_invite->>'token'); raise exception 'unverified mailbox accepted'; exception when insufficient_privilege then null; end;
 
   perform set_config('request.jwt.claim.sub',matching_user::text,true);
-  perform set_config('request.jwt.claims',jsonb_build_object('sub',matching_user)::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',matching_user,'aal','aal2')::text,true);
   staff:=public.cp_claim_invite(t);
   if staff->>'role' is distinct from 'depot' or staff->>'operator_id' is distinct from 'DP-7003'
     or public.cp_my_actor()->>'site_id' is distinct from maroc::text then raise exception 'wrong privilege or site'; end if;
@@ -84,10 +85,10 @@ begin
   begin perform public.cp_claim_invite(t); raise exception 'token reused'; exception when insufficient_privilege then null; end;
 
   perform set_config('request.jwt.claim.sub',admin::text,true);
-  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin,'aal','aal2')::text,true);
   if not public.cp_admin_revoke(p_user_id=>matching_user) then raise exception 'staff revoke failed'; end if;
   perform set_config('request.jwt.claim.sub',matching_user::text,true);
-  perform set_config('request.jwt.claims',jsonb_build_object('sub',matching_user)::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',matching_user,'aal','aal2')::text,true);
   if public.cp_my_actor() is not null then raise exception 'disabled staff still active'; end if;
   begin perform public.cp_list_parcels(); raise exception 'existing session can read after revoke'; exception when insufficient_privilege then null; end;
 end $$;
