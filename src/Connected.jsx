@@ -15,7 +15,7 @@ import {AdminMfa} from './AdminMfa.jsx';
 import './connected.css';
 
 const names={agency:'Agence',carrier:'Transporteur',depot:'Point de dépôt'};
-const panelTitles={contacts:'Carnets clients',cities:'Couleurs de tri',offices:'Bureaux et exploitants',admin:'Administration', 'proof-demo':'Preuve de remise fictive'};
+const panelTitles={contacts:'Carnet clients',cities:'Couleurs de tri',offices:'Bureaux et exploitants',admin:'Administration', 'proof-demo':'Preuve de remise fictive'};
 const roleHeadings={agency:'Suivi des expéditions',carrier:'Colis à transporter',depot:'Réception des colis'};
 const actions={received:'Confirmer la réception',labelled:'Confirmer l’étiquetage',stored:'Confirmer le stockage',collected:'Confirmer l’enlèvement',transit:'Confirmer le départ vers le Maroc',depot:'Confirmer l’arrivée au dépôt',delivered:'Confirmer la remise'};
 const scanActions={stored:'Scanner pour le stockage',collected:'Scanner pour l’enlèvement',depot:'Scanner pour la réception au dépôt'};
@@ -182,8 +182,8 @@ export function Connected({close}) {
   }catch(e){if(e.status===401){setSession(null);setActor(null);setAdmin(null);setRows([]);setExtraParcel(null);setScan(false);}setScanError(showError(e));setError(showError(e));setScanAttempt(k=>k+1);}
  }
  if(print&&parcel){
-  const normalized={...parcel.data,ref:labelOf(parcel),id:parcel.id,date:parcel.created_at.slice(0,10),items:[],notes:'',events:parcel.events};
-  return <Preview parcels={[normalized]} cityColors={colors} initialFormat={print} close={()=>setPrint(null)}/>;
+  const normalized={...parcel.data,ref:parcel.data.ref||'',trackingNumber:parcel.tracking_number,status:parcel.status,id:parcel.id,date:parcel.created_at.slice(0,10),items:[],notes:'',events:parcel.events};
+  return <Preview connected parcels={[normalized]} cityColors={colors} initialFormat={print} close={()=>setPrint(null)}/>;
  }
  const heading=panelTitles[panel]||(session?(roleHeadings[actor?.role]||(admin?'Espace d’administration':'Mon accès')):'Connexion à l’espace équipe');
  const tab=(label,value)=> <button key={label} type="button" className="cp-team-nav-btn" aria-pressed={panel===value} onClick={()=>openPanel(value)}>{label}</button>;
@@ -216,7 +216,7 @@ export function Connected({close}) {
    {(actor||admin)&&<div className="cp-team-navs">
     {actor&&<div role="group" aria-label="Exploitation"><span>Exploitation</span>
       {tab('Suivi',null)}
-      {actor.role==='agency'&&tab('Carnets clients','contacts')}
+      {actor.role==='agency'&&tab('Carnet clients','contacts')}
       {actor.role==='depot'&&tab('Essai de remise','proof-demo')}
     </div>}
     <div role="group" aria-label="Paramètres"><span>Paramètres</span>

@@ -28,7 +28,8 @@ begin
  id:=(c->>'id')::uuid;
  if c->'address' ? 'photo' then raise exception 'unexpected private field'; end if;
  perform public.cp_save_contact('sender',address||'{"name":"Éva Deux"}');
- perform public.cp_save_contact('recipient',address);
+ c:=public.cp_save_contact('recipient',address);
+ if c->>'id' is distinct from id::text then raise exception 'exact customer duplication'; end if;
  perform set_config('request.jwt.claim.sub','73000000-0000-4000-8000-000000000006',true);
  page:=public.cp_search_contacts('sender','eva saint eti',null,1);
  after:=(page->>'next')::uuid;
@@ -38,7 +39,15 @@ begin
    raise exception 'cursor overlaps';
  end if;
  if jsonb_array_length(public.cp_search_contacts('sender','06 12 34')->'contacts') <> 2 then raise exception 'phone prefix'; end if;
- if jsonb_array_length(public.cp_search_contacts('recipient')->'contacts') <> 1 then raise exception 'kind visibility'; end if;
+ if jsonb_array_length(public.cp_search_contacts('recipient')->'contacts') <> 2 then raise exception 'unified legacy recipient picker'; end if;
+ if jsonb_array_length(public.cp_search_contacts('customer')->'contacts') <> 2 then raise exception 'unified directory missing known customers'; end if;
+ c:=public.cp_save_contact('customer',address||'{"phone":"06 12 34 56 79"}');
+ if c->>'id' = id::text then raise exception 'different contact merged'; end if;
+ if jsonb_array_length(public.cp_search_contacts('customer')->'contacts') <> 3 then raise exception 'different coordinates lost'; end if;
+ begin
+  perform public.cp_save_contact('customer',address,(c->>'id')::uuid);
+  raise exception 'edit merged different entries';
+ exception when unique_violation then null; end;
  c:=public.cp_save_contact('sender',address||'{"name":"Mis à jour"}',id);
  if c#>>'{address,name}' <> 'Mis à jour' then raise exception 'edit not saved'; end if;
  perform set_config('request.jwt.claim.sub','73000000-0000-4000-8000-000000000002',true);

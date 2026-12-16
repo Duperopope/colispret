@@ -8,18 +8,19 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 const root=new URL('../',import.meta.url).pathname;
 const person={name:'N'.repeat(64),company:'C'.repeat(64),address:'A'.repeat(64),address2:'B'.repeat(64),postalCode:'1234567890123456',city:'V'.repeat(40),region:'R'.repeat(40),country:'P'.repeat(40),phone:'1'.repeat(32),email:'a'.repeat(90)+'@test.fr'};
-const parcel={id:'11111111-2222-4333-8444-555555555555',ref:'R'.repeat(64),order:'O'.repeat(64),createdAt:'2026-12-15T12:00:00Z',date:'2026-12-15',recipient:person,handling:['fragile','upright','dry','unstackable'],carrier:'T'.repeat(40),tracking:'S'.repeat(64),weight:99999,items:Array.from({length:23},()=>({name:'W'.repeat(80),sku:'X'.repeat(40),quantity:999999})),notes:'PRIVATE_NOTE_MUST_NEVER_PRINT',status:'draft'};
+const trackingNumber='TG-AB12-CD34-EF56-AB78-CD90';
+const parcel={trackingNumber,id:'11111111-2222-4333-8444-555555555555',ref:'R'.repeat(64),order:'O'.repeat(64),createdAt:'2026-12-15T12:00:00Z',date:'2026-12-15',recipient:person,handling:['fragile','upright','dry','unstackable'],carrier:'T'.repeat(40),tracking:'S'.repeat(64),weight:99999,items:Array.from({length:23},()=>({name:'W'.repeat(80),sku:'X'.repeat(40),quantity:999999})),notes:'PRIVATE_NOTE_MUST_NEVER_PRINT',status:'draft'};
 test('physical print pages, safe text and actual QR decoding',async()=>{
  const output=await mkdtemp(join(tmpdir(),'colispret-print-'));
  const server=await createServer({root,configFile:false,server:{host:'127.0.0.1',port:0},plugins:[{name:'print-test-page',configureServer(server){server.middlewares.use('/colispret/logo.svg',async(req,res)=>{res.setHeader('Content-Type','image/svg+xml');res.end(await readFile(join(root,'public/logo.svg')));});server.middlewares.use('/__print-test.html',async(req,res)=>{res.setHeader('Content-Type','text/html');res.end(await server.transformIndexHtml('/__print-test.html','<html><body><main>APPLICATION_NOT_PRINTED</main><script type="module">import {preparePrint} from "/src/printing.js";import jsQR from "jsqr";window.preparePrint=preparePrint;window.decodeQR=jsQR;</script></body></html>'));});}}]});
  let browser;
  try{
-  await server.listen();browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1200,height:1200}});
+  await server.listen();browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});const page=await browser.newPage({viewport:{width:1200,height:1200}});
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/__print-test.html`);await page.waitForFunction(()=>window.preparePrint);
-  for(const [format,amount,offset,expectedPages] of [['a4',5,3,2],['thermal',2,0,2],['slip',1,0,3],['receipt',1,0,3],['manifest',13,0,3]]){
-   const check=await page.evaluate(async({format,amount,offset,parcel,person})=>{
+  for(const [format,amount,offset,expectedPages,connected=false] of [['a4',5,3,2],['thermal',2,0,2],['slip',1,0,3],['receipt',1,0,3],['manifest',13,0,3],['a4',5,3,2,true],['thermal',2,0,2,true],['slip',1,0,3,true],['receipt',1,0,3,true],['manifest',13,0,3,true]]){
+   const check=await page.evaluate(async({format,amount,offset,parcel,person,connected})=>{
     document.querySelector('.cp-print-root')?.remove();const before=document.body.children.length;
-    const root=await window.preparePrint({parcels:Array.from({length:amount},()=>structuredClone(parcel)),sender:person,format,offset,cityColors:{[person.city]:'#155eef'}});
+    const root=await window.preparePrint({parcels:Array.from({length:amount},()=>structuredClone(parcel)),sender:person,format,offset,connected,cityColors:{[person.city]:'#155eef'}});
     const detached=!root.isConnected&&document.body.children.length===before;document.body.append(root);
     await Promise.all([...root.querySelectorAll('img')].map(img=>img.decode()));
     const sheets=[...root.querySelectorAll('.cp-sheet')];
@@ -38,16 +39,18 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
     const qr=root.querySelector('.cp-qr');let decoded=null;
     if(qr){const canvas=document.createElement('canvas');canvas.width=qr.naturalWidth;canvas.height=qr.naturalHeight;const ctx=canvas.getContext('2d');ctx.drawImage(qr,0,0);const image=ctx.getImageData(0,0,canvas.width,canvas.height);decoded=window.decodeQR(image.data,image.width,image.height)?.data;}
     return {detached,count:sheets.length,overflow,decoded,privateText:root.textContent.includes(parcel.notes),blanks:root.querySelectorAll('.cp-slot-blank').length};
-   },{format,amount,offset,parcel,person});
+   },{format,amount,offset,parcel,person,connected});
    assert(check.detached);assert.equal(check.count,expectedPages);assert.equal(check.privateText,false);assert.deepEqual(check.overflow,[],`${format} overflow`);
-   if(format!=='manifest')assert.equal(check.decoded,'CP1:'+parcel.id);
+   const carriesQR=format!=='manifest'&&!(connected&&['receipt','slip'].includes(format));
+   assert.equal(check.decoded,carriesQR?'CP1:'+parcel.id:null);
    if(format==='a4')assert.equal(check.blanks,3);
    await page.emulateMedia({media:'print'});
-   const pdf=join(output,format+'.pdf');await page.pdf({path:pdf,preferCSSPageSize:true,printBackground:true});
+   const pdf=join(output,format+(connected?'-equipe':'')+'.pdf');await page.pdf({path:pdf,preferCSSPageSize:true,printBackground:true});
    const info=execFileSync('pdfinfo',[pdf],{encoding:'utf8'});assert.match(info,new RegExp(`Pages:\\s+${expectedPages}`));
    const size=info.match(/Page size:\s+([\d.]+) x ([\d.]+) pts/);const expected=format==='thermal'?[100,150]:[210,297];for(let i=0;i<2;i++)assert(Math.abs(Number(size[i+1])*25.4/72-expected[i])<.2,'Physical page size');
    const contents=execFileSync('pdftotext',['-layout',pdf,'-'],{encoding:'utf8'});assert(!contents.includes('PRIVATE_NOTE'));assert(!contents.includes('APPLICATION_NOT_PRINTED'));assert(contents.includes('affranchissement'));
-   if(format!=='manifest'){
+   if(connected){assert(contents.includes(trackingNumber));assert(contents.includes('duperopope.github.io/colispret/#suivi'));assert(!contents.includes(parcel.id));}
+   if(carriesQR){
     const raster=join(output,format+'-raster');execFileSync('pdftoppm',['-f','1','-l','1','-r','150','-png','-singlefile',pdf,raster]);
     const png='data:image/png;base64,'+(await readFile(raster+'.png')).toString('base64');
     const printed=await page.evaluate(async src=>{const img=new Image();img.src=src;await img.decode();const canvas=document.createElement('canvas');canvas.width=img.width;canvas.height=img.height;const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);const data=ctx.getImageData(0,0,canvas.width,canvas.height);return window.decodeQR(data.data,data.width,data.height)?.data;},png);
@@ -56,6 +59,11 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
    await page.emulateMedia({media:'screen'});
    await page.screenshot({path:join(output,format+'.png'),fullPage:true});
   }
+  const noTracking=await page.evaluate(async parcel=>{
+   const root=await window.preparePrint({parcels:[{...parcel,ref:'',trackingNumber:parcel.id}],format:'receipt',connected:true});
+   return root.textContent;
+  },parcel);
+  assert(noTracking.includes('Pas encore disponible'));assert(!noTracking.includes(parcel.id));
   const injection=await page.evaluate(async({parcel,person})=>{const p=structuredClone(parcel);p.ref='<img src=x onerror=alert(1)>';const root=await window.preparePrint({parcels:[p],sender:person,format:'thermal'});return {literal:root.textContent.includes(p.ref),images:root.querySelectorAll('img[src="x"]').length};},{parcel,person});assert(injection.literal);assert.equal(injection.images,0);
   for(const patch of [{ref:'x'.repeat(65)},{date:'2026-02-31'},{items:[{name:'x',sku:'',quantity:0}]}])assert(await page.evaluate(async({parcel,person,patch})=>{try{await window.preparePrint({parcels:[{...parcel,...patch}],sender:person,format:'a4'});return false;}catch{return true;}},{parcel,person,patch}));
   console.log('Print artifacts:',output);

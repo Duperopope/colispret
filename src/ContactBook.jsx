@@ -4,11 +4,10 @@ import './ContactBook.css';
 
 const labels={name:'Nom et prénom',address:'Numéro et rue',city:'Ville',postalCode:'Code postal',country:'Pays',phone:'Téléphone'};
 const limits={name:64,address:64,city:40,postalCode:16,country:40,phone:32};
-const kinds={sender:'Expéditeurs',recipient:'Destinataires'};
-const first=kind=>({name:'',address:'',city:'',postalCode:'',country:kind==='sender'?'France':'Maroc',phone:''});
-export const saveContact=(kind,address,id=null)=>cloudRPC('cp_save_contact',{p_kind:kind,p_address:Object.fromEntries(Object.keys(labels).filter(k=>String(address[k]??'').trim()).map(k=>[k,String(address[k]).trim()])),p_id:id});
+const first=()=>({name:'',address:'',city:'',postalCode:'',country:'France',phone:''});
+export const saveContact=(address,id=null)=>cloudRPC('cp_save_contact',{p_kind:'customer',p_address:Object.fromEntries(Object.keys(labels).filter(k=>String(address[k]??'').trim()).map(k=>[k,String(address[k]).trim()])),p_id:id});
 
-function Results({kind,onContact,select=false,refresh=0}) {
+function Results({onContact,select=false,refresh=0}) {
  const [input,edit]=useState(''),[query,setQuery]=useState(''),[rows,setRows]=useState([]),[cursor,setCursor]=useState(null);
  const [busy,working]=useState(true),[error,fail]=useState(''),[retry,count]=useState(0);
  const request=useRef(0);
@@ -16,16 +15,16 @@ function Results({kind,onContact,select=false,refresh=0}) {
   const turn=++request.current;
   fail('');working(true);
   try{
-   const result=await cloudRPC('cp_search_contacts',{p_kind:kind,p_query:q,p_after:after,p_limit:20});
+   const result=await cloudRPC('cp_search_contacts',{p_kind:'customer',p_query:q,p_after:after,p_limit:20});
    if(turn===request.current){setRows(old=>after?[...old,...result.contacts]:result.contacts);setCursor(result.next);}
   }catch(e){if(turn===request.current)fail(e.message);}
   finally{if(turn===request.current)working(false);}
  }
- useEffect(()=>{setRows([]);setCursor(null);load(query,null);return()=>{request.current++};},[kind,query,refresh,retry]);
+ useEffect(()=>{setRows([]);setCursor(null);load(query,null);return()=>{request.current++};},[query,refresh,retry]);
  function search() { const clean=input.trim();if(clean===query)count(n=>n+1);else setQuery(clean); }
  return <div className="cp-address-book flow">
   <div className="row cp-contact-search">
-   <label className="field">{'Rechercher un '+(kind==='sender'?'expéditeur':'destinataire')}
+   <label className="field">Rechercher un client
     <input type="search" value={input} onChange={e=>edit(e.target.value)} maxLength={100} autoComplete="off"
      onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();search();}}}/>
    </label>
@@ -47,20 +46,20 @@ export function SelectContact({kind,onSelect}) {
  const title=kind==='sender'?'Choisir un expéditeur dans le carnet':'Choisir un destinataire dans le carnet';
  return <div className="cp-contact-picker">
   <button type="button" className="btn secondary" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?'Masquer le carnet':title}</button>
-  {open&&<Results kind={kind} select onContact={c=>{onSelect(c.address);setOpen(false);}}/>}
+  {open&&<Results select onContact={c=>{onSelect(c.address);setOpen(false);}}/>}
  </div>;
 }
 
-function ContactEditor({kind,contact,close}) {
- const [address,set]=useState(()=>({...first(kind),...contact?.address}));
+function ContactEditor({contact,close}) {
+ const [address,set]=useState(()=>({...first(),...contact?.address}));
  const [busy,wait]=useState(false),[error,fail]=useState(''),[remove,confirm]=useState(false);
  async function submit(e) {
   e.preventDefault();wait(true);fail('');
-  try{await saveContact(kind,address,contact?.id);close('Fiche enregistrée.');}catch(x){fail(x.message);}finally{wait(false);}
+  try{await saveContact(address,contact?.id);close('Fiche enregistrée.');}catch(x){fail(x.code==='23505'?'Une autre fiche contient exactement ces coordonnées. Elle a été conservée.':x.message);}finally{wait(false);}
  }
  async function deleteContact() {
   wait(true);fail('');
-  try{await cloudRPC('cp_delete_contact',{p_kind:kind,p_id:contact.id});close('Fiche supprimée du carnet.');}catch(x){fail(x.message);}finally{wait(false);}
+  try{await cloudRPC('cp_delete_contact',{p_kind:'customer',p_id:contact.id});close('Fiche supprimée du carnet.');}catch(x){fail(x.message);}finally{wait(false);}
  }
  return <form className="flow" onSubmit={submit}>
   <h3>{contact?.id?'Modifier la fiche':'Nouvelle fiche'}</h3>
@@ -82,21 +81,20 @@ function ContactEditor({kind,contact,close}) {
 }
 
 export function ContactBook({onClose}) {
- const [kind,choose]=useState('sender'),[edit,setEdit]=useState(null),[notice,say]=useState(''),[refresh,count]=useState(0);
+ const [edit,setEdit]=useState(null),[notice,say]=useState(''),[refresh,count]=useState(0);
  function close(message) {if(message){say(message);count(x=>x+1);}setEdit(null);}
- return <section className="flow" aria-label="Carnet partagé">
+ return <section className="flow" aria-label="Carnet clients">
   <div className="row">
-   <h2>Carnet partagé</h2>
+   <h2>Carnet clients</h2>
    {onClose&&<button type="button" className="btn secondary" onClick={onClose}>Retour aux colis</button>}
   </div>
-  <p>Les fiches sont accessibles uniquement aux opérateurs de votre agence. Les adresses de l’ancien carnet local ne sont pas importées.</p>
+  <p>Une fiche peut servir d’expéditeur ou de destinataire. Ce carnet est réservé aux opérateurs de votre agence.</p>
   {notice&&<p role="status">{notice}</p>}
-  {edit?<ContactEditor kind={kind} contact={edit} close={close}/>:<>
-   <div className="row">{Object.entries(kinds).map(([key,title])=><button type="button" key={key} aria-pressed={kind===key}
-    className={'btn '+(kind===key?'primary':'secondary')} onClick={()=>{choose(key);say('');}}>{title}</button>)}
+  {edit?<ContactEditor contact={edit} close={close}/>:<>
+   <div className="row">
     <button type="button" className="btn secondary" onClick={()=>setEdit({})}>Nouvelle fiche</button>
    </div>
-   <Results kind={kind} key={kind} onContact={setEdit} refresh={refresh}/>
+   <Results onContact={setEdit} refresh={refresh}/>
   </>}
  </section>;
 }

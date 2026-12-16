@@ -105,3 +105,8 @@ export async function cloudRPC(name,params={}){
  try {return await request('/rest/v1/rpc/'+name,params,{token});}
  catch(e){if(e.status===401&&current?.token===token){current=null;epoch++;pending=null;}throw e;}
 }
+
+// This endpoint never receives the signed-in operator's access token.
+export function trackPublic(trackingNumber){
+ return request('/rest/v1/rpc/cp_track_public',{p_tracking_number:trackingNumber});
+}

@@ -10,10 +10,13 @@ function text(value,key,max=limits[key]){
   return value;
 }
 function address(value={}){const result={};for(const key of ['name','company','address','address2','postalCode','city','region','country','phone','email'])result[key]=text(value[key],key);return result;}
-function parcel(value,colors){
+function parcel(value,colors,connected){
   if(!value||typeof value!=='object')throw new TypeError('Colis invalide.');
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.id))throw new TypeError('Identifiant de colis invalide.');
   const result={id:value.id,recipient:address(value.recipient),sender:value.sender?address(value.sender):null,handling:validateHandling(value.handling)};
+  result.connected=connected;
+  result.draft=value.status==='draft';
+  result.trackingNumber=connected&&typeof value.trackingNumber==='string' && /^TG(?:-[A-F0-9]{4}){5}$/.test(value.trackingNumber)?value.trackingNumber:'';
   if(result.recipient.city.trim())result.color=cityColor(result.recipient.city,colors);
   for(const key of ['ref','order','carrier','tracking'])result[key]=text(value[key],key);
   if(value.weight!==null&&value.weight!==undefined&&(!Number.isFinite(value.weight)||value.weight<0||value.weight>100000))throw new TypeError('Poids invalide.');
@@ -42,6 +45,18 @@ function addressBlock(person,title,compact=false){
   return block;
 }
 function field(label,value){return append(el('div','cp-field'),el('span',null,label),el('strong',null,value||'—'));}
+export const publicTrackingPage = 'https://duperopope.github.io/colispret/#suivi';
+function trackingBlock(p){
+  const block=el('section','cp-public-tracking');
+  block.append(el('h2',null,'Numéro de suivi'),el('strong',null,p.trackingNumber||'Pas encore disponible'));
+  if(p.trackingNumber){
+    const link=el('a',null,publicTrackingPage);link.href=publicTrackingPage;
+    block.append(append(el('p'),el('span',null,'Consultez votre suivi : '),link));
+    if(p.draft)block.append(el('p',null,'Le suivi s’active après confirmation du dépôt.'));
+  }
+  return block;
+}
+const connectedRef=p=>p.ref?('Référence : '+p.ref):'TATA GOLDEN';
 function fields(p){return append(el('div','cp-fields'),field('Référence',p.ref),field('Commande',p.order),field('Date',p.date),field('Poids',p.weight==null?'Non renseigné':p.weight.toLocaleString('fr-FR')+' kg'));}
 function qr(url){const image=el('img','cp-qr');image.src=url;image.alt='QR d’identification locale du colis';return image;}
 function footer(page,{compact=false}={}){
@@ -72,7 +87,9 @@ function label(p,defaultSender,url){
   if(p.handling.length)heading.classList.add('cp-handling');
   label.append(heading,addressBlock(sender,'Expéditeur',true),addressBlock(p.recipient,'Destinataire'),fields(p));
   const bottom=el('div','cp-label-bottom');
-  bottom.append(qr(url),append(el('div','cp-carrier'),field('Transporteur',p.carrier),field('Suivi',p.tracking),el('p','cp-id',p.id)));
+  bottom.append(qr(url),p.connected?
+    append(el('div','cp-carrier cp-connected-label'),field('Numéro de suivi',p.trackingNumber||'Pas encore disponible'),...(p.trackingNumber?[el('p',null,publicTrackingPage)]:[])):
+    append(el('div','cp-carrier'),field('Transporteur',p.carrier),field('Suivi',p.tracking),el('p','cp-id',p.id)));
   label.append(bottom,footer(null,{compact:true}));return label;
 }
 function table(headers,rows,widths){
@@ -82,14 +99,16 @@ function table(headers,rows,widths){
   const body=el('tbody');for(const row of rows){const tr=el('tr');for(const value of row)tr.append(el('td',null,value));body.append(tr);}table.append(body);return table;
 }
 function slip(p,sender,url){
-  const pages=[],count=Math.max(1,Math.ceil(p.items.length/10));
+  const pages=[],perPage=p.connected?8:10,count=Math.max(1,Math.ceil(p.items.length/perPage));
   for(let i=0;i<count;i++){
-    const page=sheet('slip');page.append(header('Bon de livraison',`Colis ${p.id}`),fields(p));
+    const page=sheet('slip');page.append(header('Bon de livraison',p.connected?connectedRef(p):`Colis ${p.id}`));
+    if(p.connected){page.classList.add('cp-shared-slip');page.append(trackingBlock(p));}
+    page.append(fields(p));
     page.append(append(el('div','cp-addresses'),addressBlock(sender,'Client expéditeur'),addressBlock(p.recipient,'Client destinataire')));
-    page.append(table(['Référence article','Désignation','Quantité'],p.items.slice(i*10,(i+1)*10).map(item=>[item.sku,item.name,item.quantity]),['24%','62%','14%']));
+    page.append(table(['Référence article','Désignation','Quantité'],p.items.slice(i*perPage,(i+1)*perPage).map(item=>[item.sku,item.name,item.quantity]),['24%','62%','14%']));
     if(!p.items.length)page.append(el('p','cp-empty','Aucun contenu renseigné.'));
     page.append(el('p','cp-total',`${p.items.length} ligne(s) · ${p.items.reduce((n,item)=>n+item.quantity,0).toLocaleString('fr-FR')} unité(s) au total`));
-    page.append(append(el('div','cp-slip-bottom'),qr(url),append(el('div','cp-signatures'),el('section',null,'Remis par · Nom, date et signature'),el('section',null,'Reçu par · Nom, date et signature'))));
+    page.append(append(el('div','cp-slip-bottom'),...(p.connected?[]:[qr(url)]),append(el('div','cp-signatures'),el('section',null,'Remis par · Nom, date et signature'),el('section',null,'Reçu par · Nom, date et signature'))));
     page.append(footer(`Page ${i+1}/${count}`));pages.push(page);
   }
   return pages;
@@ -100,11 +119,12 @@ function receipt(p,sender,url,events){
   for(let i=0;i<count;i++){
     const page=sheet('receipt');
     if(!i && lineEstimate(sender,30)<=7 && lineEstimate(p.recipient,30)<=7 && p.items.slice(0,first).every(x=>x.name.length<=30&&x.sku.length<=16))page.classList.add('cp-receipt-roomy');
-    const heading=header(i?'Annexe · Contenu déclaré':'Bon de dépôt',`Réf. ${p.ref} · Colis ${p.id}`);
-    heading.append(qr(url));
+    const heading=header(i?'Annexe · Contenu déclaré':'Bon de dépôt',p.connected?connectedRef(p):`Réf. ${p.ref} · Colis ${p.id}`);
+    if(!p.connected)heading.append(qr(url));
     page.append(heading);
+    if(p.connected){page.classList.add('cp-shared-receipt');page.append(trackingBlock(p));}
     if(!i){
-      page.append(append(el('div','cp-fields'),field('Réception',received),field('Agent de dépôt',text(actor,'agent',64)),field('Poids',p.weight==null?'Non renseigné':p.weight.toLocaleString('fr-FR')+' kg'),field('Unités',String(p.items.reduce((n,x)=>n+x.quantity,0)))));
+      page.append(append(el('div','cp-fields'),field('Réception',received),field('Agent de dépôt',text(actor,'agent',64)),field('Poids',p.weight==null?'Non renseigné':p.weight.toLocaleString('fr-FR')+' kg'),field('Unités',p.connected&&!p.items.length?'Non renseigné':String(p.items.reduce((n,x)=>n+x.quantity,0)))));
       page.append(append(el('div','cp-addresses'),addressBlock(sender,'Client expéditeur'),addressBlock(p.recipient,'Client destinataire')));
     }
     const start=i?first+(i-1)*more:0;
@@ -112,6 +132,7 @@ function receipt(p,sender,url,events){
     if(rows.length)page.append(table(['Réf. article','Contenu déclaré','Quantité'],rows,['24%','62%','14%']));
     else page.append(el('strong',null,'Contenu non renseigné · À vérifier avant dépôt.'));
     if(!i){
+      if(p.connected&&p.handling.length)page.append(el('p','cp-receipt-handling','Manutention : '+p.handling.map(code=>handlingLabels[code]).join(' · ')));
       if(count>1)page.append(el('p',null,`Suite du contenu en annexe · ${count-1} page(s) à joindre.`));
       const conditions=el('section','cp-receipt-terms');
       conditions.append(el('h2',null,'Conditions générales de dépôt · Projet à valider par TATA GOLDEN'));
@@ -124,22 +145,23 @@ function receipt(p,sender,url,events){
   return pages;
 }
 /** Creates detached printable pages. The caller owns preview, insertion and print(). */
-export async function preparePrint({parcels,sender,format,offset=0,cityColors}){
+export async function preparePrint({parcels,sender,format,offset=0,cityColors,connected=false}){
   if(!['a4','thermal','slip','receipt','manifest'].includes(format))throw new TypeError('Format d’impression inconnu.');
   if(!Number.isInteger(offset)||offset<0||offset>3)throw new TypeError('Le décalage A4 doit être compris entre 0 et 3.');
   if(!Array.isArray(parcels)||!parcels.length||parcels.length>500)throw new TypeError('Sélectionnez de 1 à 500 colis.');
   const colors=validateCityColors(cityColors);
-  const shipments=parcels.map(item=>parcel(item,colors)),from=address(sender);
+  const shipments=parcels.map(item=>parcel(item,colors,connected)),from=address(sender);
   const root=el('div','cp-print-root');root.dataset.format=format;
   if(format==='manifest'){
     const count=Math.ceil(shipments.length/6);
     for(let i=0;i<count;i++){
       const page=sheet('manifest');page.append(header('Liste de remise',`${shipments.length} colis sélectionné(s)`),addressBlock(from,'Expéditeur',true));
-      page.append(table(['Référence / commande','Destinataire','Transporteur / suivi','Poids'],shipments.slice(i*6,(i+1)*6).map(p=>[[p.ref,p.order].filter(Boolean).join(' / ')||p.id,[p.recipient.name,p.recipient.company,p.recipient.postalCode,p.recipient.city].filter(Boolean).join(' · '),[p.carrier,p.tracking].filter(Boolean).join(' / '),p.weight==null?'—':p.weight.toLocaleString('fr-FR')+' kg']),['26%','34%','29%','11%']));
+      if(connected)page.append(el('p',null,'Suivi en ligne : '+publicTrackingPage));
+      page.append(table(['Référence / commande','Destinataire',connected?'Numéro de suivi':'Transporteur / suivi','Poids'],shipments.slice(i*6,(i+1)*6).map(p=>[[p.ref,p.order].filter(Boolean).join(' / ')||(connected?'—':p.id),[p.recipient.name,p.recipient.company,p.recipient.postalCode,p.recipient.city].filter(Boolean).join(' · '),connected?(p.trackingNumber||'Pas encore disponible'):[p.carrier,p.tracking].filter(Boolean).join(' / '),p.weight==null?'—':p.weight.toLocaleString('fr-FR')+' kg']),['26%','34%','29%','11%']));
       page.append(el('div','cp-manifest-sign','Remis le : ____________________    Remis par / reçu par : ____________________'),footer(`Page ${i+1}/${count}`));root.append(page);
     }
   }else{
-    const urls=await Promise.all(shipments.map(p=>qrDataUrl('CP1:'+p.id)));
+    const urls=connected&&['receipt','slip'].includes(format)?[]:await Promise.all(shipments.map(p=>qrDataUrl('CP1:'+p.id)));
     if(format==='receipt'){
       shipments.forEach((p,i)=>root.append(...receipt(p,p.sender||address(),urls[i],parcels[i].events)));
     }else if(format==='a4'){

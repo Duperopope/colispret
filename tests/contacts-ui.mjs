@@ -8,11 +8,11 @@ const server=await createServer({server:{host:'127.0.0.1',port:0}});
 let browser;
 try{
  await server.listen();
- browser=await chromium.launch();
+ browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
  const page=await browser.newPage({viewport:{width:390,height:820}});
  const errors=[];const api=[];
  const btn=name=>page.getByRole('button',{name,exact:true});
- const fake={id,kind:'sender',address:{name:'Mina Exemple',address:'12 rue des Tests',city:'Saint-Étienne',postalCode:'42100',country:'France'}};
+ const fake={id,kind:'customer',address:{name:'Mina Exemple',address:'12 rue des Tests',city:'Saint-Étienne',postalCode:'42100',country:'France'}};
  const find={...fake,id:site,address:{...fake.address,name:'Max Essai'}};
  page.on('pageerror',err=>errors.push(err.message));
  await page.route('https://*.supabase.co/**',async route=>{
@@ -28,8 +28,9 @@ try{
    case 'cp_activate_my_admin':
    case 'cp_my_admin':return route.fulfill({json:null});
    case 'cp_dispatch_options':return route.fulfill({json:{depots:[{id,name:'Dépôt A'}],carriers:[{user_id:id,operator_id:'TR-0001'}]}});
-   case 'cp_search_contacts':return route.fulfill({json:args.p_after?{contacts:[find],next:null}:{contacts:[fake],next:args.p_query?id:null}});
+   case 'cp_search_contacts':assert.equal(args.p_kind,'customer');return route.fulfill({json:args.p_after?{contacts:[find],next:null}:{contacts:[fake],next:args.p_query?id:null}});
    case 'cp_save_contact':{
+    assert.equal(args.p_kind,'customer');
     assert.equal(args.p_address.name,'Mina Modifiée');
     assert.equal(args.p_id,id);
     fake.address=args.p_address;return route.fulfill({json:fake});
@@ -40,7 +41,7 @@ try{
  await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/colispret/#equipe');
  await page.getByLabel('Courriel').fill('agence@example.com');await page.getByLabel('Mot de passe').fill('test');
  await btn('Se connecter').click();
- await btn('Carnets clients').click();
+ await btn('Carnet clients').click();
  await btn('Modifier Mina Exemple').click();
  await page.getByLabel('Nom et prénom').fill('Mina Modifiée');
  await btn('Enregistrer la fiche').click();
@@ -57,6 +58,11 @@ try{
  assert.equal(await page.locator('[name="sender.name"]').inputValue(),'Mina Modifiée');
  assert.equal(await page.locator('[name="sender.postalCode"]').inputValue(),'42100');
  assert.equal(await page.locator('[name="recipient.name"]').inputValue(),'');
+ await btn('Choisir un destinataire dans le carnet').click();
+ await btn('Choisir Mina Modifiée').click();
+ assert.equal(await page.locator('[name="recipient.name"]').inputValue(),'Mina Modifiée');
+ assert.equal(await page.locator('[name="recipient.postalCode"]').inputValue(),'42100');
+ assert.equal(await page.locator('[name="sender.name"]').inputValue(),'Mina Modifiée');
  assert.deepEqual(errors,[]);
  console.log('Carnet : écran agence, édition, recherche paginée et remplissage du formulaire vérifiés.');
 }finally{await browser?.close();await server.close();}

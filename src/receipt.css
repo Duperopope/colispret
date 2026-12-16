@@ -22,3 +22,11 @@
 .cp-receipt-roomy .cp-receipt-terms p{margin-top:3mm}
 .cp-receipt-roomy .cp-signatures section{height:30mm;font-size:13px;padding:3mm}
 .cp-receipt>.cp-footer{margin-top:auto;}
+.cp-public-tracking{border:1px solid #1b383b;padding:2mm 3mm;font-size:11px;overflow-wrap:anywhere}
+.cp-public-tracking h2{color:#1b383b;font-size:11px}
+.cp-public-tracking>strong{display:block;font-size:18px;line-height:1.2;letter-spacing:.025em}
+.cp-public-tracking a{color:inherit;text-decoration:underline}
+.cp-shared-receipt.cp-receipt-roomy{gap:4mm}
+.cp-shared-slip{gap:3mm}
+.cp-connected-label .cp-field strong{display:block;font-size:12px;line-height:15px}
+.cp-connected-label>p{font-size:8px;line-height:10px;overflow-wrap:anywhere}

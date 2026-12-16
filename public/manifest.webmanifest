@@ -2,7 +2,7 @@
   "id": "/colispret/",
   "name": "ColisPrêt · TATA GOLDEN",
   "short_name": "ColisPrêt",
-  "description": "Suivi local des colis TATA GOLDEN, étiquettes QR et bons de dépôt.",
+  "description": "Suivi public des colis France–Maroc et espace équipe TATA GOLDEN.",
   "lang": "fr",
   "dir": "ltr",
   "start_url": "/colispret/",
@@ -10,11 +10,29 @@
   "display": "standalone",
   "background_color": "#f8f8f6",
   "theme_color": "#132e32",
-  "categories": ["productivity", "business"],
-  "icons": [
-    {"src": "/colispret/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "/colispret/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  "categories": [
+    "productivity",
+    "business"
   ],
-  "shortcuts": [{"name": "Installation et partage", "short_name": "Installation", "url": "/colispret/#installer"},
-    {"name":"Essai guidé","short_name":"Essayer","url":"/colispret/#demo"}]
+  "icons": [
+    {
+      "src": "/colispret/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/colispret/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Espace équipe",
+      "short_name": "Équipe",
+      "url": "/colispret/#equipe"
+    }
+  ]
 }

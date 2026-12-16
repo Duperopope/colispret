@@ -58,6 +58,6 @@ test('public metadata and CSP are explicit; no invented ratings',async()=>{
  const data=JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
  assert.equal(data.name,'ColisPrêt');assert.equal(data.url,'https://duperopope.github.io/colispret/');assert.equal(data.author.name,'Samir Medjaher');assert(!data.aggregateRating&&!data.review);
  assert(html.includes("script-src 'self'"));assert(html.includes("form-action 'none'"));assert(html.includes("connect-src 'self'"));assert(!html.includes("script-src 'self' 'unsafe-inline'"));
- assert(html.includes('<noscript>'));assert(html.includes('sans compte'));assert(html.includes('/src/main.jsx'));
- const manifest=JSON.parse(await readFile(join(root,'public/manifest.webmanifest')));assert.equal(manifest.id,'/colispret/');assert.equal(manifest.shortcuts[0].url,'/colispret/#installer');
+ assert(html.includes('<noscript>'));assert(html.includes('bon de dépôt'));assert(html.includes('/src/main.jsx'));
+ const manifest=JSON.parse(await readFile(join(root,'public/manifest.webmanifest')));assert.equal(manifest.id,'/colispret/');assert.equal(manifest.shortcuts[0].url,'/colispret/#equipe');
 });

@@ -9,6 +9,7 @@ p.setDefaultTimeout(7500);
 const url=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
 assert(['localhost','127.0.0.1'].includes(new URL(url).hostname));
 const id='c26e18ea-935a-4a36-8396-d183caa102fd',site='e768303a-ef66-4bfc-b36e-cdfe8afbf9c8',driver='48bd2807-e4cf-4fc7-b6ab-1a25b109ba89', agency='11e3da99-e56a-4245-bd2e-86690da01f9f';
+const trackingNumber='TG-AB12-CD34-EF56-AB78-CD90';
 let role='agency',row=null,offline=false;
 const actions={draft:'received',received:'labelled',labelled:'stored',stored:'collected',collected:'transit',transit:'depot',depot:'delivered'};
 const errors=[];
@@ -39,7 +40,7 @@ await p.route('https://*.supabase.co/**',async route=>{
   assert.equal(args.p_data.sender.name,'Test Paris');
   assert.deepEqual(args.p_data.handling,['fragile']);
   assert.ok(!Object.hasOwn(args.p_data.sender,'phone'));
-  data=row={id,status:'draft',created_at:'2026-01-01T10:00:00.000Z',source_site_id:site,agency_site_id:site,data:args.p_data,events:[]};
+  data=row={id,tracking_number:trackingNumber,status:'draft',created_at:'2026-01-01T10:00:00.000Z',source_site_id:site,agency_site_id:site,data:args.p_data,events:[]};
  }
  if(name==='cp_advance_parcel'){
   assert.equal(args.p_expected_status,row.status);assert.equal(args.p_id,row.id);
@@ -84,6 +85,21 @@ try{
  await p.locator('.record').click();
  await click('Bon de dépôt');
  await p.locator('.cp-receipt').waitFor();
+ for(const format of ['receipt','slip','thermal','manifest']){
+  await p.locator('#cp-print-format').selectOption(format);
+  const doc=p.locator('.cp-'+format).first();
+  await doc.waitFor();
+  const printed=await doc.textContent();
+  assert(printed.includes(trackingNumber));
+  assert(printed.includes('https://duperopope.github.io/colispret/#suivi'));
+  assert(printed.includes('932 800 352'));
+  assert(!printed.includes(id));
+  if(format==='receipt'){
+   assert(printed.includes('Projet à valider'));
+   assert(printed.includes('Test Paris')&&printed.includes('Test Rabat'));
+  }
+  assert.equal(await doc.locator('.cp-qr').count(),format==='thermal'?1:0);
+ }
  await p.keyboard.press('Escape');
  await p.getByLabel(/J’ai vérifié le contenu/).check();await click('Confirmer la réception');
  await click('Confirmer l’étiquetage');
@@ -128,4 +144,4 @@ try{
  assert.equal(await btn('Confirmer le départ vers le Maroc').count(),0);
  assert.deepEqual(errors,[]);
  console.log('Espace équipe : rôles, création, aperçu du reçu, QR, preuve chiffrée et erreur réseau testés, sans requête réelle.');
-} catch(e) {console.error(await p.locator('[role=alert]').allTextContents(),errors);throw e;} finally {await browser.close();}
+} catch(e) {console.error(await p.locator('[role=alert]').allTextContents().catch(()=>[]),errors);throw e;} finally {await browser.close();}

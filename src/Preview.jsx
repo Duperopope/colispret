@@ -5,7 +5,7 @@ import {native} from './common.jsx';
 import './Preview.css';
 
 const formats=[['a4','Étiquettes A4 · 4 par page'],['thermal','Étiquettes thermiques · 100 × 150 mm'],['receipt','Bons de dépôt · CG en projet · A4'],['slip','Bons de livraison · A4'],['manifest','Liste de remise groupée · A4']];
-export function Preview({parcels,sender,cityColors,close,initialFormat='a4',initialOffset=0,demo=false}){
+export function Preview({parcels,sender,cityColors,close,initialFormat='a4',initialOffset=0,demo=false,connected=false}){
  const [format,setFormat]=useState(initialFormat),[offset,setOffset]=useState(initialOffset),[attempt,setAttempt]=useState(0);
  const [state,setState]=useState({loading:true,pages:0,error:''});
  const toolbar=useRef(null),back=useRef(null),documentRoot=useRef(null),closeRef=useRef(close);
@@ -33,7 +33,7 @@ export function Preview({parcels,sender,cityColors,close,initialFormat='a4',init
   window.addEventListener('resize',layout);window.visualViewport?.addEventListener('resize',layout);
   (async()=>{
    try{
-    const pages=await preparePrint({parcels,sender,cityColors:demo?undefined:cityColors,format,offset:format==='a4'?offset:0});
+    const pages=await preparePrint({parcels,sender,cityColors:demo?undefined:cityColors,connected,format,offset:format==='a4'?offset:0});
     if(cancelled)return;
     await Promise.all([...pages.querySelectorAll('img')].map(img=>img.decode()));
     await document.fonts?.ready;
@@ -44,7 +44,7 @@ export function Preview({parcels,sender,cityColors,close,initialFormat='a4',init
    }catch(error){if(!cancelled)setState({loading:false,pages:0,error:error?.name==='EncodingError'?'Le logo ou un QR n’a pas pu être chargé. Réessayez avant d’imprimer.':error?.message||'Impossible de préparer les documents. Réessayez.'});}
   })();
   return ()=>{cancelled=true;observer?.disconnect();window.removeEventListener('resize',layout);window.visualViewport?.removeEventListener('resize',layout);owned?.remove();if(documentRoot.current===owned)documentRoot.current=null;};
- },[parcels,sender,cityColors,demo,format,offset,attempt]);
+ },[parcels,sender,cityColors,demo,connected,format,offset,attempt]);
  async function print(){
   if(state.loading||state.error||!documentRoot.current?.isConnected)return;
   try{

@@ -20,6 +20,7 @@ try{
    await route.fulfill({json:bodies[name]});
   });
   await p.goto(url);
+  await p.getByRole('link',{name:'Connexion',exact:true}).click();
   await p.getByLabel('Courriel').fill('test@example.invalid');await p.getByLabel('Mot de passe').fill('mot de passe fictif');
   await p.getByRole('button',{name:'Se connecter',exact:true}).click();
   await p.getByText('Super-administrateur',{exact:true}).waitFor();
