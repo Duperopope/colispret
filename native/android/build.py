@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile an offline APK with installed Android SDK tools; no dependency downloads."""
+"""Compile a local or connected APK with installed Android SDK tools; no dependency downloads."""
 import argparse
 import hashlib
 import json
@@ -18,7 +18,7 @@ ET.register_namespace('android', ANDROID[1:-1])
 def run(*args):
     subprocess.run([str(x) for x in args], check=True)
 
-def build(dist, sdk, output, debug):
+def build(dist, sdk, output, debug, connected=False):
     tools = sdk / 'build-tools/35.0.0'
     platform = sdk / 'platforms/android-35/android.jar'
     for file in (platform, tools/'aapt2', tools/'d8', tools/'zipalign', tools/'apksigner'):
@@ -48,7 +48,14 @@ def build(dist, sdk, output, debug):
         if not icon.is_file(): raise ValueError('Missing icon-192.png')
         (res/'mipmap-mdpi').mkdir(); shutil.copyfile(icon, res/'mipmap-mdpi/ic_launcher.png')
         manifest = ET.parse(ROOT/'AndroidManifest.xml')
-        if debug:
+        if connected:
+            # Distinct application ID; no migration or replacement of local APK's data.
+            manifest.getroot().set('package', 'fr.colispret.app.team.debug' if debug else 'fr.colispret.app.team')
+            manifest.getroot().set(ANDROID+'versionCode', '1')
+            manifest.getroot().set(ANDROID+'versionName', '2.0.0-test' if debug else '2.0.0')
+            manifest.getroot().find('application').set(ANDROID+'label', 'ColisPrêt Équipe · test' if debug else 'ColisPrêt Équipe')
+            manifest.getroot().insert(1, ET.Element('uses-permission', {ANDROID+'name':'android.permission.INTERNET'}))
+        elif debug:
             manifest.getroot().set('package', 'fr.colispret.app.debug')
             manifest.getroot().find('application').set(ANDROID+'label', 'ColisPrêt · test')
         manifest.write(work/'AndroidManifest.xml', encoding='utf-8', xml_declaration=True)
@@ -64,14 +71,15 @@ def build(dist, sdk, output, debug):
             for file in sorted(dex.glob('*.dex')):
                 info=zipfile.ZipInfo(file.name,(2020,1,1,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED
                 archive.writestr(info,file.read_bytes())
-        unsigned=output/'colispret-unsigned.apk'
+        stem='colispret-team' if connected else 'colispret'
+        unsigned=output/(stem+'-unsigned.apk')
         run(tools/'zipalign','-f','-p','4',work/'base.apk',unsigned)
         result=unsigned
         if debug:
             key=output/'throwaway-test-only.p12'
             if not key.exists():
                 run('keytool','-genkeypair','-keystore',key,'-storetype','PKCS12','-alias','test-only','-keyalg','RSA','-keysize','2048','-validity','30','-dname','CN=ColisPret local test only','-storepass','local-test-only','-keypass','local-test-only')
-            result=output/'colispret-test.apk'
+            result=output/(stem+'-test.apk')
             run(tools/'apksigner','sign','--ks',key,'--ks-key-alias','test-only','--ks-pass','pass:local-test-only','--out',result,unsigned)
             run(tools/'apksigner','verify','--verbose',result)
         run(tools/'zipalign','-c','-p','4',result)
@@ -85,4 +93,5 @@ if __name__ == '__main__':
     parser.add_argument('--sdk',type=Path,default=Path(os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT') or str(Path.home()/'Android/Sdk')))
     parser.add_argument('--output',type=Path,default=ROOT/'.build')
     parser.add_argument('--debug-sign',action='store_true',help='Create a disposable test-only key in output, separate application ID')
-    args=parser.parse_args();build(args.dist.resolve(),args.sdk.resolve(),args.output.resolve(),args.debug_sign)
+    parser.add_argument('--connected',action='store_true',help='Use a separate application ID and connect to the ColisPrêt API')
+    args=parser.parse_args();build(args.dist.resolve(),args.sdk.resolve(),args.output.resolve(),args.debug_sign,args.connected)

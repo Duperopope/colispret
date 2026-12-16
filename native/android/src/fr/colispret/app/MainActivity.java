@@ -32,6 +32,7 @@ public final class MainActivity extends Activity {
     static final int MAX_BYTES = 10 * 1024 * 1024;
     private static final int OPEN = 41, SAVE = 42;
     private WebView web;
+    private boolean connected;
     private WebMessagePort port;
     private ValueCallback<Uri[]> chooser;
     private byte[] pendingExport;
@@ -43,6 +44,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        connected = LocalPolicy.connectedPackage(getPackageName());
         web = new WebView(this);
         web.setBackgroundColor(0xfff4f6fb);
         // WebView does not reliably apply content padding under Android 15 edge-to-edge.
@@ -63,7 +65,7 @@ public final class MainActivity extends Activity {
         settings.setAllowContentAccess(true); // only user-selected content:// documents
         settings.setAllowFileAccessFromFileURLs(false);
         settings.setAllowUniversalAccessFromFileURLs(false);
-        settings.setBlockNetworkLoads(true);
+        settings.setBlockNetworkLoads(!connected);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setSupportMultipleWindows(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
@@ -77,7 +79,11 @@ public final class MainActivity extends Activity {
         });
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return resource(request.getUrl(), request.getMethod());
+                Uri url = request.getUrl();
+                if (connected && LocalPolicy.apiRequest(url.toString(), request.getMethod(), request.isForMainFrame())) {
+                    return null; // Only the pinned Supabase hostname and API paths may reach the network.
+                }
+                return resource(url, request.getMethod());
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri url = request.getUrl();
@@ -132,7 +138,7 @@ public final class MainActivity extends Activity {
     private WebResourceResponse resource(Uri uri, String method) {
         String path = LocalPolicy.assetPath(uri.toString());
         if (!"GET".equals(method) || path == null) return blocked();
-        // All executable and data resources must be packaged; nothing falls back to the network.
+        // Executable resources are still packaged in either profile.
         try {
             InputStream data = getAssets().open(path);
             String mime = URLConnection.guessContentTypeFromName(path);
@@ -143,7 +149,9 @@ public final class MainActivity extends Activity {
             else if (path.endsWith(".woff2")) mime = "font/woff2";
             if (mime == null) mime = "application/octet-stream";
             Map<String,String> headers = new HashMap<>();
-            headers.put("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; child-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+            headers.put("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'" +
+                (connected ? " " + LocalPolicy.TEAM_API_ORIGIN : "") +
+                "; media-src 'self' blob:; frame-src 'none'; child-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
             headers.put("X-Content-Type-Options", "nosniff");
             headers.put("Cache-Control", "no-store");
             return new WebResourceResponse(mime, "UTF-8", 200, "OK", headers, data);

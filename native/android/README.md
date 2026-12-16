@@ -90,3 +90,52 @@ Restent non vérifiés : imprimante physique, pilotes et formats thermiques rée
 ## Intégration dans le dépôt
 
 Ce répertoire est destiné à `native/android` ; exécuter les commandes ci-dessus depuis ce répertoire ou fournir les chemins explicites depuis la racine du dépôt. Ne versionner que les sources, ressources et tests. `.gitignore` exclut APK, clés, caches Python et `.build/`. Les sorties de compilation, certificats jetables et journaux doivent rester dans ce répertoire ignoré ou dans un dossier de laboratoire extérieur au dépôt.
+
+## Candidat Android « ColisPrêt Équipe »
+
+Le profil `--connected` compile un vrai APK Android séparé. Il conserve
+l’application locale existante et son carnet : les identifiants
+`fr.colispret.app.team` (non signé) et `fr.colispret.app.team.debug` (test
+uniquement) sont distincts de `fr.colispret.app`. Les données du carnet local
+ne sont pas migrées automatiquement. Après un export manuel, un import
+peut être effectué dans le mode local de l’autre application ; il ne publie
+pas le carnet dans l’espace équipe.
+
+Depuis la racine du dépôt :
+
+```sh
+npm ci
+npm run build
+python3 native/android/tests/run.py
+python3 native/android/build.py --connected --dist dist --sdk "$ANDROID_HOME" --output native/android/.build/team
+# Uniquement pour installation en laboratoire, sans comptes ni données réelles :
+python3 native/android/build.py --connected --debug-sign --dist dist --sdk "$ANDROID_HOME" --output native/android/.build/team-test
+```
+
+Le candidat de distribution `colispret-team-unsigned.apk` ne s’installe pas
+avant signature. Le candidat de laboratoire `colispret-team-test.apk` utilise
+une clé jetable, ne doit pas être publié et **n’est pas une mise à jour** de
+l’APK public. Une première publication de l’application Équipe doit choisir
+une clé de signature de publication et en assurer la conservation pour les
+futures mises à jour.
+
+Les mêmes fichiers web et pont Android sont embarqués, mais l’édition
+Équipe demande la permission Android Internet. Les pages, scripts et styles
+restent embarqués. La WebView n’autorise que les requêtes d’authentification
+et RPC au domaine HTTPS Supabase configuré ; pas d’iframe, service worker,
+sites externes dans la WebView, trafic en clair, ou permission de caméra.
+Le réseau est nécessaire pour l’authentification, les comptes et les colis
+partagés. Pour confirmer une inscription, ouvrez le message dans votre
+messagerie, confirmez dans le navigateur, puis revenez dans l’APK pour vous
+connecter.
+
+- QR et preuve : sélection d’une photo existante avec le sélecteur Android,
+  pas de caméra intégrée. Prenez la photo avec l’application Appareil photo
+  d’Android, puis choisissez-la dans ColisPrêt. Les images de preuve sont
+  traitées localement, pas importées dans le serveur de suivi.
+- Export : sélecteur Android et limite native de 10 Mio par fichier.
+- Impression : interface d’impression Android et PDF si disponible, pas de
+  commande Bluetooth ou USB directe. Ne pas considérer les formats
+  thermiques comme vérifiés avant un essai à taille réelle.
+- Cette procédure ne construit ni un IPA iPhone, ni un MSI/EXE Windows,
+  ni un paquet natif macOS/Linux.

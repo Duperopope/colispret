@@ -4,6 +4,33 @@ import java.net.URI;
 
 /** Pure Java rules used by the WebView boundary and executable JVM tests. */
 public final class LocalPolicy {
+    public static final String TEAM_API_HOST = "npduxphuhsalmkmlhebs.supabase.co";
+    public static final String TEAM_API_ORIGIN = "https://" + TEAM_API_HOST;
+    private static final String FACTOR_ID = "/auth/v1/factors/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}";
+
+    public static boolean connectedPackage(String name) {
+        return "fr.colispret.app.team".equals(name) || "fr.colispret.app.team.debug".equals(name);
+    }
+
+    /** Browser's Fetch still enforces the CSP, CORS and application's redirect policy. */
+    public static boolean apiRequest(String value, String method, boolean mainFrame) {
+        if (mainFrame || method == null) return false;
+        try {
+            URI uri = URI.create(value);
+            if (!"https".equals(uri.getScheme()) || !TEAM_API_HOST.equals(uri.getRawAuthority())
+                || uri.getRawFragment() != null) return false;
+            String path = uri.getRawPath();
+            if (path == null) return false;
+            if ("GET".equals(method)) return "/auth/v1/user".equals(path);
+            if ("DELETE".equals(method)) return path.matches(FACTOR_ID);
+            boolean post = path.matches("/rest/v1/rpc/cp_[a-z0-9_]{1,80}") ||
+                path.matches("/auth/v1/(token|signup|logout|factors)") ||
+                path.matches(FACTOR_ID + "/(challenge|verify)");
+            if ("POST".equals(method)) return post;
+            return "OPTIONS".equals(method) && (post || path.matches(FACTOR_ID) || "/auth/v1/user".equals(path));
+        } catch (IllegalArgumentException | NullPointerException e) { return false; }
+    }
+
     private LocalPolicy() { }
     public static String assetPath(String value) {
         try {
