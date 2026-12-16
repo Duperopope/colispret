@@ -35,6 +35,7 @@ try{
  await page.route('https://*.supabase.co/**',async route=>{
   const request=route.request(),name=new URL(request.url()).pathname.split('/').pop();
   switch(name){
+   case 'user':return route.fulfill({json:{id:agency,factors:[]}});
    case 'token':return route.fulfill({json:{access_token:'test',refresh_token:'test',expires_in:3600,user:{id:agency}}});
    case 'cp_office_profiles':return route.fulfill({json:page.url().endsWith('#admin')?rows:[rows[1]]});
    case 'cp_set_office_profile':{

@@ -3,12 +3,12 @@ import {enrollmentView,otpCode,totpFactors} from './admin-mfa.js';
 import * as cloud from './cloud.js';
 import './admin-mfa.css';
 
-export function AdminMfa({onVerified}){
- return <AdminMfaView onVerified={onVerified} list={cloud.listMfaFactors} enroll={cloud.enrollMfaFactor}
+export function AdminMfa({onVerified,loginFactors}){
+ return <AdminMfaView onVerified={onVerified} loginFactors={loginFactors} list={cloud.listMfaFactors} enroll={cloud.enrollMfaFactor}
   verify={cloud.verifyMfaFactor} remove={cloud.removeMfaFactor}/>;
 }
 
-export function AdminMfaView({onVerified,list,enroll,verify,remove}){
+export function AdminMfaView({onVerified,list,enroll,verify,remove,loginFactors}){
  const heading=useId(), codeId=useId(), selectId=useId(), codeRef=useRef(null), active=useRef(0);
  const [factors,setFactors]=useState(null), [factor,setFactor]=useState(''), [setup,setSetup]=useState(null);
  const [busy,setBusy]=useState('list'), [error,setError]=useState(''), [code,setCode]=useState(''), [accepted,setAccepted]=useState(false);
@@ -21,9 +21,17 @@ export function AdminMfaView({onVerified,list,enroll,verify,remove}){
   }catch{if(generation===active.current)setError('Impossible de vérifier la configuration. Réessayez.');}
   finally{if(generation===active.current)setBusy('');}
  },[list]);
- useEffect(()=>{void load(++active.current);return ()=>{active.current++;};},[load]);
+ useEffect(()=>{
+  const generation=++active.current;
+  if(loginFactors){
+   const next=totpFactors(loginFactors).filter(item=>item.status==='verified');
+   setFactors(next);setFactor(next[0]?.id||'');setBusy('');
+   requestAnimationFrame(()=>codeRef.current?.focus());
+  }else void load(generation);
+  return ()=>{active.current++;};
+ },[load,loginFactors]);
  async function start(){
-  if(busy)return;
+  if(busy||loginFactors)return;
   const generation=active.current;
   setBusy('setup');setError('');setCode('');
   try{
@@ -74,7 +82,7 @@ export function AdminMfaView({onVerified,list,enroll,verify,remove}){
   {accepted&&!error&&<p role="status">Code accepté. Ouverture de l’espace…</p>}
   {!accepted&&!factors&&<>{busy==='list'?<p role="status">Vérification de la configuration…</p>:
     !busy&&<button type="button" className="btn secondary" onClick={()=>void load(active.current)}>Réessayer</button>}</>}
-  {!accepted&&factors&&!verified.length&&!setup&&<>
+  {!accepted&&factors&&!verified.length&&!setup&&!loginFactors&&<>
    <p>Configurez votre application d’authentification une seule fois. Ensuite, il suffira de saisir son code à chaque nouvelle connexion à l’espace administrateur.</p>
    <ol className="cp-mfa-steps">
     <li><strong>Sur votre téléphone</strong>, ouvrez une application d’authentification, par exemple Google Authenticator ou Microsoft Authenticator.</li>

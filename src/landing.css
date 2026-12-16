@@ -68,3 +68,13 @@
  .tg-login svg:last-child:not(:first-child){display:none}
 }
 #root .tg-login{flex:none;white-space:nowrap}
+.tg-install{margin-top:19px}
+#root .tg-install-action{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 13px;border:1px solid #ffffff5e;border-radius:11px;color:#fff4db;font-size:.86rem;font-weight:690;text-align:left}
+#root .tg-install-action:hover:not(:disabled){background:#ffffff17}
+#root .tg-install-action:focus-visible{outline-color:#ffcf77}
+.tg-install-state{display:flex;align-items:center;gap:8px;color:#ffe4b2;font-size:.84rem;margin-top:8px}
+.tg-intro>.tg-install-state{margin-top:19px}
+.tg-install-guide ol{display:grid;gap:8px;padding-left:22px}
+.tg-install-guide>p{font-size:.89rem}
+
+#root .tg-footer a{display:inline-flex;align-items:center;min-height:44px}

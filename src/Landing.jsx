@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {ArrowRight,ArrowUpRight,Box,Check,Clock3,LockKeyhole,MapPin,Search,Truck} from 'lucide-react';
 import {trackPublic} from './cloud';
+import {InstallAction} from './WebInstall';
 import './landing.css';
 
 const base=import.meta.env.BASE_URL;
@@ -36,7 +37,7 @@ function Result({data}){
   </ol></details>}
  </div>;
 }
-export function Landing(){
+export function Landing({installation}){
  const [number,setNumber]=useState(''),[view,setView]=useState(null),[waiting,setWaiting]=useState(false);
  const serial=useRef(0);
  useEffect(()=>()=>{serial.current++},[]);
@@ -72,6 +73,7 @@ export function Landing(){
       <h1>De la France<br/>au Maroc<span>.</span></h1>
       <p className="tg-lead">Suivez votre colis TATA GOLDEN, du dépôt jusqu’à la remise, avec le numéro de votre bon de dépôt.</p>
       <div className="tg-route" aria-label="Trajet France vers Maroc"><span><MapPin size={16} aria-hidden="true"/> France</span><i aria-hidden="true"/><Truck size={20} aria-hidden="true"/><i aria-hidden="true"/><span><MapPin size={16} aria-hidden="true"/> Maroc</span></div>
+      <InstallAction installation={installation}/>
      </div>
      <section className="tg-card" id="suivi" tabIndex={-1} aria-labelledby="tg-track-title">
       <div className="tg-card-icon"><Box size={25} aria-hidden="true"/></div>

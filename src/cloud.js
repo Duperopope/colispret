@@ -4,6 +4,7 @@ const publicKey='sb_publishable_Mm-hU9FxjTFjnX5C52C2SA_BVaWzvBx';
 export const cloudConfigured=Boolean(publicKey&&url);
 const allowed=new Set(['cp_my_actor','cp_activate_my_agency','cp_list_parcels','cp_dispatch_options','cp_create_parcel','cp_advance_parcel','cp_city_colors','cp_set_city_color','cp_my_admin','cp_activate_my_admin','cp_admin_add_site','cp_admin_team','cp_admin_health','cp_admin_invite','cp_admin_revoke','cp_claim_invite','cp_search_contacts','cp_save_contact','cp_delete_contact','cp_office_profiles','cp_set_office_profile','cp_admin_update_operator','cp_admin_invite_owner','cp_admin_revoke_owner','cp_page_parcels','cp_get_parcel']);
 let current=null, pending=null, epoch=0;
+let loginFactors=null; // null only after the factor check has allowed the session
 const fail=(message,status,code)=>Object.assign(new Error(message),{status,code});
 const messages={
  invalid_credentials:'Adresse ou mot de passe incorrect.',
@@ -38,13 +39,26 @@ function session(value){
 function assurance(token){
  try{const base=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(atob(base)).aal==='aal2'?'aal2':'aal1';}catch{return 'aal1';}
 }
-export function getCloudSession(){return current?{user:current.user,aal:assurance(current.token)}:null}
+export function getCloudSession(){
+ return current?{user:current.user,aal:assurance(current.token),...(loginFactors?.length?{mfaFactors:loginFactors}:{})}:null;
+}
 export async function signIn(email,password){
- const turn=++epoch;current=null;pending=null;
- const value=await request('/auth/v1/token?grant_type=password',{email:email.trim(),password});
- if(turn!==epoch)throw fail('Cette connexion a été annulée.',401);
- current=session(value);
- return getCloudSession();
+ const turn=++epoch;current=null;pending=null;loginFactors=[];
+ try{
+  const value=await request('/auth/v1/token?grant_type=password',{email:email.trim(),password});
+  if(turn!==epoch)throw fail('Cette connexion a été annulée.',401);
+  current=session(value);
+  if(assurance(current.token)!=='aal2'){
+   const factors=await listMfaFactors();
+   if(turn!==epoch)throw fail('Cette connexion a été annulée.',401);
+   loginFactors=factors.filter(f=>f.status==='verified');
+  }
+  if(!loginFactors.length)loginFactors=null;
+  return getCloudSession();
+ }catch(error){
+  if(turn===epoch)void signOut();
+  throw error;
+ }
 }
 export async function register(email,password){
  // A confirmation redirect must not deliver reusable session credentials to a fallback URL.
@@ -68,14 +82,19 @@ async function liveToken(){
  return pending;
 }
 export async function signOut(){
- const previous=current;epoch++;current=null;pending=null;
+ const previous=current;epoch++;current=null;pending=null;loginFactors=null;
  if(previous)await request('/auth/v1/logout?scope=local',{}, {token:previous.token,expectsBody:false}).catch(()=>{});
 }
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 export async function listMfaFactors(){
  const token=await liveToken();
  const user=await request('/auth/v1/user',undefined,{token,method:'GET'});
- return (user?.factors||[]).filter(f=>f.factor_type==='totp');
+ if(!user?.id||user.id!==current?.user.id||(user.factors!=null&&!Array.isArray(user.factors)))
+  throw fail('La configuration de la double vérification n’a pas pu être confirmée.',502);
+ const factors=user.factors??[];
+ if(factors.some(f=>f?.status==='verified'&&(f.factor_type!=='totp'||!uuid.test(f.id||''))))
+  throw fail('L’application d’authentification de ce compte n’est pas prise en charge ici. Contactez votre responsable.',403);
+ return factors.filter(f=>f?.factor_type==='totp'&&uuid.test(f.id||'')&&['verified','unverified'].includes(f.status));
 }
 export async function enrollMfaFactor(){
  const token=await liveToken();
@@ -89,18 +108,24 @@ export async function removeMfaFactor(id){
 }
 export async function verifyMfaFactor(id,code){
  if(!uuid.test(id)||!/^\d{6}$/.test(code))throw fail('Saisissez les six chiffres de l’application d’authentification.',400);
- const token=await liveToken(),turn=epoch,user=current.user;
+ const turn=epoch;
+ if(loginFactors!==null&&!loginFactors.some(f=>f.id===id))throw fail('Application d’authentification non reconnue.',403);
+ const token=await liveToken(),user=current?.user;
+ if(turn!==epoch||!user)throw fail('Cette connexion a été fermée.',401);
  const path='/auth/v1/factors/'+id;
  const challenge=await request(path+'/challenge',{}, {token});
  if(!uuid.test(challenge?.id||''))throw fail('Le défi de sécurité n’a pas pu être démarré.',502);
  const response=await request(path+'/verify',{challenge_id:challenge.id,code},{token});
  if(turn!==epoch)throw fail('Cette connexion a été fermée.',401);
  if(assurance(response?.access_token)!=='aal2')throw fail('La double authentification n’a pas été confirmée.',403);
- current=session({...response,user:response.user||user});pending=null;
+ const verified=session({...response,user:response.user||user});
+ if(verified.user.id!==user.id)throw fail('La double authentification n’a pas été confirmée.',403);
+ current=verified;pending=null;loginFactors=null;
  return getCloudSession();
 }
 export async function cloudRPC(name,params={}){
  if(!allowed.has(name))throw fail('Action équipe inconnue.',400);
+ if(loginFactors!==null)throw fail('Terminez la double vérification pour ouvrir l’espace équipe.',403);
  const token=await liveToken();
  try {return await request('/rest/v1/rpc/'+name,params,{token});}
  catch(e){if(e.status===401&&current?.token===token){current=null;epoch++;pending=null;}throw e;}

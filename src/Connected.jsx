@@ -28,7 +28,7 @@ const streetFields={name:'Nom',address:'Adresse',city:'Ville',postalCode:'Code p
 
 function ConnectForm({submit,activate,busy}) {
  const [newAccount,setNewAccount]=useState(false);
- return <form className="flow" onSubmit={e=>{e.preventDefault();const fields=new FormData(e.currentTarget);(newAccount?activate:submit)(fields.get('email'),fields.get('password'));}}>
+ return <form className="flow cp-auth-form" onSubmit={e=>{e.preventDefault();const fields=new FormData(e.currentTarget);(newAccount?activate:submit)(fields.get('email'),fields.get('password'));}}>
   <p>{newAccount?'Créez un compte avec l’adresse autorisée par Tata Golden. Confirmez le courriel reçu avant de revenir vous connecter.':'Identifiez-vous avec le compte autorisé par votre responsable.'}</p>
   <label className="field">Courriel<input type="email" name="email" autoComplete="username" required/></label>
   <label className="field">Mot de passe<input type="password" name="password" autoComplete={newAccount?'new-password':'current-password'} minLength={newAccount?12:undefined} required/></label>
@@ -117,6 +117,7 @@ export function Connected({close}) {
  const [admin,setAdmin]=useState(null), [colors,setColors]=useState({}), [panel,setPanel]=useState(null);
  const [cursor,setCursor]=useState(null), [extraParcel,setExtraParcel]=useState(null);
  const elevated=session?.aal==='aal2';
+ const awaitingCode=Boolean(session?.mfaFactors?.length&&!elevated);
  const [error,setError]=useState(''),[busy,setBusy]=useState(cloudConfigured),[selected,select]=useState(null);
  const [scan,setScan]=useState(false),[scanError,setScanError]=useState(''),[scanAttempt,setScanAttempt]=useState(0),[scanProof,setScanProof]=useState(null);
  const [options,setOptions]=useState(null),[print,setPrint]=useState(null);
@@ -124,8 +125,8 @@ export function Connected({close}) {
   if(!cloudConfigured)return;
   let live=true;
   (async()=>{try{
-   const stored=await getCloudSession();if(!live||!stored)return;setSession(stored);
-   await refresh(()=>live);
+   const stored=getCloudSession();if(!live||!stored)return;setSession(stored);
+   if(!stored.mfaFactors?.length)await refresh(()=>live);
   }catch(e){if(live){if(e?.status===401)setSession(null);setError(showError(e));}}
   finally{if(live)setBusy(false);}})();
   return ()=>{live=false;void signOut();};
@@ -181,6 +182,20 @@ export function Connected({close}) {
    setExtraParcel(found);select(found.id);setScanProof(next&&roleForStage(next)===actor.role?{id,status:found.status,expires:Date.now()+120000}:null);setScan(false);
   }catch(e){if(e.status===401){setSession(null);setActor(null);setAdmin(null);setRows([]);setExtraParcel(null);setScan(false);}setScanError(showError(e));setError(showError(e));setScanAttempt(k=>k+1);}
  }
+ if(awaitingCode)return <section className="cp-connected body flow" aria-label="Connexion à l’espace équipe">
+  <header className="cp-team-head"><div><p className="cp-team-kicker">TATA GOLDEN · TRANSPORT FRANCE–MAROC</p><h1>Vérifier la connexion</h1></div></header>
+  <AdminMfa loginFactors={session.mfaFactors} onVerified={()=>perform(async()=>{
+   await refresh();setSession(getCloudSession());
+  },{clearRows:true})}/>
+  {error&&<p role="alert">{error}</p>}
+  {busy&&<p role="status">Ouverture de l’espace équipe…</p>}
+  {error&&!busy&&getCloudSession()?.aal==='aal2'&&<button type="button" className="btn primary" onClick={()=>perform(async()=>{
+   await refresh();setSession(getCloudSession());
+  },{clearRows:true})}>Réessayer d’ouvrir l’espace équipe</button>}
+  <button type="button" className="btn secondary" disabled={busy} onClick={()=>perform(async()=>{
+   setSession(null);setActor(null);setAdmin(null);setRows([]);setColors({});setNotice('');await signOut();
+  })}>Annuler la connexion</button>
+ </section>;
  if(print&&parcel){
   const normalized={...parcel.data,ref:parcel.data.ref||'',trackingNumber:parcel.tracking_number,status:parcel.status,id:parcel.id,date:parcel.created_at.slice(0,10),items:[],notes:'',events:parcel.events};
   return <Preview connected parcels={[normalized]} cityColors={colors} initialFormat={print} close={()=>setPrint(null)}/>;
@@ -208,7 +223,7 @@ export function Connected({close}) {
   {cloudConfigured&&!session&&!busy&&<ConnectForm busy={busy} activate={(email,password)=>perform(async()=>{
    await register(email,password);setNotice('Confirmez votre adresse depuis le mail, puis revenez sur cette page pour vous connecter, même si le lien ouvre un autre onglet.');
   })} submit={(email,password)=>perform(async()=>{
-   setNotice('');setSession(await signIn(email,password));await refresh();
+   setNotice('');const next=await signIn(email,password);setSession(next);if(!next.mfaFactors?.length)await refresh();
   },{clearRows:true})}/>}
   {busy&&<p role="status">Communication avec le serveur…</p>}
   {error&&<p role="alert">{error}</p>}

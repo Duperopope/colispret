@@ -3,10 +3,12 @@ import {createRoot} from 'react-dom/client';
 import {ArrowLeft} from 'lucide-react';
 import {Connected} from './Connected';
 import {Landing,PublicBrand} from './Landing';
+import {useWebInstall} from './WebInstall';
 import './style.css';
 
 const APP=import.meta.env.BASE_URL;
 function App(){
+ const installation=useWebInstall();
  const [team,setTeam]=useState(()=>location.hash==='#equipe');
  useEffect(()=>{
   function sync(){
@@ -29,7 +31,7 @@ function App(){
   return ()=>{removeEventListener('hashchange',sync);removeEventListener('colispret-native-back',closeDialog);};
  },[]);
  useEffect(()=>{document.title=team?'Espace équipe · TATA GOLDEN':'Suivre un colis France–Maroc · TATA GOLDEN';},[team]);
- if(!team)return <Landing/>;
+ if(!team)return <Landing installation={installation}/>;
  const close=()=>{location.hash='';};
  return <>
   <header className="tg-header tg-team-header"><div className="tg-inner tg-header-line">

@@ -19,6 +19,7 @@ try{
   const request=route.request(),name=new URL(request.url()).pathname.split('/').pop();
   const args=request.postDataJSON();api.push({name,args});
   switch(name){
+   case 'user':return route.fulfill({json:{id,factors:[]}});
    case 'token':return route.fulfill({json:{access_token:'test',refresh_token:'test',expires_in:3600,user:{id}}});
    case 'cp_my_actor':return route.fulfill({json:{user_id:id,site_id:site,role:'agency',operator_id:'TG-0001'}});
    case 'cp_page_parcels':return route.fulfill({json:{parcels:[],next_cursor:null}});

@@ -11,16 +11,17 @@ test('Jeton limité à la mémoire, appels authentifiés et déconnexion',async(
  t.mock.method(globalThis,'fetch',async(url,request)=>{
   calls.push({url,request});
   if(url.includes('grant_type=password'))return new Response(JSON.stringify({access_token:'jwt-test',refresh_token:'refresh-test',expires_in:3600,user:{id:'fixture',email:'fixture@example.invalid'}}));
+  if(url.endsWith('/auth/v1/user'))return Response.json({id:'fixture'});
   if(url.includes('/logout'))return new Response(null,{status:204});
   return new Response('[]');
  });
  const session=await signIn('fixture@example.invalid','Un secret fictif');
  assert.deepEqual(session,{user:{id:'fixture',email:'fixture@example.invalid'},aal:'aal1'});
  assert.deepEqual(await cloudRPC('cp_list_parcels'),[]);
- assert.equal(calls[1].request.headers.Authorization,'Bearer jwt-test');
- assert.equal(calls[1].request.credentials,'omit');
- assert.equal(calls[1].request.cache,'no-store');
- assert.equal(calls[1].request.redirect,'error');
+ assert.equal(calls[2].request.headers.Authorization,'Bearer jwt-test');
+ assert.equal(calls[2].request.credentials,'omit');
+ assert.equal(calls[2].request.cache,'no-store');
+ assert.equal(calls[2].request.redirect,'error');
  await signOut();
  assert.equal(getCloudSession(),null);
  await assert.rejects(cloudRPC('cp_list_parcels'),{status:401});

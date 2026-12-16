@@ -24,3 +24,5 @@
 .cp-team-action-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.7rem 1rem}
 .cp-team-empty{background:#f4f8f7}
 @media(max-width:480px){.cp-team-account .btn{font-size:.8rem;min-height:2.3rem}.cp-team-navs [role=group]>span{flex-basis:100%}.cp-team-head{border-radius:.7rem}.cp-team-action-header,.cp-team-callout,.cp-team-empty{padding:.8rem}.cp-team-nav-btn{font-size:.86rem}}
+
+.cp-auth-form{width:100%;max-width:34rem}

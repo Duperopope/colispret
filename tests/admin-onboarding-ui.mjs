@@ -14,7 +14,7 @@ try{
    const bodies={
     token:{access_token:'token-fixture',refresh_token:'refresh-fixture',expires_in:3600,user:{id:'fixture'}},
     cp_my_actor:{role:'agency',operator_id:'TG-9901'},cp_my_admin:{role:'dev_admin'},
-    cp_page_parcels:{parcels:[],next_cursor:null},cp_city_colors:{},cp_dispatch_options:{depots:[],carriers:[]},user:{factors:[]}
+    cp_page_parcels:{parcels:[],next_cursor:null},cp_city_colors:{},cp_dispatch_options:{depots:[],carriers:[]},user:{id:'fixture',factors:[]}
    };
    assert.ok(Object.hasOwn(bodies,name),'RPC non prévu '+name);
    await route.fulfill({json:bodies[name]});

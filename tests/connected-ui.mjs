@@ -24,6 +24,7 @@ await p.route('https://*.supabase.co/**',async route=>{
  }
  assert.equal(auth,'Bearer token-'+role);
  let data;
+ if(name==='user')data={id:role,factors:[]};
  if(name==='cp_my_admin')data=null;
  if(name==='cp_activate_my_admin')data=false;
  if(name==='cp_city_colors')data={};

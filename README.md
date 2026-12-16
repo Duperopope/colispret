@@ -6,6 +6,8 @@ Plateforme de suivi des colis de TATA GOLDEN, transporteur France–Maroc. Déve
 - [Connexion équipe](https://duperopope.github.io/colispret/#equipe) : les administrateurs autorisent les comptes et leurs droits. Les opérateurs habilités créent les colis et impriment les étiquettes et bordereaux. Le carnet d’une agence sert aussi bien pour les expéditeurs que pour les destinataires.
 - [Mise en service](TATA-GOLDEN-MISE-EN-SERVICE.md) : contrôles requis avant la prise en charge de vrais colis (comptes externes, imprimantes, sauvegardes, documents et preuves).
 
+Sur l’accueil, **Installer l’application** ouvre l’installation proposée par le navigateur ou affiche les étapes adaptées à l’appareil. Cette application web se connecte au même service ; ce n’est pas un APK ou un installateur de boutique. Pour les comptes déjà équipés d’un authentificateur, le code est demandé à chaque nouvelle connexion avant l’accès aux données de l’équipe.
+
 Le site public ne propose plus d’essai ni de mode local. Les anciennes données de navigateur ne sont ni effacées ni synchronisées. Les anciennes versions et la [documentation historique](https://github.com/Duperopope/colispret/blob/352ff606f43ee794d1dbeef030fc71cabf8de632/README.md) sont conservées dans le dépôt ; l’APK historique n’est pas une version de la plateforme centralisée.
 
 ## Développer et construire le site
