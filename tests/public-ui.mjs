@@ -4,8 +4,9 @@ const base=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
 const sample='TG-C002-ABCD-E012-4567-FACE';
 try{
- for(const width of [320,390,1107,1440]){
-  const context=await browser.newContext({viewport:{width,height:820},locale:'fr-FR',deviceScaleFactor:width===1107?1.3:1});
+ for(const [width,height] of [[320,560],[360,600],[390,720],[412,780],[820,390],[1107,820],[1440,820]]){
+  const mobile=width<=820;
+  const context=await browser.newContext({viewport:{width,height},locale:'fr-FR',isMobile:mobile,hasTouch:mobile,deviceScaleFactor:width===1107?1.3:1});
   const page=await context.newPage();
   const got=[],exceptions=[];
   page.on('pageerror',err=>exceptions.push(err.message));
@@ -24,6 +25,17 @@ try{
   assert.equal(await page.getByText('Essai guidé',{exact:true}).count(),0);
   if(process.env.CAPTURES)await page.screenshot({path:process.env.CAPTURES+'/public-'+width+'.png',fullPage:true});
   const field=page.getByLabel('Numéro de suivi'), submit=page.getByRole('button',{name:'Rechercher mon colis'});
+  if(width<=412){
+   const track=await title.boundingBox(), action=await submit.boundingBox(), number=await field.boundingBox();
+   const install=await page.getByRole('button',{name:'Installer l’application'}).boundingBox();
+   const card=await page.locator('#suivi').boundingBox();
+   assert(track.y<260, 'Tracking title should immediately follow the introduction');
+   assert(action.y+action.height<=height-12, 'Track action must fit in the initial viewport');
+   assert(card.width>=width-26, 'Tracking card should fill the mobile screen');
+   assert(number.width>=width-62&&action.width>=width-62, 'Field and action should fill the card');
+   assert(number.height>=48&&action.height>=48, 'Main controls must be comfortably tappable');
+   assert(install.y>action.y+action.height, 'Install is useful, but not ahead of tracking');
+  }
   await field.fill('mauvais');await submit.click();
   await page.getByText('Saisissez le numéro indiqué sur votre bon de dépôt.').waitFor();
   assert.equal(got.length,0);
@@ -39,7 +51,13 @@ try{
   responseStatus=429;await submit.click();
   await page.getByText(/Trop de tentatives/).waitFor();
   await page.getByRole('link',{name:'Connexion',exact:true}).click();
-  await page.getByRole('button',{name:'Se connecter',exact:true}).waitFor();
+  const signIn=page.getByRole('button',{name:'Se connecter',exact:true});
+  await signIn.waitFor();
+  if(width<=412){
+   const box=await signIn.boundingBox();
+   assert(box.width>=width-26, 'Mobile login occupies the width without doubled gutters');
+   assert(box.y+box.height<=height, 'Mobile login fits in the initial viewport');
+  }
   assert.equal(new URL(page.url()).hash,'#equipe');
   await page.getByRole('link',{name:'Accueil suivi'}).click();await title.waitFor();
   for(const path of ['#local','#demo','#installer']){await page.goto(base+path);await title.waitFor();}

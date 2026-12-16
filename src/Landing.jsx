@@ -70,10 +70,9 @@ export function Landing({installation}){
     <div className="tg-inner tg-hero-grid">
      <div className="tg-intro">
       <p className="tg-kicker"><span aria-hidden="true"/> TRANSPORT DE COLIS</p>
-      <h1>De la France<br/>au Maroc<span>.</span></h1>
-      <p className="tg-lead">Suivez votre colis TATA GOLDEN, du dépôt jusqu’à la remise, avec le numéro de votre bon de dépôt.</p>
+      <h1>De la France <br className="tg-title-break"/>au Maroc<span>.</span></h1>
+      <p className="tg-lead">Du dépôt à la remise, suivez votre colis avec le numéro de votre bon.</p>
       <div className="tg-route" aria-label="Trajet France vers Maroc"><span><MapPin size={16} aria-hidden="true"/> France</span><i aria-hidden="true"/><Truck size={20} aria-hidden="true"/><i aria-hidden="true"/><span><MapPin size={16} aria-hidden="true"/> Maroc</span></div>
-      <InstallAction installation={installation}/>
      </div>
      <section className="tg-card" id="suivi" tabIndex={-1} aria-labelledby="tg-track-title">
       <div className="tg-card-icon"><Box size={25} aria-hidden="true"/></div>
@@ -91,6 +90,12 @@ export function Landing({installation}){
      </section>
     </div>
    </div>
+   <section className="tg-download" aria-label="Installer ColisPrêt">
+    <div className="tg-inner tg-download-row">
+     <div><strong>ColisPrêt sur votre appareil</strong><p>Retrouvez le suivi et la connexion depuis votre écran d’accueil.</p></div>
+     <InstallAction installation={installation}/>
+    </div>
+   </section>
    <section className="tg-journey tg-inner" aria-labelledby="tg-journey">
     <div className="tg-journey-title"><p>LE PARCOURS</p><h2 id="tg-journey">Du dépôt à la remise</h2></div>
     <ol>{steps.map(([title,description,Icon],index)=><li key={title}>
