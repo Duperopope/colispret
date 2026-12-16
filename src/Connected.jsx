@@ -15,7 +15,7 @@ import {AdminMfa} from './AdminMfa.jsx';
 import './connected.css';
 
 const names={agency:'Agence',carrier:'Transporteur',depot:'Point de dépôt'};
-const panelTitles={contacts:'Carnet clients',cities:'Couleurs de tri',offices:'Bureaux et exploitants',admin:'Administration', 'proof-demo':'Preuve de remise fictive'};
+const panelTitles={contacts:'Carnet clients',cities:'Couleurs de tri',offices:'Coordonnées des bureaux',admin:'Administration', 'proof-demo':'Preuve de remise fictive'};
 const roleHeadings={agency:'Suivi des expéditions',carrier:'Colis à transporter',depot:'Réception des colis'};
 const actions={received:'Confirmer la réception',labelled:'Confirmer l’étiquetage',stored:'Confirmer le stockage',collected:'Confirmer l’enlèvement',transit:'Confirmer le départ vers le Maroc',depot:'Confirmer l’arrivée au dépôt',delivered:'Confirmer la remise'};
 const scanActions={stored:'Scanner pour le stockage',collected:'Scanner pour l’enlèvement',depot:'Scanner pour la réception au dépôt'};
@@ -45,7 +45,7 @@ function AddressFields({prefix,label,country}) {
     value={address[field]??''} onChange={e=>setAddress(previous=>({...previous,[field]:e.target.value}))} type={field==='phone'?'tel':'text'}/></label>)}
  </fieldset>;
 }
-function Create({options,create,busy,cancel,configure}) {
+function Create({options,create,busy,cancel,configure,recheck}) {
  const {depots=[],carriers=[]}=options||{};
  return <form className="flow" onSubmit={e=>{
   e.preventDefault();const fields=new FormData(e.currentTarget);
@@ -53,14 +53,23 @@ function Create({options,create,busy,cancel,configure}) {
   const ref=fields.get('ref').trim(), weight=fields.get('weight');
   create({p_data:{sender:address('sender'),recipient:address('recipient'),...(ref?{ref}:{}),...(weight?{weight:Number(weight)}:{}),handling:fields.getAll('handling')},p_depot_site_id:fields.get('depot'),p_carrier_user_id:fields.get('carrier')});
  }}>
-  <h2>Nouveau colis partagé</h2>
-  {!depots.length||!carriers.length?<div className="cp-team-callout" role="status"><h3>Il manque une affectation</h3><p>Pour créer un envoi, ajoutez au moins un dépôt de destination et un transporteur rattaché à votre agence.</p>
-   {configure?<button type="button" className="btn primary" onClick={configure}>Configurer les bureaux et les comptes</button>:<p>Votre responsable peut les ajouter dans Administration.</p>}</div>:<>
+  <h2>Nouveau colis</h2>
+  {!depots.length||!carriers.length?<section className="cp-setup flow" aria-label="Préparer le premier envoi">
+   <h3>Votre agence de départ est prête</h3>
+   <p>Pour créer le colis, il vous faut un bureau où il arrivera et un transporteur actif au départ de votre agence.</p>
+   <ul className="cp-setup-list">
+    <li><div><strong>1. Bureau d’arrivée</strong><small>{depots.length?'Prêt à recevoir des colis.':'Choisissez où les colis seront réceptionnés.'}</small></div>
+     {!depots.length&&configure&&<button type="button" className="btn primary" onClick={()=>configure('sites')}>Ajouter un bureau d’arrivée</button>}</li>
+    <li><div><strong>2. Transporteur</strong><small>{carriers.length?'Un transporteur est disponible.':'Invitez un transporteur. Il doit activer son compte avant que vous puissiez le sélectionner.'}</small></div>
+     {!carriers.length&&configure&&<button type="button" className="btn primary" onClick={()=>configure('carrier')}>Inviter un transporteur</button>}</li>
+   </ul>
+   {configure?<button type="button" className="btn secondary" onClick={recheck} disabled={busy}>Vérifier la disponibilité</button>:<p>Votre responsable peut configurer ces accès dans Administration.</p>}
+  </section>:<>
    <div className="cp-connected-grid"><AddressFields prefix="sender" label="Client expéditeur" country="France"/><AddressFields prefix="recipient" label="Client destinataire" country="Maroc"/></div>
    <div className="cp-connected-grid">
     <label className="field">Référence<input name="ref" maxLength={64}/></label>
     <label className="field">Poids (kg)<input name="weight" type="number" step=".001" min=".001" max="100000"/></label>
-    <label className="field">Point de dépôt<select required name="depot"><option value="">Choisir…</option>{depots.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+    <label className="field">Bureau d’arrivée<select required name="depot"><option value="">Choisir…</option>{depots.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
     <label className="field">Transporteur<select required name="carrier"><option value="">Choisir…</option>{carriers.map(c=><option key={c.user_id} value={c.user_id}>{c.operator_id}</option>)}</select></label>
    </div>
    <fieldset><legend>Mentions de manutention</legend>
@@ -121,6 +130,10 @@ export function Connected({close}) {
  const [error,setError]=useState(''),[busy,setBusy]=useState(cloudConfigured),[selected,select]=useState(null);
  const [scan,setScan]=useState(false),[scanError,setScanError]=useState(''),[scanAttempt,setScanAttempt]=useState(0),[scanProof,setScanProof]=useState(null);
  const [options,setOptions]=useState(null),[print,setPrint]=useState(null);
+ const [adminStart,setAdminStart]=useState(null);
+ async function startParcel(){
+  setOptions(await cloudRPC('cp_dispatch_options'));setPanel(null);setAdminStart(null);
+ }
  useEffect(()=>{
   if(!cloudConfigured)return;
   let live=true;
@@ -164,7 +177,8 @@ export function Connected({close}) {
   const [page,palette,detail]=await Promise.all([id?cloudRPC('cp_page_parcels'):{parcels:[],next_cursor:null},(id||privileged)?cloudRPC('cp_city_colors'):{},id&&selected?cloudRPC('cp_get_parcel',{p_id:selected}):null]);
   if(active()){setRows(page.parcels);setCursor(page.next_cursor);setExtraParcel(detail);setColors(palette||{});}
  }
- function openPanel(name){setPanel(name);setOptions(null);select(null);setScanProof(null);setError('');}
+ function openPanel(name){setAdminStart(null);setPanel(name);setOptions(null);select(null);setScanProof(null);setError('');}
+ function openSetup(view){openPanel('admin');setAdminStart(view);}
  async function loadMore(){
   if(!cursor)return;
   const page=await cloudRPC('cp_page_parcels',{p_before_created_at:cursor.created_at,p_before_id:cursor.id});
@@ -236,7 +250,7 @@ export function Connected({close}) {
     </div>}
     <div role="group" aria-label="Paramètres"><span>Paramètres</span>
       {(admin||actor?.role==='agency')&&tab('Réglages des villes','cities')}
-      {tab('Bureaux et exploitants','offices')}
+      {tab('Coordonnées des bureaux','offices')}
       {admin&&tab('Administration','admin')}
     </div>
    </div>}
@@ -245,7 +259,7 @@ export function Connected({close}) {
     <button type="button" className="btn primary" onClick={()=>openPanel('admin')}>Sécuriser mon accès</button>
    </div>}
    {!admin&&!busy&&!panel&&<details><summary>J’ai un code d’invitation</summary><ClaimTeamInvite onClaim={()=>perform(refresh,{clearRows:true})}/></details>}
-   {panel==='admin'&&admin&&(elevated?<TeamAdmin admin={admin} onClose={()=>openPanel(null)}/>:<AdminMfa onVerified={()=>setSession(getCloudSession())}/>)}
+   {panel==='admin'&&admin&&(elevated?<TeamAdmin admin={admin} originSiteId={actor?.site_id} initialView={adminStart} onClose={()=>adminStart?perform(startParcel):openPanel(null)}/>:<AdminMfa onVerified={()=>setSession(getCloudSession())}/>)}
    {panel==='offices'&&(admin||actor)&&(admin&&!elevated?<AdminMfa onVerified={()=>setSession(getCloudSession())}/>:<OfficeProfiles admin={Boolean(admin&&elevated)} onClose={()=>openPanel(null)}/>)}
    {panel==='contacts'&&actor?.role==='agency'&&<ContactBook onClose={()=>openPanel(null)}/>}
    {panel==='proof-demo'&&actor?.role==='depot'&&<IdentityProofDemo/>}
@@ -255,7 +269,7 @@ export function Connected({close}) {
       try{setColors(await cloudRPC('cp_set_city_color',{p_city:city,p_color:color,p_expected_color:expectedColor}));}
       catch(e){if(e.code==='40001')setColors(await cloudRPC('cp_city_colors'));throw e;}
      }}/>}
-   {!panel&&actor&&(options?<Create options={options} busy={busy} configure={admin?()=>openPanel('admin'):undefined} cancel={()=>setOptions(null)} create={args=>perform(async()=>{
+   {!panel&&actor&&(options?<Create options={options} busy={busy} configure={admin?openSetup:undefined} recheck={()=>perform(startParcel)} cancel={()=>setOptions(null)} create={args=>perform(async()=>{
     await cloudRPC('cp_create_parcel',args);setOptions(null);select(null);
     await refresh();
    },{clearRows:true})}/>:parcel?<>
@@ -271,7 +285,7 @@ export function Connected({close}) {
     <div className="cp-team-action-header">
      <div><h2>{actor.role==='agency'?'Colis du bureau':'Colis affectés'}</h2><p>{actor.role==='agency'?'Créez un envoi, éditez son étiquette et enregistrez son passage en réserve.':actor.role==='carrier'?'Scannez à l’enlèvement, puis signalez le départ vers le Maroc.':'Scannez à l’arrivée au bureau, puis enregistrez la remise.'}</p></div>
      <div className="row cp-connected-top">
-     {actor.role==='agency'&&<button className="btn primary" disabled={busy} onClick={()=>perform(async()=>setOptions(await cloudRPC('cp_dispatch_options')))}>Créer un colis</button>}
+     {actor.role==='agency'&&<button className="btn primary" disabled={busy} onClick={()=>perform(startParcel)}>Créer un colis</button>}
      <button className="btn secondary" disabled={busy} onClick={()=>beginScan()}>Scanner un colis partagé</button>
      </div>
     </div>

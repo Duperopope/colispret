@@ -92,7 +92,7 @@ export function Landing({installation}){
    </div>
    <section className="tg-download" aria-label="Installer ColisPrêt">
     <div className="tg-inner tg-download-row">
-     <div><strong>ColisPrêt sur votre appareil</strong><p>Retrouvez le suivi et la connexion depuis votre écran d’accueil.</p></div>
+     <div><strong>ColisPrêt sur votre appareil</strong><p>Installez la version web pour retrouver le suivi depuis votre écran d’accueil.</p></div>
      <InstallAction installation={installation}/>
     </div>
    </section>

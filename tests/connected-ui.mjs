@@ -80,7 +80,7 @@ try{
  await click('Créer un colis');
  for(const [name,value] of Object.entries({'sender.name':'Test Paris','sender.address':'1 rue Fictive','sender.city':'Paris','recipient.name':'Test Rabat','recipient.address':'2 rue Fictive','recipient.city':'Rabat',ref:'CP-CLOUD'}))
    await p.locator('[name="'+name+'"]').fill(value);
- await p.getByLabel('Point de dépôt').selectOption(site);await p.getByLabel('Transporteur').selectOption(driver);
+ await p.getByLabel('Bureau d’arrivée').selectOption(site);await p.getByLabel('Transporteur').selectOption(driver);
  await p.getByLabel('Fragile').check();
  await click('Créer dans le suivi partagé');
  await p.locator('.record').click();

@@ -4,9 +4,9 @@ const base=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
 const sample='TG-C002-ABCD-E012-4567-FACE';
 try{
- for(const [width,height] of [[320,560],[360,600],[390,720],[412,780],[820,390],[1107,820],[1440,820]]){
-  const mobile=width<=820;
-  const context=await browser.newContext({viewport:{width,height},locale:'fr-FR',isMobile:mobile,hasTouch:mobile,deviceScaleFactor:width===1107?1.3:1});
+ for(const [width,height] of [[320,560],[360,600],[390,720],[412,780],[820,390],[980,1750],[980,1751],[1107,820],[1440,820]]){
+  const mobile=width<=820||width===980&&height===1750;
+  const context=await browser.newContext({viewport:{width,height},locale:'fr-FR',isMobile:mobile,hasTouch:mobile,deviceScaleFactor:width===1107?1.3:1,...(width===980&&mobile?{userAgent:'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'}:{})});
   const page=await context.newPage();
   const got=[],exceptions=[];
   page.on('pageerror',err=>exceptions.push(err.message));
@@ -23,8 +23,27 @@ try{
   assert(await page.evaluate(()=>document.body.scrollWidth<=document.body.clientWidth+1));
   assert.equal(await page.getByText('Mode local',{exact:true}).count(),0);
   assert.equal(await page.getByText('Essai guidé',{exact:true}).count(),0);
-  if(process.env.CAPTURES)await page.screenshot({path:process.env.CAPTURES+'/public-'+width+'.png',fullPage:true});
   const field=page.getByLabel('Numéro de suivi'), submit=page.getByRole('button',{name:'Rechercher mon colis'});
+  const layout=await page.evaluate(()=>{
+   const metrics=selector=>getComputedStyle(document.querySelector(selector)).gridTemplateColumns.split(' ').length;
+   const box=selector=>document.querySelector(selector).getBoundingClientRect();
+   const site=box('.tg-site'),foot=box('.tg-footer');
+   return {hero:metrics('.tg-hero-grid'),journey:metrics('.tg-journey ol'),
+    bodyHeight:document.documentElement.scrollHeight,footerBottom:foot.bottom,
+    siteBottom:site.bottom,actualViewport:innerHeight,font:parseFloat(getComputedStyle(document.querySelector('#tg-number')).fontSize),
+    helperFont:parseFloat(getComputedStyle(document.querySelector('#tg-number-tip')).fontSize),
+    touch:matchMedia('(hover:none) and (any-pointer:coarse)').matches,maxTouch:navigator.maxTouchPoints,hover:matchMedia('(hover:none)').matches,pointer:matchMedia('(any-pointer:coarse)').matches};
+  });
+  assert(layout.footerBottom>=layout.actualViewport-1&&Math.abs(layout.footerBottom-layout.siteBottom)<=1&&layout.bodyHeight-layout.footerBottom<=1,'No blank margin after footer');
+  if(width===980&&mobile){
+   assert(layout.touch&&layout.hero===1&&layout.journey===1,'Portrait touch in desktop-site mode must use phone layout: '+JSON.stringify(layout));
+   const [action,number]=await Promise.all([submit.boundingBox(),field.boundingBox()]);
+   const visualScale=390/width;
+   assert(action.y+action.height<=height,'Tracking action fits above the fold');
+   assert(action.height*visualScale>=44&&number.height*visualScale>=44,'Targets remain finger-sized at physical phone scale');
+   assert(layout.font*visualScale>=14&&layout.helperFont*visualScale>=12,'Field and helper text remain legible at physical phone scale');
+  }
+  if(width===980&&!mobile||width>=1107)assert(layout.hero===2&&layout.journey===3,'Desktop retains its normal multi-column layout');
   if(width<=412){
    const track=await title.boundingBox(), action=await submit.boundingBox(), number=await field.boundingBox();
    const install=await page.getByRole('button',{name:'Installer l’application'}).boundingBox();
@@ -36,6 +55,7 @@ try{
    assert(number.height>=48&&action.height>=48, 'Main controls must be comfortably tappable');
    assert(install.y>action.y+action.height, 'Install is useful, but not ahead of tracking');
   }
+  if(process.env.CAPTURES)await page.screenshot({path:process.env.CAPTURES+'/public-'+width+'-'+height+'.png',fullPage:true});
   await field.fill('mauvais');await submit.click();
   await page.getByText('Saisissez le numéro indiqué sur votre bon de dépôt.').waitFor();
   assert.equal(got.length,0);

@@ -25,8 +25,8 @@ try{
   await p.getByRole('button',{name:'Se connecter',exact:true}).click();
   await p.getByText('Super-administrateur',{exact:true}).waitFor();
   await p.getByRole('button',{name:'Créer un colis',exact:true}).click();
-  await p.getByText('Il manque une affectation',{exact:true}).waitFor();
-  await p.getByRole('button',{name:'Configurer les bureaux et les comptes',exact:true}).click();
+  await p.getByText('Votre agence de départ est prête',{exact:true}).waitFor();
+  await p.getByRole('button',{name:'Ajouter un bureau d’arrivée',exact:true}).click();
   await p.getByRole('heading',{name:'Double vérification administrateur',exact:true}).waitFor();
   await p.getByRole('button',{name:/Configurer mon application|Commencer la configuration/}).waitFor();
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);

@@ -26,3 +26,25 @@
 @media(max-width:480px){.cp-team-account .btn{font-size:.8rem;min-height:2.3rem}.cp-team-navs [role=group]>span{flex-basis:100%}.cp-team-head{border-radius:.7rem}.cp-team-action-header,.cp-team-callout,.cp-team-empty{padding:.8rem}.cp-team-nav-btn{font-size:.86rem}}
 
 .cp-auth-form{width:100%;max-width:34rem}
+.cp-setup{padding:1rem;border:1px solid #d5dfd9;border-radius:1rem;background:#fff}
+.cp-setup-list{list-style:none;padding:0;display:grid;gap:.55rem}
+.cp-setup-list li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.7rem;padding:.7rem .8rem;border:1px solid #dbe3df;background:#f4f8f6;border-radius:.7rem}
+.cp-setup-list small,.cp-admin-intro p,.cp-admin-tile span{color:#4d6260}
+.cp-admin-intro{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem}
+.cp-admin-nav{display:flex;flex-wrap:wrap;gap:.4rem;border-bottom:1px solid #d7e2dd;padding-bottom:.6rem}
+#root .cp-admin-nav button[aria-pressed=true]{background:#e2eeed;border-color:#579086;color:#133c3b}
+.cp-admin-home{display:grid;gap:.65rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}
+#root .cp-admin-tile{display:grid;gap:.3rem;justify-items:start;text-align:start;padding:.85rem 1rem;border:1px solid #cbd9d6;border-radius:.7rem;background:#fff}
+@media(max-width:600px){.cp-setup-list .btn{width:100%}.cp-admin-nav .btn{padding-inline:.62rem}.cp-admin-intro>.btn{width:100%}}
+/* A portrait phone using the desktop site can report a wide layout viewport.
+   Keep the team forms readable in that specific tall touch scenario too. */
+@media(min-width:880px) and (max-width:1160px) and (max-aspect-ratio:10/17) and (hover:none) and (any-pointer:coarse){
+ #root .tg-team-header,#root .tg-team.main{zoom:2.05}
+ #root .tg-team-header .tg-inner{padding-inline:12px}
+ #root .tg-team-header .tg-header-line{min-height:64px;padding-block:8px;gap:8px}
+ #root .tg-team-header .tg-brand img{width:36px;height:36px}
+ #root .tg-team.main{padding:16px 12px 24px}
+ #root .tg-team .cp-connected{padding:0}
+ #root .tg-team .cp-admin-home{grid-template-columns:1fr}
+ #root .tg-team .cp-setup-list .btn{width:100%}
+}

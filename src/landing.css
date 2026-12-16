@@ -1,4 +1,6 @@
-.tg-site{--tg-dark:#122c2e;--tg-light:#fff9ef;--tg-gold:#ffcf77;--tg-ink:#182d2d;--tg-rust:#a4360e;background:var(--tg-light);color:var(--tg-ink);min-height:100vh;min-height:100dvh}
+.tg-site{--tg-dark:#122c2e;--tg-light:#fff9ef;--tg-gold:#ffcf77;--tg-ink:#182d2d;--tg-rust:#a4360e;background:var(--tg-light);color:var(--tg-ink);min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.tg-site>main{flex:1}
+.tg-site>.tg-footer{padding-bottom:max(20px,env(safe-area-inset-bottom))}
 .tg-inner{width:100%;max-width:1220px;margin:auto;padding-left:max(clamp(18px,5vw,65px),env(safe-area-inset-left));padding-right:max(clamp(18px,5vw,65px),env(safe-area-inset-right))}
 .tg-header{background:#122c2e;color:#fff;padding-top:env(safe-area-inset-top)}
 .tg-header-line{min-height:84px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px}
@@ -97,3 +99,40 @@
 .tg-install-guide>p{font-size:.89rem}
 
 #root .tg-footer a{display:inline-flex;align-items:center;min-height:44px}
+
+/* Phones in desktop-site mode (or a legacy WebView) can report the browser's
+   ~980px layout width rather than their physical phone width. Use input
+   capability and portrait orientation, not a UA string, to keep those
+   devices on the phone layout without shrinking a desktop window. */
+@media (min-width:761px) and (max-width:1200px) and (orientation:portrait) and (hover:none) and (any-pointer:coarse){
+ .tg-site{--tg-wide-touch-text:clamp(23px,3.8vw,40px);--tg-wide-touch-tap:clamp(87px,11.5vw,135px);font-size:var(--tg-wide-touch-text)}
+ .tg-site .tg-inner{padding-left:max(5vw,env(safe-area-inset-left));padding-right:max(5vw,env(safe-area-inset-right))}
+ .tg-site .tg-header-line{min-height:var(--tg-wide-touch-tap);padding-block:2.5vw;gap:3vw}
+ #root .tg-site .tg-brand,#root .tg-site .tg-login{gap:2vw}
+ .tg-site .tg-brand img{width:7.8vw;height:7.8vw}
+ .tg-site .tg-brand strong{font-size:.92em}
+ #root .tg-site .tg-brand small{font-size:.8em}
+ #root .tg-site .tg-login,#root .tg-site .tg-install-action{min-height:var(--tg-wide-touch-tap);padding:1.55vw 2.5vw;font-size:.81em}
+ .tg-site svg{width:1em;height:1em}
+ .tg-site .tg-hero-grid,.tg-site .tg-journey ol{grid-template-columns:minmax(0,1fr)}
+ .tg-site .tg-hero-grid{gap:3.5vw;padding-block:4.5vw}
+ .tg-site .tg-kicker,.tg-site .tg-journey-title p{font-size:.69em}
+ .tg-site .tg-intro h1{font-size:clamp(51px,7.8vw,95px);margin-block:2.1vw;line-height:1.04}
+ .tg-site .tg-title-break,.tg-site .tg-route,.tg-site .tg-card-icon{display:none}
+ .tg-site .tg-lead{font-size:1em}
+ .tg-site .tg-card{padding:4vw;border-radius:4vw;scroll-margin-top:2vw}
+ .tg-site .tg-card h2,.tg-site .tg-journey-title h2{font-size:1.36em}
+ .tg-site .tg-card form{margin-top:3vw;gap:1.4vw}
+ .tg-site .tg-card label,.tg-site .tg-card button,.tg-site .tg-card input{font-size:1em}
+ .tg-site .tg-card input,.tg-site .tg-card button{min-height:var(--tg-wide-touch-tap);padding-inline:2vw;border-radius:2vw}
+ #root .tg-site .tg-card form small,.tg-site .tg-result,.tg-site .tg-message,.tg-site .tg-install-state{font-size:.84em}
+ .tg-site .tg-download-row p:not(.tg-install-state){font-size:.8em}
+ .tg-site .tg-install-guide>p{font-size:.92em}
+ .tg-site .tg-result ol,.tg-site .tg-install-guide ol{padding-left:1.4em}
+ .tg-site .tg-journey{padding-block:5vw}
+ .tg-site .tg-journey ol{gap:2vw;margin-top:3vw}
+ .tg-site .tg-journey li{padding:3vw;border-radius:2.6vw}
+ .tg-site .tg-journey li h3{font-size:1.05em}
+ .tg-site .tg-journey li p,.tg-site .tg-journey li div span,.tg-site .tg-footer .tg-inner{font-size:.8em}
+ #root .tg-site .tg-footer a{min-height:var(--tg-wide-touch-tap)}
+}
