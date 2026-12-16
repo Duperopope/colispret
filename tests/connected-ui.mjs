@@ -1,0 +1,115 @@
+// Disposable browser test; intercepts cloud requests. No user account or real backend writes.
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {qrDataUrl} from '../src/qr.js';
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+const context=await browser.newContext({viewport:{width:390,height:820}});
+const p=await context.newPage();
+p.setDefaultTimeout(7500);
+const url=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
+assert(['localhost','127.0.0.1'].includes(new URL(url).hostname));
+const id='c26e18ea-935a-4a36-8396-d183caa102fd',site='e768303a-ef66-4bfc-b36e-cdfe8afbf9c8',driver='48bd2807-e4cf-4fc7-b6ab-1a25b109ba89', agency='11e3da99-e56a-4245-bd2e-86690da01f9f';
+let role='agency',row=null,offline=false;
+const actions={draft:'received',received:'labelled',labelled:'stored',stored:'collected',collected:'transit',transit:'depot',depot:'delivered'};
+const errors=[];
+p.on('pageerror',e=>errors.push(e.message));
+await p.route('https://*.supabase.co/**',async route=>{
+ const req=route.request(),name=new URL(req.url()).pathname.split('/').pop();
+ if(offline)return route.abort();
+ const auth=req.headers()['authorization'],args=req.postDataJSON();
+ if(name==='token'){
+  role=args.email.split('@')[0];
+  return route.fulfill({json:{access_token:'token-'+role,refresh_token:'refresh-'+role,expires_in:3600,user:{id:role}}});
+ }
+ assert.equal(auth,'Bearer token-'+role);
+ let data;
+ if(name==='cp_my_actor')data={user_id:role==='agency'?agency:driver,role,site_id:site,operator_id:({agency:'TG-0001',carrier:'TR-0001',depot:'DP-0001'})[role]};
+ if(name==='cp_list_parcels')data=row?[{...row,data:{...row.data,
+  sender:role==='agency'?row.data.sender:{city:row.data.sender.city},
+  recipient:role==='carrier'?{city:row.data.recipient.city}:row.data.recipient,
+ }}]:[];
+ if(name==='cp_dispatch_options')data={depots:[{id:site,name:'Rabat'}],carriers:[{user_id:driver,operator_id:'TR-0001'}]};
+ if(name==='cp_create_parcel'){
+  assert.equal(role,'agency');
+  assert.equal(args.p_depot_site_id,site);
+  assert.equal(args.p_carrier_user_id,driver);
+  assert.equal(args.p_data.sender.name,'Test Paris');
+  assert.deepEqual(args.p_data.handling,['fragile']);
+  assert.ok(!Object.hasOwn(args.p_data.sender,'phone'));
+  data=row={id,status:'draft',created_at:'2026-01-01T10:00:00.000Z',source_site_id:site,agency_site_id:site,data:args.p_data,events:[]};
+ }
+ if(name==='cp_advance_parcel'){
+  assert.equal(args.p_expected_status,row.status);assert.equal(args.p_id,row.id);
+  if(row.status==='draft')assert.equal(args.p_receipt_given,true);
+  if(row.status==='labelled')assert.equal(args.p_location,'A1');
+  if(row.status==='stored'){assert.equal(role,'carrier');assert.equal(args.p_scanned_id,id);}
+  if(row.status==='transit'){assert.equal(role,'depot');assert.equal(args.p_location,'Rabat Agdal');}
+  if(row.status==='depot'){
+    assert.equal(role,'depot');assert.equal(args.p_proof.shipmentId,id);
+    assert.match(args.p_proof.photoSha256,/^[a-f0-9]{64}$/);assert.ok(!JSON.stringify(args).includes('data:image/'));
+  }
+  assert.ok(!Object.hasOwn(args,'actorId'));
+  row.status=actions[row.status];row.events.push({status:row.status,at:'2026-01-01T10:00:00.000Z',actorId:({agency:'TG-0001',carrier:'TR-0001',depot:'DP-0001'})[role],role,proof:args.p_proof});
+  data=row;
+ }
+ if(name==='logout')return route.fulfill({status:204});
+ assert.notEqual(data,undefined,'Unmocked API: '+name);
+ return route.fulfill({json:data});
+});
+const btn=name=>p.getByRole('button',{name,exact:true});
+const click=name=>btn(name).click();
+const login=async who=>{
+ await p.getByLabel('Courriel').fill(who+'@exemple.fr');await p.getByLabel('Mot de passe').fill('démonstration');
+ await click('Se connecter');
+};
+try{
+ await p.goto(url+'#equipe');
+ await login('agency');
+ await click('Créer un colis');
+ for(const [name,value] of Object.entries({'sender.name':'Test Paris','sender.address':'1 rue Fictive','sender.city':'Paris','recipient.name':'Test Rabat','recipient.address':'2 rue Fictive','recipient.city':'Rabat',ref:'CP-CLOUD'}))
+   await p.locator('[name="'+name+'"]').fill(value);
+ await p.getByLabel('Point de dépôt').selectOption(site);await p.getByLabel('Transporteur').selectOption(driver);
+ await p.getByLabel('Fragile').check();
+ await click('Créer dans le suivi partagé');
+ await p.locator('.record').click();
+ await click('Bon de dépôt');
+ await p.locator('.cp-receipt').waitFor();
+ await p.keyboard.press('Escape');
+ await p.getByLabel(/J’ai vérifié le contenu/).check();await click('Confirmer la réception');
+ await click('Confirmer l’étiquetage');await p.getByLabel('Zone de stockage').fill('A1');await click('Confirmer le stockage');
+ await p.getByText('En stockage',{exact:true}).waitFor();
+ assert.equal(await btn('Scanner pour l’enlèvement').count(),0);
+ await click('Se déconnecter');await login('carrier');
+ assert.equal(await btn('Créer un colis').count(),0);
+ await p.locator('.record').click();
+ await click('Scanner pour l’enlèvement');
+ assert.equal(await p.locator('#cp-scan-reference').count(),0);
+ const png=await qrDataUrl('CP1:'+id);
+ await p.getByLabel('Photo du QR du colis').setInputFiles({name:'qr.png',mimeType:'image/png',buffer:Buffer.from(png.split(',')[1],'base64')});
+ await click('Confirmer l’enlèvement');await click('Confirmer le départ vers le Maroc');
+ await p.getByText('En transit',{exact:true}).waitFor();
+ await click('Se déconnecter');await login('depot');
+ await p.locator('.record').click();
+ assert.equal(await p.getByText('Test Paris',{exact:true}).count(),0);
+ await p.getByLabel('Nom du point de dépôt').fill('Rabat Agdal');await click('Confirmer l’arrivée au dépôt');
+ const proof=p.locator('.cp-proof');
+ await proof.getByRole('checkbox').check();
+ await proof.locator('input[type=file]').setInputFiles({name:'image-test.png',mimeType:'image/png',buffer:Buffer.from(png.split(',')[1],'base64')});
+ await proof.getByAltText('Colis photographié').waitFor();
+ const canvas=proof.locator('canvas');await canvas.scrollIntoViewIfNeeded();
+ const {x,y}=await canvas.boundingBox();
+ await p.mouse.move(x+18,y+28);await p.mouse.down();
+ await p.mouse.move(x+48,y+12,{steps:10});await p.mouse.move(x+90,y+45,{steps:10});
+ await p.mouse.up();
+ for(const input of await proof.locator('[type=password]').all())await input.fill('mot de passe de démonstration');
+ const download=p.waitForEvent('download');await click('Enregistrer la preuve chiffrée');await download;
+ await proof.getByRole('checkbox').check();await click('Confirmer la remise');
+ await p.getByText('Remis au destinataire',{exact:true}).waitFor();
+ offline=true;
+ await click('Actualiser');
+ await p.getByRole('alert').getByText(/indisponible/).waitFor();
+ assert.equal(await p.locator('.record').count(),0);
+ assert.equal(await btn('Confirmer le départ vers le Maroc').count(),0);
+ assert.deepEqual(errors,[]);
+ console.log('Espace équipe : rôles, création, aperçu du reçu, QR, preuve chiffrée et erreur réseau testés, sans requête réelle.');
+} catch(e) {console.error(await p.locator('[role=alert]').allTextContents(),errors);throw e;} finally {await browser.close();}

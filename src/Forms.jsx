@@ -28,15 +28,15 @@ function Editor({title,close,submit,children,button='Enregistrer'}){
 export function ContactEditor({state,save,open,close,notify,client,sender,initial,link}){
  const [a,set]=useState(()=>sender?state.sender:client?addressOf(client):initial||blankAddress());
  async function submit(){
-  if(sender){await save({...state,sender:validateAddress(a)});close();notify('Expéditeur enregistré.');return}
+  if(sender){await save({...state,sender:validateAddress(a)});close();notify('Adresse du client expéditeur enregistrée.');return}
   const item=client?{...client,...validateAddress(a),updatedAt:new Date().toISOString()}:newClient(a);
   await save({...state,clients:replace(state.clients,item),parcels:link?replace(state.parcels,{...link,clientId:item.id}):state.parcels});
   open({type:'contact',id:item.id});
  }
- return <Editor title={sender?'Mon adresse d’expédition':client?'Modifier le destinataire':'Nouveau destinataire'} submit={submit} close={close}>
+ return <Editor title={sender?'Adresse du client expéditeur par défaut':client?'Modifier le destinataire':'Nouveau destinataire'} submit={submit} close={close}>
   <p className="hint">Les champs marqués d’un astérisque sont obligatoires. Indiquez un nom ou une entreprise.</p>
   <Address value={a} set={set}/>
-  {sender&&person(state.sender)&&<button type="button" className="btn danger" onClick={()=>open({type:'confirm',message:'Retirer votre adresse des prochaines impressions ?',action:async()=>{await save({...state,sender:blankAddress()});close()}})}>Retirer l’expéditeur</button>}
+  {sender&&person(state.sender)&&<button type="button" className="btn danger" onClick={()=>open({type:'confirm',message:'Retirer l’adresse du client expéditeur par défaut ?',action:async()=>{await save({...state,sender:blankAddress()});close()}})}>Retirer l’expéditeur</button>}
  </Editor>
 }
 export function ParcelEditor({state,save,open,close,parcel,duplicate,client}){
@@ -75,14 +75,15 @@ export function ParcelEditor({state,save,open,close,parcel,duplicate,client}){
   open({type:'parcel',id:saved.id});
  }
  return <Editor title={edit?'Modifier '+p.ref:duplicate?'Dupliquer le colis':'Nouveau colis'} button={edit?'Enregistrer':'Créer le colis'} submit={submit} close={close}>
-  <h3>Destinataire</h3>
+  <h3>Client destinataire</h3>
   {!!state.clients.length&&<label className="field"><span>Choisir dans le carnet</span><select value={p.clientId} onChange={e=>choose(e.target.value)}>
    <option value="">Saisir une adresse</option>{state.clients.map(c=><option key={c.id} value={c.id}>{person(c)} · {c.address}, {locationOf(c)}</option>)}
   </select></label>}
   <p className="hint">* Champs obligatoires. Indiquez un nom ou une entreprise.</p>
   <Address value={p.recipient} set={recipient=>patch({recipient})}/>
   {p.clientId?<p className="hint">Toute modification de cette adresse s’applique uniquement à ce colis.</p>:<label className="check"><input type="checkbox" checked={keep} onChange={e=>remember(e.target.checked)}/>Enregistrer dans le carnet</label>}
-  <h3 className="section">Expéditeur</h3>
+  <h3 className="section">Client expéditeur</h3>
+  <p className="hint">Indiquez les coordonnées de la personne qui confie le colis à TATA GOLDEN.</p>
   <div className="row">
    {!sender&&<button type="button" className="btn secondary" onClick={()=>setSender(blankAddress())}>Renseigner l’expéditeur</button>}
    {person(state.sender)&&<button type="button" className="btn secondary" onClick={()=>setSender(addressOf(state.sender))}>Copier l’expéditeur des réglages</button>}
@@ -125,7 +126,7 @@ export function Detail({client,parcel:p,open,close,state,save,preview,scannedId}
     <Workflow parcel={p} state={state} save={save} scannedId={scannedId} open={open}/>
     {!!p.items.length&&<ul>{p.items.map((x,i)=><li key={i}>{x.quantity} × {x.name}{x.sku?' · '+x.sku:''}</li>)}</ul>}
     {p.notes&&<p className="notes">{p.notes}</p>}
-    <p className="hint">Le QR contient seulement l’identifiant du colis. Scannez-le avec ColisPrêt sur cet appareil ou après restauration de vos données.</p>
+    <p className="hint">Le QR contient seulement l’identifiant du colis. Scannez-le dans l’espace TATA GOLDEN sur cet appareil ou après restauration de vos données.</p>
    </>}
    {err&&<p role="alert">{err}</p>}
    {client?<button className="btn primary" onClick={()=>open({type:'new',client})}><PackagePlus/>Créer un colis</button>:<div className="row"><button className="btn primary" onClick={()=>preview([p])}><Printer/>Imprimer l’étiquette</button><button className="btn secondary" onClick={()=>preview([p],false,'receipt')}><Printer/>Bon de dépôt · CG en projet</button></div>}

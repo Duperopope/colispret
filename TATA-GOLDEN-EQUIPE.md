@@ -1,0 +1,30 @@
+# Espace équipe Tata Golden : recette et activation
+
+**Tata Golden fournit le service de transport.** L’expéditeur et le destinataire sont des clients, pas des agents. Ils sont des contacts du dossier. Cet espace ne leur ouvre ni compte équipe, ni accès public à un dossier. Le QR des étiquettes identifie le colis ; ce n’est ni un mot de passe ni un lien de consultation publique.
+
+## Paramétrer les comptes et les points de dépôt
+
+Dans le projet Supabase **ColisPret Tata Golden**, créer les véritables utilisateurs via **Authentication → Users** après validation des destinataires. Ne jamais transmettre de mot de passe en clair. Les rôles ne sont pas définis dans les métadonnées éditables par l’utilisateur : un administrateur attribue un matricule, un rôle et un site dans le registre privé. Un compte Auth sans affectation active n’accède à aucun colis.
+
+- **Agence Tata Golden** : crée les dossiers, choisit le transporteur et le dépôt, enregistre réception, étiquetage et stockage.
+- **Transporteur** : voit les colis affectés, scanne l’identifiant pour déclarer l’enlèvement, indique le transit.
+- **Dépôt de réception** : voit les dossiers de son point de dépôt, enregistre l’arrivée et la remise.
+
+Les deux premières tables sont `cp_private.sites` (type `agency` ou `depot`) et `cp_private.actors`. La clé opérateur est l’UUID du compte Auth, pas son adresse e-mail. Pour suspendre un accès, désactiver son acteur ; un jeton Auth encore valide ne suffit alors plus.
+
+## Recette sur données fictives
+
+1. Créer trois comptes de recette ou utiliser des comptes de test autorisés. Affecter un rôle à chacun et rattacher transporteur et agence au même site.
+2. En navigation privée sur trois appareils ou trois profils distincts, ouvrir `/colispret/#equipe` et connecter chaque rôle.
+3. Depuis l’agence, créer un dossier fictif ; valider le bon en projet, imprimer l’étiquette, puis enregistrer le stockage.
+4. Depuis le transporteur, actualiser la liste et scanner l’étiquette. Déclarer le transit.
+5. Depuis le dépôt affecté, actualiser. Enregistrer arrivée et remise après contrôle visuel de l’identité. Ne pas prendre de copie de la pièce d’identité. La photo du colis et la signature sont conservées dans un fichier chiffré séparé, pas dans la base partagée.
+6. Revenir à l’agence, actualiser et vérifier l’historique. Vérifier aussi qu’un visiteur ou un compte sans autorisation ne voit aucun colis.
+
+L’espace connecté n’envoie pas l’historique local des appareils au serveur. Il ne faut pas mélanger le mode local et le mode équipe pour le même dossier. Les agents sont identifiés par la session et leurs droits vérifiés côté serveur pour chaque étape, pas par un numéro saisi dans le navigateur. Les adresses de connexion et les preuves ne doivent être partagées ni dans le dépôt GitHub ni dans des captures publiques.
+
+## Avant de charger de vrais colis
+
+Valider les CG, la politique de conservation et les responsabilités de chaque site, ainsi que l’accès aux données depuis le Maroc. Confirmer les sites, les agents autorisés et leur procédure de récupération de compte. Ne publier aucun document personnel. Vérifier la connexion et les transferts sur les vrais appareils avec un dossier factice, notamment le scanner caméra.
+
+Le projet Supabase utilise l’offre gratuite : quotas et absence de garantie de continuité du niveau gratuit, avec mise en pause après inactivité selon le fournisseur. Pas de passage en offre payante sans décision du propriétaire. La page d’accueil GitHub reste publique, les dossiers d’équipe ne le sont pas.

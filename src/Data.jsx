@@ -41,8 +41,8 @@ export function Data({state,save,open,notify}){
  const modalTitle=modal?.type==='licenses'?'Crédits et licences':modal?.type==='export'?'Créer une sauvegarde chiffrée':modal?.type==='unlock'?'Ouvrir une sauvegarde':modal?.type==='restore'?'Vérifier la restauration':modal?.type==='csv'?'Vérifier les clients à importer':'Effacer les données locales';
  return <>
   <div className="settings">
-   <section className="box flow" aria-labelledby="data-sender"><h2 id="data-sender"><MapPin aria-hidden="true"/>Votre adresse d’expédition</h2>
-    <p>Cette adresse peut figurer sur vos documents et étiquettes.</p>
+   <section className="box flow" aria-labelledby="data-sender"><h2 id="data-sender"><MapPin aria-hidden="true"/>Adresse du client expéditeur par défaut</h2>
+    <p>Enregistrez l’adresse d’un client régulier pour la réutiliser. TATA GOLDEN reste le prestataire, pas l’expéditeur.</p>
     {hasSender?<AddressText a={state.sender}/>:<p className="hint">Aucune adresse d’expéditeur renseignée.</p>}
     <div className="row"><button className="btn secondary" disabled={busy} onClick={()=>open({type:'sender'})}>{hasSender?'Modifier l’expéditeur':'Ajouter un expéditeur'}</button></div>
    </section>
@@ -66,9 +66,9 @@ export function Data({state,save,open,notify}){
     <p className="hint">Effacer les données du navigateur, désinstaller l’application ou utiliser la navigation privée peut entraîner leur perte. Exportez régulièrement une sauvegarde chiffrée et vérifiez que vous connaissez son mot de passe.</p>
    </section>
    <section className="box flow" aria-labelledby="data-share"><h2 id="data-share"><MonitorSmartphone aria-hidden="true"/>Installer et partager</h2>
-    <p>Retrouvez ColisPrêt sur ordinateur, tablette ou téléphone et faites découvrir l’application autour de vous.</p>
-    <div className="row"><button className="btn secondary" disabled={busy} onClick={()=>open({type:'install'})}>Installer ou partager ColisPrêt</button></div>
-    <p>ColisPrêt 1.1.0 · Une application conçue par <strong>Samir Medjaher</strong>.</p>
+    <p>Installez l’espace TATA GOLDEN sur ordinateur, tablette ou téléphone.</p>
+    <div className="row"><button className="btn secondary" disabled={busy} onClick={()=>open({type:'install'})}>Installer ou partager l’application</button></div>
+    <p>TATA GOLDEN · Application ColisPrêt conçue par <strong>Samir Medjaher</strong>.</p>
     <div className="row"><button className="btn secondary" disabled={busy} onClick={()=>run(async()=>{
       const {default:notices}=await import('../THIRD_PARTY_NOTICES.md?raw');
       show({type:'licenses',notices});

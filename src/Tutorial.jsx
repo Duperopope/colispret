@@ -84,7 +84,7 @@ export function Tutorial({exit}){
  if(full)return <Preview parcels={parcels} sender={sampleSender} initialFormat={format} initialOffset={offset} demo close={()=>show(false)}/>;
  return <main className="tutorial" data-guide="">
   <div className="try-top">
-   <div className="brand"><img src="/colispret/logo.svg" width="36" height="36" alt=""/>ColisPrêt</div>
+   <div className="brand"><img src="/colispret/logo.svg" width="36" height="36" alt=""/><span>TATA GOLDEN</span></div>
    <button className="btn text" onClick={()=>exit()}><ArrowLeft/>Quitter l’essai</button>
   </div>
   <div className="try-wrap">
@@ -118,7 +118,7 @@ export function Tutorial({exit}){
     <Paper {...{parcels,format,offset}}/>
     <p className="try-note">Le QR identifie un colis sans contenir l’adresse. Cet exemple ne sera pas ajouté à votre carnet et ne vaut pas affranchissement.</p>
    </section>
-   <div className="try-end"><CopyDemo/><button className="btn text" onClick={()=>exit()}>Ouvrir ColisPrêt <ArrowRight/></button></div>
+   <div className="try-end"><CopyDemo/><button className="btn text" onClick={()=>exit()}>Ouvrir l’espace TATA GOLDEN <ArrowRight/></button></div>
   </div>
  </main>
 }

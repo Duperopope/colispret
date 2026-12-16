@@ -1,0 +1,6 @@
+.cp-connected{max-width:70rem;margin:0 auto}
+.cp-connected-top,.cp-connected .row{flex-wrap:wrap}
+.cp-connected-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem}
+.cp-connected fieldset legend{margin-bottom:.55rem;font-weight:650}
+.cp-connected h2{margin-block:0 .25em}
+.cp-connected .record{margin-block:.35rem}
