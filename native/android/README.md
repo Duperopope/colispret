@@ -97,9 +97,7 @@ Le profil `--connected` compile un vrai APK Android séparé. Il conserve
 l’application locale existante et son carnet : les identifiants
 `fr.colispret.app.team` (non signé) et `fr.colispret.app.team.debug` (test
 uniquement) sont distincts de `fr.colispret.app`. Les données du carnet local
-ne sont pas migrées automatiquement. Après un export manuel, un import
-peut être effectué dans le mode local de l’autre application ; il ne publie
-pas le carnet dans l’espace équipe.
+ne sont pas migrées dans l’espace équipe. Conservez l’ancienne application et sa sauvegarde si vous avez des fiches locales à consulter. Le candidat connecté n’expose pas de mode local.
 
 Depuis la racine du dépôt :
 
