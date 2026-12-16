@@ -1,0 +1,145 @@
+import {useEffect,useRef,useState} from 'react';
+import {cloudRPC} from './cloud.js';
+import './TransportProfiles.css';
+
+const errors={
+ site_unavailable:'Ce bureau n’est plus disponible. Rouvrez les fiches transporteurs.',
+ transport_invalid:'Vérifiez les champs de la fiche.',
+ profile_unavailable:'Cette fiche n’est plus disponible. Actualisez la liste.',
+ vehicle_unavailable:'Ce véhicule n’est plus disponible. Actualisez la liste.',
+ vehicle_duplicate:'Cet identifiant existe déjà dans ce bureau. Recherchez-le dans la liste des transporteurs.',
+ carrier_unavailable:'Ce compte n’est plus disponible dans ce bureau.',
+ carrier_linked:'Ce compte est déjà lié à un autre transporteur.',
+};
+const fullName=p=>[p.first_name,p.last_name].join(' ');
+const normalize=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+const vehicleList=p=>p.vehicles??[];
+
+export function TransportProfiles({canEdit=false,originSiteId,onManageAccounts,onChanged,onClose,returnToParcel=false,returnToExisting=false,initialProfileId=''}){
+ const [sites,setSites]=useState(null),[site,setSite]=useState(originSiteId||'');
+ const [data,setData]=useState(null),[attempt,retry]=useState(0);
+ const [selected,select]=useState(initialProfileId),[query,search]=useState('');
+ const [mode,setMode]=useState(''),[vehicle,setVehicle]=useState(null),[account,setAccount]=useState('');
+ const [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
+ const heading=useRef(null);
+ useEffect(()=>{
+  let live=true;
+  async function load(){
+   if(canEdit&&!sites){
+    const team=await cloudRPC('cp_admin_team');
+    if(!live)return;
+    const offices=team.sites.filter(s=>s.active&&['agency','both'].includes(s.kind));
+    setSites(offices);
+    if(!offices.some(s=>s.id===site))setSite(returnToParcel?'':offices[0]?.id||'');
+    return;
+   }
+   if(canEdit&&!site)return;
+   const result=canEdit?await cloudRPC('cp_transport_directory',{p_site_id:site}):await cloudRPC('cp_dispatch_options');
+   if(!Array.isArray(result?.profiles)||!Array.isArray(result?.carriers))throw new Error('Données indisponibles.');
+   if(live)setData(result);
+  }
+  load().catch(e=>{if(live)setError(e.status===401?e.message:'Impossible de charger les transporteurs. Vérifiez votre connexion ou vos droits.');});
+  return()=>{live=false};
+ },[canEdit,sites,site,attempt,returnToParcel]);
+ const profiles=data?.profiles??[],profile=profiles.find(p=>p.id===selected);
+ const carriers=data?.carriers??[],linked=carriers.find(c=>c.user_id===profile?.carrier_user_id);
+ const used=new Set(profiles.filter(p=>p!==profile).map(p=>p.carrier_user_id));
+ const available=carriers.filter(c=>!used.has(c.user_id));
+ const term=normalize(query);
+ const filtered=term?profiles.filter(p=>normalize([fullName(p),p.last_name,p.first_name,p.company,p.phone,...vehicleList(p).flatMap(v=>[v.identifier,v.label])].join(' ')).includes(term)):profiles;
+ function show(id='',next='',v=null){
+  select(id);setMode(next);setVehicle(v);setAccount(next==='account'?profile?.carrier_user_id||'':'');setError('');setNotice('');
+  heading.current?.focus();
+ }
+ function reload(){setData(null);setError('');retry(n=>n+1);}
+ async function save(event){
+  event.preventDefault();
+  if(!canEdit||busy||!site)return;
+  const fields=new FormData(event.currentTarget),read=name=>String(fields.get(name)||'').trim();
+  setBusy(true);setError('');setNotice('');
+  try{
+   let id=selected;
+   if(mode==='profile'){
+    const result=await cloudRPC('cp_save_transport_profile',{p_site_id:site,p_id:profile?.id||null,p_first_name:read('first_name'),p_last_name:read('last_name'),p_company:read('company'),p_phone:read('phone')});
+    id=result.id;
+   }else if(mode==='vehicle'){
+    await cloudRPC('cp_save_transport_vehicle',{p_profile_id:profile.id,p_id:vehicle?.id||null,p_identifier:read('identifier'),p_label:read('label')});
+   }else if(mode==='account'){
+    await cloudRPC('cp_link_transport_account',{p_profile_id:profile.id,p_carrier_user_id:account||null});
+   }
+   show(id);search('');
+   setNotice(mode==='vehicle'?'Véhicule enregistré.':mode==='account'?(account?'Compte lié.':'Compte dissocié.'):'Fiche enregistrée.');
+   reload();
+   onChanged?.();
+  }catch(e){
+   setError(errors[e.reason]||errors[e.code]||(e.code==='23505'&&mode==='vehicle'?errors.vehicle_duplicate:e.status===0?'Enregistrement non confirmé. Vérifiez la liste avant de réessayer.':e.message));
+  }finally{setBusy(false);}
+ }
+ const title=mode==='profile'?(profile?'Modifier la fiche':'Nouveau transporteur'):mode==='vehicle'?(vehicle?'Modifier le véhicule':'Ajouter un véhicule'):mode==='account'?'Compte de connexion':profile?fullName(profile):'Transporteurs';
+ const noSite=canEdit&&sites&&!site;
+ return <section className="cp-fleet" aria-label="Fiches transporteurs">
+  <div className="cp-fleet-head">
+   <div><h2 ref={heading} tabIndex={-1}>{title}</h2>
+    {mode&&profile?<p>{fullName(profile)}</p>:profile?<p>{[profile.company,profile.phone].filter(Boolean).join(' · ')}</p>:<p>La fiche décrit le transporteur et ses véhicules. Elle ne crée aucun accès à l’application.</p>}
+   </div>
+   {!mode&&profile&&<button type="button" className="btn secondary" onClick={()=>show()}>Tous les transporteurs</button>}
+   {canEdit&&data&&!mode&&!profile&&<button type="button" className="btn primary" onClick={()=>show('','profile')}>Créer une fiche transporteur</button>}
+  </div>
+  {canEdit&&site&&sites&&(!mode&&!profile&&sites.length>1&&!returnToParcel?
+   <label className="field">Bureau de départ<select value={site} onChange={e=>{show();search('');setSite(e.target.value);reload();}}>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>:
+   <small>Bureau : {sites.find(s=>s.id===site)?.name}</small>)}
+  {notice&&<p role="status">{notice}</p>}
+  {noSite?<p>Ajoutez d’abord un bureau de départ actif dans la rubrique Bureaux.</p>:!data?
+   error?<div className="cp-fleet-actions"><p role="alert">{error}</p><button className="btn secondary" type="button" onClick={reload}>Réessayer</button></div>:<p>Chargement des fiches…</p>:
+   mode&&canEdit?<form key={mode} className="cp-fleet-card" autoComplete="off" onSubmit={save}>
+    {mode==='profile'&&<div className="cp-fleet-grid">
+     <label className="field">Prénom<input name="first_name" required pattern=".*\S.*" maxLength={80} defaultValue={profile?.first_name}/></label>
+     <label className="field">Nom<input name="last_name" required pattern=".*\S.*" maxLength={80} defaultValue={profile?.last_name}/></label>
+     <label className="field">Téléphone (facultatif)<input type="tel" name="phone" maxLength={32} defaultValue={profile?.phone}/></label>
+     <label className="field">Entreprise (facultatif)<input name="company" maxLength={120} defaultValue={profile?.company}/></label>
+    </div>}
+    {mode==='vehicle'&&<div className="cp-fleet-grid">
+     <label className="field">Identifiant du véhicule<input name="identifier" required pattern=".*\S.*" placeholder="Immatriculation ou n° de parc" maxLength={40} defaultValue={vehicle?.identifier}/></label>
+     <label className="field">Description (facultatif)<input name="label" placeholder="Ex. Fourgon blanc" maxLength={80} defaultValue={vehicle?.label}/></label>
+    </div>}
+    {mode==='account'&&<>
+     <p>Choisissez le compte du conducteur qui effectuera les scans. Ce changement ne concerne que les prochains envois.</p>
+     <label className="field">Compte du conducteur<select value={account} onChange={e=>setAccount(e.target.value)}>
+      <option value="">Aucun compte</option>
+      {profile.carrier_user_id&&!linked&&<option value={profile.carrier_user_id} disabled>Compte indisponible</option>}
+      {available.map(c=><option value={c.user_id} key={c.user_id}>{c.operator_id}</option>)}
+     </select></label>
+    </>}
+    {error&&<p role="alert">{error}</p>}
+    <div className="cp-fleet-actions">
+     <button type="submit" className="btn primary" disabled={busy||(mode==='account'&&account===(profile.carrier_user_id||''))}>{busy?'Enregistrement…':mode==='account'?(account?'Confirmer le lien':'Dissocier le compte'):'Enregistrer'}</button>
+     <button type="button" className="btn secondary" disabled={busy} onClick={()=>show(selected)}>Annuler</button>
+    </div>
+   </form>:profile?<div className="cp-fleet-grid">
+    <div className="cp-fleet-card">
+     <h3>Véhicules</h3>
+     {!vehicleList(profile).length&&<p>Aucun véhicule enregistré.</p>}
+     {vehicleList(profile).map(v=><div key={v.id} className="cp-fleet-line">
+      <div><strong className="cp-fleet-plate">{v.identifier}</strong>{v.label&&<small>{v.label}</small>}</div>
+      {canEdit&&<button type="button" className="btn secondary" aria-label={'Modifier le véhicule '+v.identifier} onClick={()=>show(selected,'vehicle',v)}>Modifier</button>}
+     </div>)}
+     {canEdit&&<button type="button" className="btn primary" onClick={()=>show(selected,'vehicle')}>Ajouter un véhicule</button>}
+    </div>
+    {canEdit&&<div className="cp-fleet-card">
+     <h3>Compte de connexion</h3>
+     <p>{linked?'Compte lié : '+linked.operator_id:profile.carrier_user_id?'Compte indisponible.':'Aucun compte lié. Le conducteur a besoin d’un compte pour scanner les colis.'}</p>
+     {(available.length>0||profile.carrier_user_id)&&<button type="button" className="btn secondary" onClick={()=>show(selected,'account')}>{profile.carrier_user_id?'Gérer le lien':'Lier un compte existant'}</button>}
+     {onManageAccounts&&<button type="button" className="btn text" onClick={()=>onManageAccounts(site)}>Gérer les comptes conducteurs</button>}
+    </div>}
+    {canEdit&&<button type="button" className="btn secondary" onClick={()=>show(selected,'profile')}>Modifier les coordonnées</button>}
+   </div>:profiles.length?<div className="cp-fleet-list">
+    <label className="field">Rechercher un transporteur<input type="search" value={query} placeholder={canEdit?'Nom, téléphone, véhicule…':'Nom, entreprise, véhicule…'} onChange={e=>search(e.target.value)}/></label>
+    {!filtered.length&&<p>Aucune fiche ne correspond à la recherche.</p>}
+    {filtered.map(p=><button type="button" className="cp-fleet-item" key={p.id} onClick={()=>show(p.id)}>
+     <span><strong>{fullName(p)}</strong><small>{[p.company,p.phone].filter(Boolean).join(' · ')}</small>
+      <small>{vehicleList(p).map(v=>v.identifier).join(' · ')||'Aucun véhicule'}</small></span><span aria-hidden="true">›</span>
+    </button>)}
+   </div>:<p>{canEdit?'Aucune fiche dans ce bureau. Créez la première, puis ajoutez un véhicule.':'Aucune fiche dans ce bureau. Un administrateur peut en créer une.'}</p>}
+  {!mode&&onClose&&<div className="cp-fleet-actions"><button type="button" className="btn secondary" onClick={onClose}>{returnToExisting?'Retour au colis':returnToParcel?'Retour au nouveau colis':'Fermer'}</button></div>}
+ </section>;
+}

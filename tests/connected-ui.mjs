@@ -9,6 +9,8 @@ p.setDefaultTimeout(7500);
 const url=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
 assert(['localhost','127.0.0.1'].includes(new URL(url).hostname));
 const id='c26e18ea-935a-4a36-8396-d183caa102fd',site='e768303a-ef66-4bfc-b36e-cdfe8afbf9c8',driver='48bd2807-e4cf-4fc7-b6ab-1a25b109ba89', agency='11e3da99-e56a-4245-bd2e-86690da01f9f';
+const profile='bbbc0300-7c75-4aad-a16c-f4ad24350000',vehicle='bbbc0300-7c75-4aad-a16c-f4ad24350001';
+const transport={profile_id:profile,first_name:'Nabil',last_name:'Essai',company:'',vehicle_id:vehicle,vehicle_identifier:'FOURGON-07'};
 const trackingNumber='TG-AB12-CD34-EF56-AB78-CD90';
 let role='agency',row=null,offline=false;
 const actions={draft:'received',received:'labelled',labelled:'stored',stored:'collected',collected:'transit',transit:'depot',depot:'delivered'};
@@ -33,15 +35,15 @@ await p.route('https://*.supabase.co/**',async route=>{
   sender:role==='agency'?row.data.sender:{city:row.data.sender.city},
   recipient:role==='carrier'?{city:row.data.recipient.city}:row.data.recipient,
  }}:null;data=name==='cp_get_parcel'?(args.p_id===id?view:null):{parcels:view?[view]:[],next_cursor:null};}
- if(name==='cp_dispatch_options')data={depots:[{id:site,name:'Rabat'}],carriers:[{user_id:driver,operator_id:'TR-0001'}]};
- if(name==='cp_create_parcel'){
+ if(name==='cp_dispatch_options')data={depots:[{id:site,name:'Rabat'}],carriers:[{user_id:driver,operator_id:'TR-0001'}],profiles:[{id:profile,first_name:'Nabil',last_name:'Essai',carrier_user_id:driver,vehicles:[{id:vehicle,identifier:'FOURGON-07'}]}]};
+ if(name==='cp_create_profile_parcel'){
   assert.equal(role,'agency');
   assert.equal(args.p_depot_site_id,site);
-  assert.equal(args.p_carrier_user_id,driver);
-  assert.equal(args.p_data.sender.name,'Test Paris');
+  assert.equal(args.p_profile_id,profile);assert.equal(args.p_vehicle_id,vehicle);
+  assert.equal(args.p_data.sender.name,'Test Paris');assert.equal(args.p_data.sender.firstName,'Test');assert.equal(args.p_data.sender.lastName,'Paris');
   assert.deepEqual(args.p_data.handling,['fragile']);
   assert.ok(!Object.hasOwn(args.p_data.sender,'phone'));
-  data=row={id,tracking_number:trackingNumber,status:'draft',created_at:'2026-01-01T10:00:00.000Z',source_site_id:site,agency_site_id:site,data:args.p_data,events:[]};
+  data=row={id,transport,carrier_user_id:driver,tracking_number:trackingNumber,status:'draft',created_at:'2026-01-01T10:00:00.000Z',source_site_id:site,agency_site_id:site,data:args.p_data,events:[]};
  }
  if(name==='cp_advance_parcel'){
   assert.equal(args.p_expected_status,row.status);assert.equal(args.p_id,row.id);
@@ -78,12 +80,12 @@ try{
  await p.goto(url+'#equipe');
  await login('agency');
  await click('Créer un colis');
- for(const [name,value] of Object.entries({'sender.name':'Test Paris','sender.address':'1 rue Fictive','sender.city':'Paris','recipient.name':'Test Rabat','recipient.address':'2 rue Fictive','recipient.city':'Rabat',ref:'CP-CLOUD'}))
+ for(const [name,value] of Object.entries({'sender.firstName':'Test','sender.lastName':'Paris','sender.address':'1 rue Fictive','sender.city':'Paris','recipient.firstName':'Test','recipient.lastName':'Rabat','recipient.address':'2 rue Fictive','recipient.city':'Rabat',ref:'CP-CLOUD'}))
    await p.locator('[name="'+name+'"]').fill(value);
- await p.getByLabel('Bureau d’arrivée').selectOption(site);await p.getByLabel('Transporteur').selectOption(driver);
+ await p.getByLabel('Bureau d’arrivée').selectOption(site);await p.locator('select[name=profile]').selectOption(profile);await p.locator('select[name=vehicle]').selectOption(vehicle);
  await p.getByLabel('Fragile').check();
- await click('Créer dans le suivi partagé');
- await p.locator('.record').click();
+ await click('Enregistrer le colis');
+ await p.getByText('FOURGON-07',{exact:true}).waitFor();
  await click('Bon de dépôt');
  await p.locator('.cp-receipt').waitFor();
  for(const format of ['receipt','slip','thermal','manifest']){

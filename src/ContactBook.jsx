@@ -1,11 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
 import {cloudRPC} from './cloud.js';
+import {ClientNameFields} from './ClientNameFields.jsx';
+import {clientName} from './client-names.js';
 import './ContactBook.css';
 
-const labels={name:'Nom et prénom',address:'Numéro et rue',city:'Ville',postalCode:'Code postal',country:'Pays',phone:'Téléphone'};
-const limits={name:64,address:64,city:40,postalCode:16,country:40,phone:32};
+const labels={address:'Numéro et rue',city:'Ville',postalCode:'Code postal',country:'Pays',phone:'Téléphone'};
+const limits={address:64,city:40,postalCode:16,country:40,phone:32};
 const first=()=>({name:'',address:'',city:'',postalCode:'',country:'France',phone:''});
-export const saveContact=(address,id=null)=>cloudRPC('cp_save_contact',{p_kind:'customer',p_address:Object.fromEntries(Object.keys(labels).filter(k=>String(address[k]??'').trim()).map(k=>[k,String(address[k]).trim()])),p_id:id});
+export const saveContact=(address,id=null)=>cloudRPC('cp_save_contact',{p_kind:'customer',p_address:{...clientName(address),...Object.fromEntries(Object.keys(labels).filter(k=>String(address[k]??'').trim()).map(k=>[k,String(address[k]).trim()]))},p_id:id});
 
 function Results({onContact,select=false,refresh=0}) {
  const [input,edit]=useState(''),[query,setQuery]=useState(''),[rows,setRows]=useState([]),[cursor,setCursor]=useState(null);
@@ -63,8 +65,8 @@ function ContactEditor({contact,close}) {
  }
  return <form className="flow" onSubmit={submit}>
   <h3>{contact?.id?'Modifier la fiche':'Nouvelle fiche'}</h3>
-  <div className="grid">{Object.entries(labels).map(([field,label])=><label className="field" key={field}>{label}
-   <input required={['name','address','city','country'].includes(field)} type={field==='phone'?'tel':'text'} maxLength={limits[field]}
+  <div className="grid"><ClientNameFields value={address} onChange={set}/>{Object.entries(labels).map(([field,label])=><label className="field" key={field}>{label}
+   <input required={['address','city','country'].includes(field)} type={field==='phone'?'tel':'text'} maxLength={limits[field]}
     value={address[field]} onChange={e=>set(a=>({...a,[field]:e.target.value}))}/>
   </label>)}</div>
   {error&&<p role="alert">{error}</p>}

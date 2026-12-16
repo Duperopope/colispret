@@ -8,6 +8,10 @@ Plateforme de suivi des colis de TATA GOLDEN, transporteur France–Maroc. Déve
 
 Sur l’accueil, **Installer l’application** ouvre l’installation proposée par le navigateur ou affiche les étapes adaptées à l’appareil. Cette application web se connecte au même service ; ce n’est pas un APK ou un installateur de boutique. Pour les comptes déjà équipés d’un authentificateur, le code est demandé à chaque nouvelle connexion avant l’accès aux données de l’équipe.
 
+Dans **Transport**, une fiche et ses véhicules existent indépendamment du compte de connexion. À la création du colis, choisissez la fiche et le bureau d’arrivée. Le véhicule peut être renseigné plus tard, mais une nouvelle fiche d’envoi exige le véhicule et un compte conducteur actif avant le scan d’enlèvement. Associez le compte à la fiche, puis affectez-le explicitement aux colis déjà préparés.
+
+Les personnes ont des champs **Prénom** et **Nom**. Les anciens noms en un seul champ restent tels quels jusqu’à une correction humaine, et les sociétés peuvent conserver leur raison sociale.
+
 Le site public ne propose plus d’essai ni de mode local. Les anciennes données de navigateur ne sont ni effacées ni synchronisées. Les anciennes versions et la [documentation historique](https://github.com/Duperopope/colispret/blob/352ff606f43ee794d1dbeef030fc71cabf8de632/README.md) sont conservées dans le dépôt ; l’APK historique n’est pas une version de la plateforme centralisée.
 
 ## Développer et construire le site

@@ -12,17 +12,21 @@ import {ContactBook,SelectContact} from './ContactBook.jsx';
 import {TeamAdmin,ClaimTeamInvite} from './TeamAdmin.jsx';
 import {OfficeProfiles} from './OfficeProfiles.jsx';
 import {AdminMfa} from './AdminMfa.jsx';
+import {TeamNavigation} from './TeamNavigation.jsx';
+import {TransportProfiles} from './TransportProfiles.jsx';
+import {ClientNameFields} from './ClientNameFields.jsx';
 import './connected.css';
 
 const names={agency:'Agence',carrier:'Transporteur',depot:'Point de dépôt'};
-const panelTitles={contacts:'Carnet clients',cities:'Couleurs de tri',offices:'Coordonnées des bureaux',admin:'Administration', 'proof-demo':'Preuve de remise fictive'};
+const panelTitles={contacts:'Carnet clients',cities:'Couleurs de tri',offices:'Coordonnées des bureaux',admin:'Comptes d’accès',transport:'Transport et véhicules', 'proof-demo':'Preuve de remise fictive'};
 const roleHeadings={agency:'Suivi des expéditions',carrier:'Colis à transporter',depot:'Réception des colis'};
 const actions={received:'Confirmer la réception',labelled:'Confirmer l’étiquetage',stored:'Confirmer le stockage',collected:'Confirmer l’enlèvement',transit:'Confirmer le départ vers le Maroc',depot:'Confirmer l’arrivée au dépôt',delivered:'Confirmer la remise'};
 const scanActions={stored:'Scanner pour le stockage',collected:'Scanner pour l’enlèvement',depot:'Scanner pour la réception au dépôt'};
 const scanStages={labelled:'stored',stored:'collected',transit:'depot'};
 const places={stored:'Zone de stockage',depot:'Nom du point de dépôt'};
 const dateFormat=new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short'});
-const labelOf=p=>p.data.ref||p.id;
+const labelOf=p=>p.data.ref||p.tracking_number||'Colis';
+const transportName=p=>[p?.company,[p?.first_name,p?.last_name].filter(Boolean).join(' ')].filter(Boolean).join(' · ')||'Transporteur';
 const showError=e=>e?.message||'Impossible de joindre le suivi partagé. Réessayez.';
 const streetFields={name:'Nom',address:'Adresse',city:'Ville',postalCode:'Code postal',country:'Pays',phone:'Téléphone'};
 
@@ -36,48 +40,68 @@ function ConnectForm({submit,activate,busy}) {
   <button type="button" className="btn secondary" disabled={busy} onClick={()=>setNewAccount(x=>!x)}>{newAccount?'Retour à la connexion':'Première connexion'}</button>
  </form>;
 }
-function AddressFields({prefix,label,country}) {
+function AddressFields({prefix,label,country,onDirty}) {
  const [address,setAddress]=useState({country});
- return <fieldset className="flow cp-connected-address"><legend>{label}</legend><SelectContact kind={prefix} onSelect={value=>setAddress({country,...value})}/>
-  {Object.entries(streetFields).map(([field,text])=><label key={field} className="field">{text}<input
+ return <fieldset className="flow cp-connected-address"><legend>{label}</legend><SelectContact kind={prefix} onSelect={value=>{setAddress({country,...value});onDirty?.();}}/>
+  <ClientNameFields prefix={prefix} value={address} onChange={setAddress}/>
+  {Object.entries(streetFields).filter(([field])=>field!=='name').map(([field,text])=><label key={field} className="field">{text}<input
     name={prefix+'.'+field} required={['name','address','city','country'].includes(field)}
     maxLength={{address:64,name:64,city:40,postalCode:16,country:40,phone:32}[field]}
     value={address[field]??''} onChange={e=>setAddress(previous=>({...previous,[field]:e.target.value}))} type={field==='phone'?'tel':'text'}/></label>)}
  </fieldset>;
 }
-function Create({options,create,busy,cancel,configure,recheck}) {
- const {depots=[],carriers=[]}=options||{};
- return <form className="flow" onSubmit={e=>{
-  e.preventDefault();const fields=new FormData(e.currentTarget);
-  const address=prefix=>Object.fromEntries(Object.keys(streetFields).map(k=>[k,String(fields.get(prefix+'.'+k)).trim()]).filter(([k,v])=>v||['name','address','city','country'].includes(k)));
+function Create({options,create,busy,cancel,configure,recheck,onDirty}) {
+ const {depots=[],profiles=[],carriers=[]}=options||{};
+ const [profileId,chooseProfile]=useState(''),[vehicleId,chooseVehicle]=useState('');
+ const profile=profiles.find(p=>p.id===profileId);
+ const canCreate=depots.length>0&&profiles.length>0;
+ return <form className="flow cp-parcel-create" onChange={onDirty} onSubmit={e=>{
+  e.preventDefault();if(!canCreate||!profile)return;
+  const fields=new FormData(e.currentTarget);
+  const address=prefix=>Object.fromEntries([...Object.keys(streetFields),'firstName','lastName'].map(k=>[k,String(fields.get(prefix+'.'+k)??'').trim()]).filter(([k,v])=>v||['name','address','city','country'].includes(k)));
   const ref=fields.get('ref').trim(), weight=fields.get('weight');
-  create({p_data:{sender:address('sender'),recipient:address('recipient'),...(ref?{ref}:{}),...(weight?{weight:Number(weight)}:{}),handling:fields.getAll('handling')},p_depot_site_id:fields.get('depot'),p_carrier_user_id:fields.get('carrier')});
+  create({p_data:{sender:address('sender'),recipient:address('recipient'),...(ref?{ref}:{}),...(weight?{weight:Number(weight)}:{}),handling:fields.getAll('handling')},p_depot_site_id:fields.get('depot'),p_profile_id:profileId,p_vehicle_id:vehicleId||null});
  }}>
   <h2>Nouveau colis</h2>
-  {!depots.length||!carriers.length?<section className="cp-setup flow" aria-label="Préparer le premier envoi">
-   <h3>Votre agence de départ est prête</h3>
-   <p>Pour créer le colis, il vous faut un bureau où il arrivera et un transporteur actif au départ de votre agence.</p>
+  {!canCreate?<section className="cp-setup flow" aria-label="Préparer le premier envoi">
+   <h3>Préparer le trajet</h3>
+   <p>Pour enregistrer un colis, choisissez un bureau d’arrivée et une fiche transporteur. Le compte du conducteur n’est pas nécessaire à ce stade.</p>
    <ul className="cp-setup-list">
-    <li><div><strong>1. Bureau d’arrivée</strong><small>{depots.length?'Prêt à recevoir des colis.':'Choisissez où les colis seront réceptionnés.'}</small></div>
+    <li><div><strong>Bureau d’arrivée</strong><small>{depots.length?'Prêt à recevoir des colis.':'Choisissez où les colis seront réceptionnés.'}</small></div>
      {!depots.length&&configure&&<button type="button" className="btn primary" onClick={()=>configure('sites')}>Ajouter un bureau d’arrivée</button>}</li>
-    <li><div><strong>2. Transporteur</strong><small>{carriers.length?'Un transporteur est disponible.':'Invitez un transporteur. Il doit activer son compte avant que vous puissiez le sélectionner.'}</small></div>
-     {!carriers.length&&configure&&<button type="button" className="btn primary" onClick={()=>configure('carrier')}>Inviter un transporteur</button>}</li>
+    <li><div><strong>Fiche transporteur</strong><small>{profiles.length?'Une fiche transporteur est disponible.':'Enregistrez le nom, les coordonnées et éventuellement le véhicule. Cela ne crée aucun compte.'}</small></div>
+     {!profiles.length&&configure&&<button type="button" className="btn primary" onClick={()=>configure('transport')}>Ajouter une fiche transporteur</button>}</li>
    </ul>
-   {configure?<button type="button" className="btn secondary" onClick={recheck} disabled={busy}>Vérifier la disponibilité</button>:<p>Votre responsable peut configurer ces accès dans Administration.</p>}
+   {configure?<button type="button" className="btn secondary" onClick={recheck} disabled={busy}>Actualiser la liste</button>:<p>Votre responsable peut configurer ces informations dans l’espace équipe.</p>}
   </section>:<>
-   <div className="cp-connected-grid"><AddressFields prefix="sender" label="Client expéditeur" country="France"/><AddressFields prefix="recipient" label="Client destinataire" country="Maroc"/></div>
-   <div className="cp-connected-grid">
-    <label className="field">Référence<input name="ref" maxLength={64}/></label>
-    <label className="field">Poids (kg)<input name="weight" type="number" step=".001" min=".001" max="100000"/></label>
-    <label className="field">Bureau d’arrivée<select required name="depot"><option value="">Choisir…</option>{depots.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
-    <label className="field">Transporteur<select required name="carrier"><option value="">Choisir…</option>{carriers.map(c=><option key={c.user_id} value={c.user_id}>{c.operator_id}</option>)}</select></label>
-   </div>
-   <fieldset><legend>Mentions de manutention</legend>
+   <section className="cp-create-section flow" aria-labelledby="create-route"><h3 id="create-route"><span>1</span> Trajet</h3>
+    <div className="cp-connected-grid">
+     <label className="field">Bureau d’arrivée<select required name="depot"><option value="">Choisir un bureau…</option>{depots.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+     <label className="field">Fiche transporteur<select required name="profile" value={profileId} onChange={e=>{chooseProfile(e.target.value);chooseVehicle('');}}><option value="">Choisir une fiche…</option>{profiles.map(p=><option key={p.id} value={p.id}>{transportName(p)}</option>)}</select></label>
+     {profile&&<label className="field">Véhicule (peut être choisi plus tard)<select name="vehicle" value={vehicleId} onChange={e=>chooseVehicle(e.target.value)}>
+      <option value="">Pas encore choisi</option>{(profile.vehicles??[]).map(v=><option key={v.id} value={v.id}>{v.identifier}{v.label?' · '+v.label:''}</option>)}
+     </select></label>}
+    </div>
+    {profile&&!carriers.some(c=>c.user_id===profile.carrier_user_id)&&<p className="cp-route-hint">Le colis peut être créé et préparé. Un compte conducteur devra être associé avant l’enlèvement.</p>}
+    {profile&&!vehicleId&&<p className="hint">Vous pouvez enregistrer le colis maintenant. Il faudra indiquer le véhicule avant l’enlèvement.</p>}
+   </section>
+   <section className="cp-create-section flow" aria-labelledby="create-clients"><h3 id="create-clients"><span>2</span> Clients</h3>
+    <div className="cp-connected-grid"><AddressFields prefix="sender" label="Expéditeur" country="France" onDirty={onDirty}/><AddressFields prefix="recipient" label="Destinataire" country="Maroc" onDirty={onDirty}/></div>
+   </section>
+   <section className="cp-create-section flow" aria-labelledby="create-parcel"><h3 id="create-parcel"><span>3</span> Colis</h3>
+    <div className="cp-connected-grid">
+     <label className="field">Référence<input name="ref" maxLength={64}/></label>
+     <label className="field">Poids (kg)<input name="weight" type="number" step=".001" min=".001" max="100000"/></label>
+    </div>
+    <fieldset><legend>Mentions de manutention</legend>
      {Object.entries(handlingLabels).map(([code,text])=><label className="check" key={code}><input type="checkbox" name="handling" value={code}/>{text}</label>)}
-   </fieldset>
-   <button className="btn primary" disabled={busy}>Créer dans le suivi partagé</button>
+    </fieldset>
+   </section>
   </>}
-  <button className="btn secondary" type="button" onClick={cancel} disabled={busy}>Annuler</button>
+  <div className="cp-create-actions">
+   <button className="btn secondary" type="button" onClick={cancel} disabled={busy}>Annuler</button>
+   {canCreate&&<button className="btn primary" disabled={busy}>Enregistrer le colis</button>}
+  </div>
  </form>;
 }
 function Stage({parcel,next,busy,advance,scannedId,startScan}) {
@@ -100,7 +124,7 @@ function Stage({parcel,next,busy,advance,scannedId,startScan}) {
       p_scanned_id:scanActions[next]?scannedId:null,p_proof:next==='delivered'?proof:null})}>{actions[next]}</button>
  </fieldset>;
 }
-function ParcelDetail({parcel,actor,busy,advance,scannedId,startScan,print}) {
+function ParcelDetail({parcel,actor,busy,advance,scannedId,startScan,print,attachCarrier,manageTransport,chooseVehicle}) {
  const next=parcel.status==='draft'?stages[0]:stages[stages.indexOf(parcel.status)+1];
  const authorized=next&&roleForStage(next)===actor.role;
  const events=parcel.events||[];
@@ -110,6 +134,14 @@ function ParcelDetail({parcel,actor,busy,advance,scannedId,startScan,print}) {
   <div className="cp-connected-grid">{[['Expéditeur',parcel.data.sender],['Destinataire',parcel.data.recipient]].map(([label,address])=>
    <address key={label}><div>{label}</div><div>{address?.name}</div><div>{address?.address}</div>
     <div>{[address?.postalCode,address?.city,address?.country].filter(Boolean).join(' · ')}</div>{address?.phone&&<div>{address?.phone}</div>}</address>)}</div>
+  {parcel.transport&&<div className="cp-transport-summary">
+   {actor.role==='agency'&&<div><small>Fiche transporteur</small><strong>{transportName(parcel.transport)}</strong></div>}
+   <div><small>Véhicule</small><strong>{parcel.transport.vehicle_identifier||'Non renseigné'}</strong></div>
+   {actor.role==='agency'&&<div><small>Accès au scan d’enlèvement</small><strong>{parcel.carrier_user_id?'Compte conducteur associé':'Aucun compte associé à ce colis'}</strong></div>}
+   {actor.role==='agency'&&!['collected','transit','depot','delivered'].includes(parcel.status)&&
+    <div className="row">{chooseVehicle&&<button type="button" className="btn secondary" disabled={busy} onClick={chooseVehicle}>{parcel.transport.vehicle_identifier?'Modifier le véhicule':'Renseigner le véhicule'}</button>}{attachCarrier&&<button type="button" className="btn secondary" disabled={busy} onClick={attachCarrier}>{parcel.carrier_user_id?'Mettre à jour le compte de scan':'Associer le compte pour le scan'}</button>}
+    {manageTransport&&<button type="button" className="btn secondary" disabled={busy} onClick={manageTransport}>Ouvrir les fiches transporteurs</button>}</div>}
+  </div>}
   {actor.role==='agency'&&<div className="row"><button className="btn secondary" disabled={busy} onClick={()=>print('receipt')}>Bon de dépôt</button>
    <button className="btn secondary" disabled={busy} onClick={()=>print('thermal')}>Étiquette QR</button></div>}
   {authorized?<Stage key={parcel.id+':'+parcel.status} {...{parcel,next,busy,advance,scannedId,startScan}}/>:
@@ -130,9 +162,21 @@ export function Connected({close}) {
  const [error,setError]=useState(''),[busy,setBusy]=useState(cloudConfigured),[selected,select]=useState(null);
  const [scan,setScan]=useState(false),[scanError,setScanError]=useState(''),[scanAttempt,setScanAttempt]=useState(0),[scanProof,setScanProof]=useState(null);
  const [options,setOptions]=useState(null),[print,setPrint]=useState(null);
- const [adminStart,setAdminStart]=useState(null);
+ const [adminStart,setAdminStart]=useState(null),[createDirty,setCreateDirty]=useState(false);
+ const [assignment,setAssignment]=useState(null),[parcelVehicle,setParcelVehicle]=useState(null),[returnTransportProfile,setReturnTransportProfile]=useState(null),[leave,setLeave]=useState(null),[returnParcel,setReturnParcel]=useState(null),[transportCarry,setTransportCarry]=useState(null),[adminSite,setAdminSite]=useState(null);
+ useEffect(()=>{
+  if(!options||!createDirty)return;
+  const protect=e=>{e.preventDefault();e.returnValue='';};
+  addEventListener('beforeunload',protect);
+  return ()=>removeEventListener('beforeunload',protect);
+ },[options,createDirty]);
+ function guard(next){if(options&&createDirty){setLeave(()=>next);return;}next();}
+ function clearCreate(){setOptions(null);setCreateDirty(false);}
+ async function logOut(){
+  setRows([]);setExtraParcel(null);setCursor(null);setActor(null);setAdmin(null);setColors({});setPanel(null);setScan(false);clearCreate();setPrint(null);select(null);setScanProof(null);setSession(null);await signOut();
+ }
  async function startParcel(){
-  setOptions(await cloudRPC('cp_dispatch_options'));setPanel(null);setAdminStart(null);
+  setOptions(await cloudRPC('cp_dispatch_options'));setCreateDirty(false);setPanel(null);setAdminStart(null);setReturnParcel(null);
  }
  useEffect(()=>{
   if(!cloudConfigured)return;
@@ -177,8 +221,39 @@ export function Connected({close}) {
   const [page,palette,detail]=await Promise.all([id?cloudRPC('cp_page_parcels'):{parcels:[],next_cursor:null},(id||privileged)?cloudRPC('cp_city_colors'):{},id&&selected?cloudRPC('cp_get_parcel',{p_id:selected}):null]);
   if(active()){setRows(page.parcels);setCursor(page.next_cursor);setExtraParcel(detail);setColors(palette||{});}
  }
- function openPanel(name){setAdminStart(null);setPanel(name);setOptions(null);select(null);setScanProof(null);setError('');}
- function openSetup(view){openPanel('admin');setAdminStart(view);}
+ function openPanel(name){setAdminStart(null);setReturnParcel(null);setReturnTransportProfile(null);setTransportCarry(null);setAdminSite(null);setPanel(name);clearCreate();select(null);setScanProof(null);setError('');}
+ function openSetup(view){openPanel(view==='transport'?'transport':'admin');setAdminStart(view);}
+ function openTransportFromParcel(parcel){openPanel('transport');setReturnParcel(parcel.id);setReturnTransportProfile(parcel.transport?.profile_id||null);}
+ async function chooseParcelVehicle(parcel){
+  const options=await cloudRPC('cp_dispatch_options');
+  const profile=options.profiles?.find(p=>p.id===parcel.transport?.profile_id);
+  if(!profile?.vehicles?.length)throw Error('Aucun véhicule enregistré pour cette fiche. Ajoutez-en un dans Transport, puis revenez au colis.');
+  setParcelVehicle({id:parcel.id,selected:parcel.transport.vehicle_id||'',vehicles:profile.vehicles});
+ }
+ async function saveParcelVehicle(id,vehicleId){
+  const changed=await cloudRPC('cp_set_parcel_vehicle',{p_parcel_id:id,p_vehicle_id:vehicleId});
+  setExtraParcel(changed);setParcelVehicle(null);setNotice('Véhicule enregistré pour ce colis.');
+ }
+ async function backFromTransport(){
+  if(adminStart==='transport'){await startParcel();return;}
+  if(returnParcel){const id=returnParcel;openPanel(null);select(id);setExtraParcel(await cloudRPC('cp_get_parcel',{p_id:id}));return;}
+  openPanel(null);
+ }
+ async function attachTransportAccount(parcel){
+  const directory=await cloudRPC('cp_dispatch_options');
+  const p=directory.profiles?.find(p=>p.id===parcel.transport?.profile_id);
+  const c=directory.carriers?.find(c=>c.user_id===p?.carrier_user_id);
+  if(!c)throw Error('Aucun compte conducteur actif n’est lié à cette fiche. Ouvrez les fiches transporteurs pour l’associer.');
+  if(parcel.carrier_user_id===c.user_id){setNotice('Ce colis utilise déjà ce compte conducteur.');return;}
+  if(parcel.carrier_user_id){setAssignment({id:parcel.id,carrier:c});return;}
+  await saveTransportAccount(parcel.id,c.user_id);
+ }
+ async function saveTransportAccount(id,userId){
+  const result=await cloudRPC('cp_admin_assign_carrier',{p_parcel_id:id,p_carrier_user_id:userId});
+  if(result?.data)setExtraParcel(result);else setExtraParcel(await cloudRPC('cp_get_parcel',{p_id:id}));
+  setAssignment(null);
+  setNotice('Compte conducteur associé à ce colis.');
+ }
  async function loadMore(){
   if(!cursor)return;
   const page=await cloudRPC('cp_page_parcels',{p_before_created_at:cursor.created_at,p_before_id:cursor.id});
@@ -215,23 +290,17 @@ export function Connected({close}) {
   return <Preview connected parcels={[normalized]} cityColors={colors} initialFormat={print} close={()=>setPrint(null)}/>;
  }
  const heading=panelTitles[panel]||(session?(roleHeadings[actor?.role]||(admin?'Espace d’administration':'Mon accès')):'Connexion à l’espace équipe');
- const tab=(label,value)=> <button key={label} type="button" className="cp-team-nav-btn" aria-pressed={panel===value} onClick={()=>openPanel(value)}>{label}</button>;
+ const teamNav=Boolean(session&&(actor||admin));
+ const onPanel=name=>guard(()=>openPanel(name));
+ const onSignOut=()=>guard(()=>perform(logOut));
+ const onScan=()=>guard(()=>{if(options||panel)openPanel(null);beginScan();});
  return <section className="cp-connected body flow" aria-label="Suivi partagé">
-  <header className="cp-team-head">
-   <div><p className="cp-team-kicker">TATA GOLDEN · TRANSPORT FRANCE–MAROC</p><h1>{heading}</h1>
-   {session&&<div className="cp-team-identity" aria-label="Compte connecté">
-    {admin&&<span className="cp-admin-badge">{admin.role==='dev_admin'?'Super-administrateur':'Administrateur TATA GOLDEN'}</span>}
-    {actor&&<span>{names[actor.role]} · {actor.operator_id}</span>}
-    {admin&&<span className="cp-team-secure">{elevated?'Double authentification active':'Administration à sécuriser'}</span>}
-    {!actor&&!admin&&<span>Aucun rôle actif attribué à ce compte.</span>}
-   </div>}</div>
-   {session&&<div className="cp-team-account">
-    <button className="btn secondary" disabled={busy} onClick={()=>perform(refresh,{clearRows:true})}>Actualiser</button>
-    <button className="btn secondary" disabled={busy} onClick={()=>perform(async()=>{
-     setRows([]);setExtraParcel(null);setCursor(null);setActor(null);setAdmin(null);setColors({});setPanel(null);setScan(false);setOptions(null);setPrint(null);select(null);setScanProof(null);setSession(null);await signOut();
-    })}>Se déconnecter</button>
-   </div>}
-  </header>
+  {teamNav?<TeamNavigation actor={actor} admin={admin} elevated={elevated} panel={panel} busy={busy} onPanel={onPanel} onScan={onScan}
+   onRefresh={()=>perform(refresh,{clearRows:true})} onSignOut={onSignOut}/>:<header className="cp-team-head">
+    <div><p className="cp-team-kicker">TATA GOLDEN · TRANSPORT FRANCE–MAROC</p><h1>{heading}</h1>
+     {session&&<p>Aucun rôle actif attribué à ce compte.</p>}</div>
+    {session&&<button className="btn secondary" disabled={busy} onClick={onSignOut}>Se déconnecter</button>}
+   </header>}
   {!cloudConfigured&&<p role="status">Le suivi partagé n’est pas encore configuré. Aucun colis partagé ne sera enregistré sur cet appareil.</p>}
   {notice&&<p role="status">{notice}</p>}
   {cloudConfigured&&!session&&!busy&&<ConnectForm busy={busy} activate={(email,password)=>perform(async()=>{
@@ -242,25 +311,15 @@ export function Connected({close}) {
   {busy&&<p role="status">Communication avec le serveur…</p>}
   {error&&<p role="alert">{error}</p>}
   {session&&<>
-   {(actor||admin)&&<div className="cp-team-navs">
-    {actor&&<div role="group" aria-label="Exploitation"><span>Exploitation</span>
-      {tab('Suivi',null)}
-      {actor.role==='agency'&&tab('Carnet clients','contacts')}
-      {actor.role==='depot'&&tab('Essai de remise','proof-demo')}
-    </div>}
-    <div role="group" aria-label="Paramètres"><span>Paramètres</span>
-      {(admin||actor?.role==='agency')&&tab('Réglages des villes','cities')}
-      {tab('Coordonnées des bureaux','offices')}
-      {admin&&tab('Administration','admin')}
-    </div>
-   </div>}
    {admin&&!elevated&&!panel&&!options&&!parcel&&!busy&&<div className="cp-team-callout">
     <div><h2>Sécuriser ton accès administrateur</h2><p>Ton compte est reconnu. Configure la double authentification pour gérer les bureaux, les opérateurs et les invitations.</p></div>
     <button type="button" className="btn primary" onClick={()=>openPanel('admin')}>Sécuriser mon accès</button>
    </div>}
-   {!admin&&!busy&&!panel&&<details><summary>J’ai un code d’invitation</summary><ClaimTeamInvite onClaim={()=>perform(refresh,{clearRows:true})}/></details>}
-   {panel==='admin'&&admin&&(elevated?<TeamAdmin admin={admin} originSiteId={actor?.site_id} initialView={adminStart} onClose={()=>adminStart?perform(startParcel):openPanel(null)}/>:<AdminMfa onVerified={()=>setSession(getCloudSession())}/>)}
+   {!admin&&!actor&&!busy&&!panel&&<details><summary>J’ai un code d’invitation</summary><ClaimTeamInvite onClaim={()=>perform(refresh,{clearRows:true})}/></details>}
+   {panel==='admin'&&admin&&(elevated?<TeamAdmin admin={admin} originSiteId={adminSite||actor?.site_id} initialView={adminStart} onClose={()=>adminStart==='carrier'?(setPanel('transport'),setAdminStart(transportCarry)):adminStart?perform(startParcel):openPanel(null)}/>:<AdminMfa onVerified={()=>setSession(getCloudSession())}/>)}
    {panel==='offices'&&(admin||actor)&&(admin&&!elevated?<AdminMfa onVerified={()=>setSession(getCloudSession())}/>:<OfficeProfiles admin={Boolean(admin&&elevated)} onClose={()=>openPanel(null)}/>)}
+   {panel==='transport'&&(admin||actor?.role==='agency')&&(admin&&!elevated?<AdminMfa onVerified={()=>setSession(getCloudSession())}/>:<TransportProfiles actor={actor} admin={admin} canEdit={Boolean(admin&&elevated)} originSiteId={adminSite||actor?.site_id} returnToParcel={adminStart==='transport'||Boolean(returnParcel)} returnToExisting={Boolean(returnParcel)} initialProfileId={returnTransportProfile}
+    onClose={()=>perform(backFromTransport)} onManageAccounts={admin&&elevated?siteId=>{setAdminSite(siteId);setTransportCarry(adminStart);setPanel('admin');setAdminStart('carrier');clearCreate();}:undefined}/>)}
    {panel==='contacts'&&actor?.role==='agency'&&<ContactBook onClose={()=>openPanel(null)}/>}
    {panel==='proof-demo'&&actor?.role==='depot'&&<IdentityProofDemo/>}
    {panel==='cities'&&(admin||actor?.role==='agency')&&<CitySettings colors={colors}
@@ -269,12 +328,15 @@ export function Connected({close}) {
       try{setColors(await cloudRPC('cp_set_city_color',{p_city:city,p_color:color,p_expected_color:expectedColor}));}
       catch(e){if(e.code==='40001')setColors(await cloudRPC('cp_city_colors'));throw e;}
      }}/>}
-   {!panel&&actor&&(options?<Create options={options} busy={busy} configure={admin?openSetup:undefined} recheck={()=>perform(startParcel)} cancel={()=>setOptions(null)} create={args=>perform(async()=>{
-    await cloudRPC('cp_create_parcel',args);setOptions(null);select(null);
-    await refresh();
+   {!panel&&actor&&(options?<Create options={options} busy={busy} configure={admin?openSetup:undefined} recheck={()=>perform(startParcel)} onDirty={()=>setCreateDirty(true)} cancel={()=>guard(clearCreate)} create={args=>perform(async()=>{
+    const created=await cloudRPC('cp_create_profile_parcel',args);clearCreate();
+    await refresh();if(created?.id){select(created.id);setExtraParcel(created);}
    },{clearRows:true})}/>:parcel?<>
     <button className="btn secondary" disabled={busy} onClick={()=>{select(null);setScanProof(null);setError('')}}>Tous les colis</button>
     <ParcelDetail {...{actor,parcel,busy,scannedId:scanProof?.status===parcel.status?scanProof.id:null,print:setPrint}}
+     attachCarrier={admin&&elevated?()=>perform(()=>attachTransportAccount(parcel)):undefined}
+     chooseVehicle={actor.role==='agency'?()=>perform(()=>chooseParcelVehicle(parcel)):undefined}
+     manageTransport={actor.role==='agency'?()=>openTransportFromParcel(parcel):undefined}
      startScan={()=>beginScan(parcel.id)} advance={args=>perform(async()=>{
       if(args.p_scanned_id&&(!scanProof||scanProof.id!==args.p_id||scanProof.status!==args.p_expected_status||scanProof.expires<=Date.now())){
        setScanProof(null);throw Error('Le scan a expiré. Scannez de nouveau ce colis.');
@@ -286,7 +348,6 @@ export function Connected({close}) {
      <div><h2>{actor.role==='agency'?'Colis du bureau':'Colis affectés'}</h2><p>{actor.role==='agency'?'Créez un envoi, éditez son étiquette et enregistrez son passage en réserve.':actor.role==='carrier'?'Scannez à l’enlèvement, puis signalez le départ vers le Maroc.':'Scannez à l’arrivée au bureau, puis enregistrez la remise.'}</p></div>
      <div className="row cp-connected-top">
      {actor.role==='agency'&&<button className="btn primary" disabled={busy} onClick={()=>perform(startParcel)}>Créer un colis</button>}
-     <button className="btn secondary" disabled={busy} onClick={()=>beginScan()}>Scanner un colis partagé</button>
      </div>
     </div>
     {rows.length?<ul className="records">{rows.map(p=><li key={p.id}><button className="record" disabled={busy} onClick={()=>{setExtraParcel(null);select(p.id);setScanProof(null);setError('')}}>
@@ -295,6 +356,29 @@ export function Connected({close}) {
     {cursor&&<button className="btn secondary" disabled={busy} onClick={()=>perform(loadMore)}>Charger les colis suivants</button>}
    </>)}
   </>}
+  {parcelVehicle&&<Dialog title="Véhicule du colis" close={()=>setParcelVehicle(null)}><form className="body flow" onSubmit={event=>{
+   event.preventDefault();
+   const vehicle=new FormData(event.currentTarget).get('parcelVehicle');
+   if(vehicle)void perform(()=>saveParcelVehicle(parcelVehicle.id,vehicle));
+  }}>
+   <p>Choisissez le véhicule qui prend ce colis. Le choix reste modifiable jusqu’au scan d’enlèvement.</p>
+   <label className="field">Véhicule<select name="parcelVehicle" defaultValue={parcelVehicle.selected} required>
+    <option value="">Choisir un véhicule…</option>{parcelVehicle.vehicles.map(v=><option key={v.id} value={v.id}>{v.identifier}{v.label?' · '+v.label:''}</option>)}
+   </select></label>
+   {error&&<p role="alert">{error}</p>}
+   <div className="row"><button type="button" className="btn secondary" disabled={busy} onClick={()=>setParcelVehicle(null)}>Annuler</button>
+    <button className="btn primary" disabled={busy}>Enregistrer le véhicule</button></div>
+  </form></Dialog>}
+  {assignment&&<Dialog title="Remplacer le compte de scan ?" close={()=>setAssignment(null)}><div className="body flow">
+   <p>Le compte {assignment.carrier.operator_id} recevra ce colis dans sa liste. Le compte précédent n’y aura plus accès.</p>
+   <div className="row"><button type="button" className="btn secondary" disabled={busy} onClick={()=>setAssignment(null)}>Annuler</button>
+    <button type="button" className="btn primary" disabled={busy} onClick={()=>perform(()=>saveTransportAccount(assignment.id,assignment.carrier.user_id))}>Confirmer le remplacement</button></div>
+  </div></Dialog>}
+  {leave&&<Dialog title="Quitter le nouveau colis ?" close={()=>setLeave(null)}><div className="body flow">
+   <p>Les informations saisies dans ce formulaire ne sont pas encore enregistrées.</p>
+   <div className="row"><button type="button" className="btn primary" onClick={()=>setLeave(null)}>Continuer la saisie</button>
+    <button type="button" className="btn secondary" onClick={()=>{const pending=leave;setLeave(null);pending();}}>Quitter sans enregistrer</button></div>
+  </div></Dialog>}
   {scan&&<Dialog title="Scanner un colis partagé" close={()=>setScan(false)}><div className="body">
    {scanError&&<p role="alert">{scanError}</p>}
    <Scanner key={scanAttempt} onRead={scanParcel} connected/>

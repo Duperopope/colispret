@@ -1,12 +1,22 @@
 import {useEffect,useState} from 'react';
 import {cloudRPC} from './cloud.js';
 
-const roles={agency:'Employé au départ',carrier:'Transporteur',depot:'Employé à l’arrivée'};
+const roles={agency:'Employé au départ',carrier:'Conducteur (compte de scan)',depot:'Employé à l’arrivée'};
 const kinds={agency:'Départ',depot:'Arrivée',both:'Départ et arrivée'};
 const canUse=(site,role)=>site.active&&(site.kind==='both'||site.kind===(role==='depot'?'depot':'agency'));
 const prefixes={agency:'TG',carrier:'TR',depot:'DP'};
 const teamError=e=>e?.code==='23505'?'Un bureau, une affectation ou une invitation existe déjà pour cette saisie.':e?.message||'Une erreur a empêché l’opération.';
 const dateTime=value=>new Date(value).toLocaleString('fr-FR');
+
+function AccountName({value={},onChange}){
+ return <div className="cp-name-pair">
+  {['last_name','first_name'].map(field=><label key={field} className="field">{field==='last_name'?'Nom':'Prénom'}
+   <input autoComplete="off" maxLength={64} required pattern=".*\S.*" value={value[field]??''} onChange={e=>onChange({...value,[field]:e.target.value})}/>
+  </label>)}
+ </div>;
+}
+const nameArgs=v=>({p_first_name:v.first_name.trim(),p_last_name:v.last_name.trim()});
+const fullName=v=>v.first_name&&v.last_name?v.first_name+' '+v.last_name+' · ':'';
 
 export function ClaimTeamInvite({onClaim}){
  const [token,setToken]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -29,6 +39,7 @@ export function ClaimTeamInvite({onClaim}){
 }
 
 export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
+ const [person,setPerson]=useState({}),[ownerName,setOwnerName]=useState({});
  const [view,setView]=useState(initialView||'overview');
  const [team,setTeam]=useState(null),[health,setHealth]=useState(null),[busy,setBusy]=useState(true);
  const [email,setEmail]=useState(''),[role,setRole]=useState(initialView==='carrier'?'carrier':'agency'),[site,setSite]=useState(initialView==='carrier'?(originSiteId||''):''),[number,setNumber]=useState('');
@@ -44,7 +55,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
  while(used.has(prefixes[role]+'-'+String(nextNumber).padStart(4,'0')))nextNumber++;
  const suggested=String(nextNumber).padStart(4,'0');
  function choose(next){
-  setView(next);setNotice('');setError('');setConfirm(null);setEdit(null);setDual(null);
+  setView(next);setNotice('');setPerson({});setEmail('');setAdminEmail('');setOwnerName({});setError('');setConfirm(null);setEdit(null);setDual(null);
   if(next==='carrier'||next==='people'){
    setRole(next==='carrier'?'carrier':'agency');
    setSite(next==='carrier'?(originSiteId||''):'');setNumber('');
@@ -73,8 +84,8 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
  async function invite(e){
   e.preventDefault();setSecret(null);
   await perform(async()=>{
-   const result=await cloudRPC('cp_admin_invite',{p_email:email.trim(),p_operator_id:prefixes[role]+'-'+(number.trim()||suggested),p_role:role,p_site_id:site});
-   setSecret({...result,email:email.trim()});setEmail('');setNumber('');
+   const result=await cloudRPC('cp_admin_invite_named',{...nameArgs(person),p_email:email.trim(),p_operator_id:prefixes[role]+'-'+(number.trim()||suggested),p_role:role,p_site_id:site});
+   setSecret({...result,email:email.trim()});setEmail('');setNumber('');setPerson({});
    setTeam(await cloudRPC('cp_admin_team'));
   });
  }
@@ -82,15 +93,15 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
   e.preventDefault();setSecret(null);
   await perform(async()=>{
    const address=adminEmail.trim();
-   const result=await cloudRPC('cp_admin_invite_owner',{p_email:address});
-   setSecret({...result,email:address});setAdminEmail('');
+   const result=await cloudRPC('cp_admin_invite_owner_named',{...nameArgs(ownerName),p_email:address});
+   setSecret({...result,email:address});setAdminEmail('');setOwnerName({});
    setTeam(await cloudRPC('cp_admin_team'));
   });
  }
  async function saveOperator(e){
   e.preventDefault();
   await perform(async()=>{
-   const ok=await cloudRPC('cp_admin_update_operator',{p_user_id:edit.id,p_operator_id:prefixes[edit.role]+'-'+edit.number.trim(),p_role:edit.role,p_site_id:edit.site,p_active:edit.active});
+   const ok=await cloudRPC('cp_admin_update_operator_named',{...nameArgs(edit),p_user_id:edit.id,p_operator_id:prefixes[edit.role]+'-'+edit.number.trim(),p_role:edit.role,p_site_id:edit.site,p_active:edit.active});
    if(!ok)throw new Error('Ce compte n’existe plus.');
    setEdit(null);setNotice('Affectation du compte enregistrée.');
    setTeam(await cloudRPC('cp_admin_team'));
@@ -124,16 +135,16 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
  }
  return <section className="flow" aria-label="Administration de l’équipe">
   <div className="cp-admin-intro">
-   <div><h2>{({sites:'Bureaux',carrier:'Transporteurs',people:'Équipe et invitations',security:'Droits administrateur',overview:'Administration'})[view]}</h2>
+   <div><h2>{({sites:'Bureaux',carrier:'Comptes conducteurs',people:'Équipe et invitations',security:'Droits administrateur',overview:'Administration'})[view]}</h2>
     <p>Préparez vos bureaux et les accès de l’équipe.</p></div>
-   <button className="btn secondary" onClick={onClose} disabled={busy}>{initialView?'Retour au nouveau colis':'Retour aux colis'}</button>
+   <button className="btn secondary" onClick={onClose} disabled={busy}>{initialView==='carrier'?'Retour au transport':initialView?'Retour au nouveau colis':'Retour aux colis'}</button>
   </div>
   {busy&&<p role="status">Communication avec le serveur…</p>}
   {notice&&<p role="status">{notice}</p>}
   {error&&<p role="alert">{error}</p>}
   {allowed&&team&&<>
    <div className="cp-admin-nav" role="group" aria-label="Sections d’administration">
-     {Object.entries({overview:'Vue d’ensemble',sites:'Bureaux',carrier:'Transporteurs',people:'Équipe',...(technical?{security:'Droits admin'}:{})}).map(([id,label])=><button type="button" className="btn secondary" aria-pressed={view===id} key={id} onClick={()=>choose(id)}>{label}</button>)}
+     {Object.entries({overview:'Vue d’ensemble',sites:'Bureaux',carrier:'Comptes conducteurs',people:'Équipe',...(technical?{security:'Droits admin'}:{})}).map(([id,label])=><button type="button" className="btn secondary" aria-pressed={view===id} key={id} onClick={()=>choose(id)}>{label}</button>)}
    </div>
    {secret&&<div className="cp-setup flow" role="status">
     <strong>Code à transmettre uniquement à {secret.email}</strong>
@@ -143,7 +154,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    </div>}
    {view==='overview'&&<div className="cp-admin-home">
     <button type="button" className="cp-admin-tile" onClick={()=>choose('sites')}><strong>Bureaux</strong><span>Créer et consulter les points de départ et d’arrivée.</span></button>
-    <button type="button" className="cp-admin-tile" onClick={()=>choose('carrier')}><strong>Transporteurs</strong><span>Inviter un conducteur et vérifier si son compte est actif.</span></button>
+    <button type="button" className="cp-admin-tile" onClick={()=>choose('carrier')}><strong>Comptes conducteurs</strong><span>Donner l’accès au scan à un conducteur. Les fiches et les véhicules se gèrent dans Transport.</span></button>
     <button type="button" className="cp-admin-tile" onClick={()=>choose('people')}><strong>Équipe</strong><span>Donner des accès aux employés et gérer les invitations.</span></button>
    </div>}
    {view==='sites'&&<>
@@ -168,8 +179,9 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    </div>}
    </>}
    {(view==='carrier'||view==='people')&&<><form className="flow" onSubmit={invite}>
-    <h3>{view==='carrier'?'Inviter un transporteur':'Inviter un membre de l’équipe'}</h3>
+    <h3>{view==='carrier'?'Inviter un conducteur':'Inviter un membre de l’équipe'}</h3>
     <p>L’invitation n’envoie pas d’e-mail. Partagez le code une seule fois avec la personne concernée, qui choisit elle-même son mot de passe.</p>
+    <AccountName value={person} onChange={setPerson}/>
     <label className="field"><span>Adresse e-mail</span><input type="email" autoComplete="off" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
     {view==='people'&&<label className="field"><span>Fonction</span><select value={role} onChange={e=>{setRole(e.target.value);setSite('');}}>
      {Object.entries(roles).map(([id,label])=><option key={id} value={id}>{label}</option>)}
@@ -188,29 +200,31 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
     <form className="flow" onSubmit={inviteAdmin}>
      <h3>Nommer un administrateur TATA GOLDEN</h3>
      <p>Cette personne pourra gérer les bureaux et les opérateurs, mais ne pourra pas nommer de propriétaire ni vous retirer l’accès. Aucun e-mail n’est envoyé automatiquement.</p>
+     <AccountName value={ownerName} onChange={setOwnerName}/>
      <label className="field"><span>Adresse e-mail du futur administrateur</span><input type="email" autoComplete="off" required maxLength={254} value={adminEmail} onChange={e=>setAdminEmail(e.target.value)}/></label>
      <button className="btn secondary" disabled={busy}>Créer l’invitation administrateur</button>
     </form>
     <ul className="records">
-     {team.admins?.map(a=><li className="record" key={a.user_id}><span>{a.email} · {a.role==='dev_admin'?'Propriétaire':'TATA GOLDEN'} · {a.active?'Actif':'Inactif'}</span>
+     {team.admins?.map(a=><li className="record" key={a.user_id}><span>{fullName(a)}{a.email} · {a.role==='dev_admin'?'Propriétaire':'TATA GOLDEN'} · {a.active?'Actif':'Inactif'}</span>
       {a.active&&a.role==='tata_admin'&&<button className="btn secondary" disabled={busy} onClick={()=>setConfirm({type:'admin',id:a.user_id,label:a.email})}>Retirer les droits admin</button>}
      </li>)}
-     {team.admin_invites?.map(i=><li className="record" key={i.id}><span>{i.email} · Invitation admin · {i.claimed_at?'Utilisée':i.revoked_at?'Annulée':new Date(i.expires_at)<=Date.now()?'Expirée':'En attente'}</span>
+     {team.admin_invites?.map(i=><li className="record" key={i.id}><span>{fullName(i)}{i.email} · Invitation admin · {i.claimed_at?'Utilisée':i.revoked_at?'Annulée':new Date(i.expires_at)<=Date.now()?'Expirée':'En attente'}</span>
       {!i.claimed_at&&!i.revoked_at&&new Date(i.expires_at)>Date.now()&&<button className="btn secondary" disabled={busy} onClick={()=>setConfirm({type:'adminInvite',id:i.id,label:i.email})}>Annuler l’invitation admin</button>}
      </li>)}
     </ul>
    </>}
    {(view==='carrier'||view==='people')&&<>
-   <h3>{view==='carrier'?'Transporteurs enregistrés':'Comptes opérateurs'}</h3>
-   {view==='carrier'&&activeInvites.some(i=>i.role==='carrier')&&<p>Invitation en attente : le transporteur doit activer son accès avant d’apparaître dans le nouveau colis.</p>}
-   {!(team.operators??[]).some(a=>view!=='carrier'||a.role==='carrier')?<p>{view==='carrier'?'Aucun transporteur actif ou enregistré.':'Aucun compte opérateur.'}</p>:<ul className="records">
-    {team.operators.filter(a=>view!=='carrier'||a.role==='carrier').map(a=><li className="record" key={a.user_id}><span>{a.operator_id} · {roles[a.role]} · {siteName(a.site_id)} · {a.active?'Actif':'Inactif'}{a.email?' · '+a.email:''}</span>
-      {!a.protected&&<button className="btn secondary" disabled={busy} onClick={()=>setEdit({id:a.user_id,role:a.role,site:a.site_id,active:a.active,number:a.operator_id.split('-')[1]})}>Modifier l’affectation</button>}
+   <h3>{view==='carrier'?'Comptes conducteurs enregistrés':'Comptes opérateurs'}</h3>
+   {view==='carrier'&&activeInvites.some(i=>i.role==='carrier')&&<p>Invitation en attente : le conducteur doit activer son accès avant de pouvoir être associé à une fiche pour les scans.</p>}
+   {!(team.operators??[]).some(a=>view!=='carrier'||a.role==='carrier')?<p>{view==='carrier'?'Aucun compte conducteur enregistré.':'Aucun compte opérateur.'}</p>:<ul className="records">
+    {team.operators.filter(a=>view!=='carrier'||a.role==='carrier').map(a=><li className="record" key={a.user_id}><span>{fullName(a)}{a.operator_id} · {roles[a.role]} · {siteName(a.site_id)} · {a.active?'Actif':'Inactif'}{a.email?' · '+a.email:''}</span>
+      {!a.protected&&<button className="btn secondary" disabled={busy} onClick={()=>setEdit({id:a.user_id,first_name:a.first_name,last_name:a.last_name,role:a.role,site:a.site_id,active:a.active,number:a.operator_id.split('-')[1]})}>Modifier l’affectation</button>}
       {a.active&&!a.protected&&<button className="btn secondary" disabled={busy} onClick={()=>setConfirm({type:'account',id:a.user_id,label:a.operator_id})}>Retirer l’accès</button>}
     </li>)}
    </ul>}
    {edit&&<form className="flow" onSubmit={saveOperator}>
     <h3>Modifier l’affectation</h3>
+    <AccountName value={edit} onChange={setEdit}/>
     <label className="field"><span>Fonction</span><select value={edit.role} onChange={e=>setEdit({...edit,role:e.target.value,site:''})}>
      {Object.entries(roles).map(([id,label])=><option key={id} value={id}>{label}</option>)}
     </select></label>
@@ -225,7 +239,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    {!(team.invites??[]).some(i=>view!=='carrier'||i.role==='carrier')?<p>Aucune invitation.</p>:<ul className="records">
     {team.invites.filter(i=>view!=='carrier'||i.role==='carrier').map(i=>{
      const status=i.claimed_at?'Utilisée':i.revoked_at?'Annulée':new Date(i.expires_at)<=Date.now()?'Expirée':'En attente';
-     return <li className="record" key={i.id}><span>{i.email} · {i.operator_id} · {siteName(i.site_id)} · {status}</span>
+     return <li className="record" key={i.id}><span>{fullName(i)}{i.email} · {i.operator_id} · {siteName(i.site_id)} · {status}</span>
       {status==='En attente'&&<button className="btn secondary" disabled={busy} onClick={()=>setConfirm({type:'invite',id:i.id,label:i.email})}>Annuler l’invitation</button>}
      </li>;
     })}

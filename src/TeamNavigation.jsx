@@ -1,0 +1,60 @@
+import {Package, ScanLine, ContactRound, Truck, KeyRound, Settings, LogOut, RefreshCw, ShieldCheck, ShieldAlert} from 'lucide-react';
+import './TeamNavigation.css';
+
+const roleTitles = {agency:'Expéditions',carrier:'Colis à transporter',depot:'Réception des colis'};
+const roles = {agency:'Agence',carrier:'Conducteur',depot:'Point de dépôt'};
+const titles = {
+  contacts:'Carnet clients', transport:'Transporteurs et véhicules', admin:'Comptes et accès',
+  offices:'Bureaux', cities:'Villes et couleurs', 'proof-demo':'Essai de remise'
+};
+
+export function TeamNavigation({actor,admin,elevated,panel,busy,onPanel,onScan,onRefresh,onSignOut}) {
+  const role = actor?.role;
+  const settings = ['offices'];
+  if (admin || role==='agency') settings.push('cities');
+  if (role==='depot') settings.push('proof-demo');
+  const configuring = settings.includes(panel);
+  const title = titles[panel] || roleTitles[role] || 'Administration';
+  const identity = admin ? (admin.role==='dev_admin'?'Super-administrateur':'Administrateur TATA GOLDEN') : roles[role];
+  const security = elevated?'Double authentification active':'Administration à sécuriser';
+  const Shield = elevated ? ShieldCheck : ShieldAlert;
+  const actions = [
+    actor && {key:null,label:'Colis',icon:Package},
+    actor && {key:'scan',label:'Scanner',name:'Scanner un colis partagé',icon:ScanLine,action:onScan},
+    role==='agency' && {key:'contacts',label:'Clients',name:'Carnet clients',icon:ContactRound},
+    (admin || role==='agency') && {key:'transport',label:'Transport',icon:Truck},
+    admin && {key:'admin',label:'Comptes',name:'Comptes et accès',icon:KeyRound},
+    {key:'offices',label:settings.length>1?'Réglages':'Bureaux',icon:Settings}
+  ].filter(Boolean);
+  return <div className="cp-work">
+    <div className="cp-work-bar">
+      <div>
+        <h1>{title}</h1>
+        <div className="cp-work-user" aria-label="Compte connecté">
+          <span>{identity}</span>
+          {admin && <span className={elevated?'is-secure':'is-pending'} role="img" aria-label={security} title={security}><Shield aria-hidden size={16}/></span>}
+          {actor?.operator_id && <span className="cp-work-code">{actor.operator_id}</span>}
+        </div>
+      </div>
+      <button type="button" aria-label="Actualiser" title="Actualiser" disabled={busy} onClick={onRefresh}>
+        <RefreshCw aria-hidden size={18}/><span>Actualiser</span>
+      </button>
+      <button type="button" aria-label="Se déconnecter" title="Se déconnecter" disabled={busy} onClick={onSignOut}>
+        <LogOut aria-hidden size={18}/><span>Se déconnecter</span>
+      </button>
+    </div>
+    <div role="navigation" aria-label="Espace équipe" className={'cp-work-links count-'+actions.length}>
+      {actions.map(({key,label,name,icon:Icon,action})=>
+        <button key={key??'parcels'} type="button" aria-label={name} title={name || titles[key] || label}
+          disabled={busy} aria-current={(key==='offices'?configuring:panel===key)?'page':undefined}
+          onClick={action || (()=>onPanel(key))}>
+          <Icon aria-hidden size={19}/>{label}
+        </button>
+      )}
+    </div>
+    {configuring && settings.length>1 && <div role="group" aria-label="Réglages" className="cp-work-settings">
+      {settings.map(key=><button type="button" key={key} disabled={busy} aria-pressed={key===panel}
+        onClick={()=>onPanel(key)}>{titles[key]}</button>)}
+    </div>}
+  </div>;
+}

@@ -1,0 +1,36 @@
+.cp-work{container-type:inline-size;min-width:0;color:#153a3b}
+.cp-work button{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:44px;font-size:.925rem;font-weight:650;line-height:1.2;border-radius:10px;padding:.4rem .8rem}
+.cp-work button svg{flex-shrink:0}
+.cp-work-bar{display:flex;align-items:center;gap:.3rem;margin-bottom:.75rem}
+.cp-work-bar>div{flex:1;min-width:0}
+.cp-work .cp-work-bar h1{font-size:1.7rem;letter-spacing:-.03em;line-height:1.1;margin:0;color:#123537;overflow-wrap:anywhere}
+.cp-work-user{display:flex;align-items:center;flex-wrap:wrap;gap:.15rem .35rem;font-size:.85rem;line-height:1.25;color:#405f60;margin-top:.25rem;overflow-wrap:anywhere}
+.cp-work-user svg{display:block}
+.cp-work-user .is-secure{color:#0d7860}
+.cp-work-user .is-pending{color:#ab4109}
+.cp-work-code{font-variant-numeric:tabular-nums}
+.cp-work-code:before{content:'· ';font-weight:800}
+.cp-work-links{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:5px;border:1px solid #d2e0dc;border-radius:14px;background:#fff;gap:4px}
+.cp-work-links button{padding-inline:.25rem}
+.cp-work-settings{display:flex;flex-wrap:wrap;margin-top:.35rem;gap:.25rem}
+.cp-work-settings button{border-radius:0;border-bottom:3px solid transparent}
+.cp-work-settings button[aria-pressed=true]{border-bottom-color:#b14a16;color:#91350c}
+@media (hover:hover){.cp-work button:enabled:hover{background:#e2eeed}}
+.cp-work-links button[aria-current=page],.cp-work-links button[aria-current=page]:hover{background:#123d3e;color:white}
+.cp-work-links button[aria-current=page] svg{color:#ffc991}
+@container(max-width:50rem){
+ .cp-work-bar button span{display:none}
+ .cp-work-bar button{width:44px;padding:0}
+ .cp-work-bar{gap:0;margin-bottom:.55rem}
+ .cp-work .cp-work-bar h1{font-size:1.35rem}
+ .cp-work-user{font-size:.77rem}
+ .cp-work-links button{font-size:.8rem;flex-direction:column;gap:4px;padding:.35rem .1rem;min-height:50px}
+}
+@container(max-width:33rem){
+ .cp-work-links.count-4,.cp-work-links.count-5,.cp-work-links.count-6{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .cp-work-links.count-4{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cp-work-links.count-4 button{flex-direction:row;gap:.35rem;min-height:44px}
+ .cp-work-links.count-5 button:first-child{grid-column:span 2}
+ .cp-work-settings button{font-size:.86rem;padding-inline:.45rem}
+}
+@media print{.cp-work{display:none}}

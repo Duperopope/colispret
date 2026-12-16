@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 const url=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
 assert(['localhost','127.0.0.1'].includes(new URL(url).hostname));
 const browser=await chromium.launch();
-const origin='15000000-0000-4000-8000-000000000001',depot='15000000-0000-4000-8000-000000000002',driver='15000000-0000-4000-8000-000000000003';
+const origin='15000000-0000-4000-8000-000000000001',depot='15000000-0000-4000-8000-000000000002',driver='15000000-0000-4000-8000-000000000003',profile='15000000-0000-4000-8000-000000000004',vehicle='15000000-0000-4000-8000-000000000005',id='15000000-0000-4000-8000-000000000006';
 const session={access_token:'fixture.'+Buffer.from(JSON.stringify({aal:'aal2'})).toString('base64url')+'.fixture',refresh_token:'fixture',user:{id:'fixture'}};
-let sites=[{id:origin,kind:'agency',name:'Saint-Étienne',active:true}], invites=[],active=false;
+let sites=[{id:origin,kind:'agency',name:'Saint-Étienne',active:true}],profiles=[],row=null,invited=false;
 const p=await browser.newPage({viewport:{width:360,height:720},isMobile:true,hasTouch:true});
 const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(7500);
 try{
@@ -17,19 +17,34 @@ try{
    case 'cp_my_actor':json={role:'agency',operator_id:'TG-9901',site_id:origin};break;
    case 'cp_my_admin':json={role:'dev_admin'};break;
    case 'cp_admin_health':json={schema_version:'fixture'};break;
-   case 'cp_admin_team':json={sites,invites,operators:[]};break;
+   case 'cp_admin_team':json={sites,invites:[],operators:[]};break;
    case 'cp_city_colors':json={};break;
-   case 'cp_page_parcels':json={parcels:[],next_cursor:null};break;
-   case 'cp_dispatch_options':json={depots:sites.filter(s=>['depot','both'].includes(s.kind)),carriers:active?[{user_id:driver,operator_id:'TR-0001'}]:[]};break;
+   case 'cp_page_parcels':json={parcels:row?[row]:[],next_cursor:null};break;
+   case 'cp_get_parcel':json=row;break;
+   case 'cp_dispatch_options':json={depots:sites.filter(s=>['depot','both'].includes(s.kind)),carriers:profiles[0]?.carrier_user_id?[{user_id:driver,operator_id:'TR-0007'}]:[],profiles};break;
+   case 'cp_transport_directory':assert.equal(args.p_site_id,origin);json={carriers:[],profiles};break;
    case 'cp_admin_add_site':
     assert.deepEqual(args,{p_name:'Rabat Agdal',p_kind:'depot'});
     json={id:depot,kind:'depot',name:args.p_name,active:true};sites.push(json);break;
    case 'cp_admin_enable_dual_site':
     assert.deepEqual(args,{p_site_id:depot});json=sites.find(s=>s.id===depot);json.kind='both';break;
+   case 'cp_save_transport_profile':
+    assert.equal(args.p_first_name,'Nabil');assert.equal(args.p_last_name,'El Exemple');assert.equal(args.p_site_id,origin);
+    json={id:profile,first_name:args.p_first_name,last_name:args.p_last_name,company:args.p_company,phone:args.p_phone,carrier_user_id:null,vehicles:[]};profiles.push(json);break;
+   case 'cp_save_transport_vehicle':
+    assert.equal(args.p_profile_id,profile);assert.equal(args.p_identifier,'PARC-07');
+    json={id:vehicle,identifier:args.p_identifier,label:args.p_label};profiles[0].vehicles.push(json);break;
    case 'cp_admin_invite':
-    assert.deepEqual(args,{p_email:'conducteur@example.invalid',p_operator_id:'TR-0001',p_role:'carrier',p_site_id:origin});
-    json={id:driver,expires_at:'2099-12-29T10:00:00Z',token:'fictitious-code'};
-    invites.push({...json,role:'carrier',status:'pending',operator_id:args.p_operator_id,site_id:origin,email:args.p_email});break;
+    invited=true;throw Error('Une fiche ne doit pas inviter un compte');
+   case 'cp_create_profile_parcel':
+    assert.equal(args.p_profile_id,profile);assert.equal(args.p_vehicle_id,null);assert.equal(args.p_depot_site_id,depot);
+    assert.deepEqual([args.p_data.sender.firstName,args.p_data.sender.lastName,args.p_data.sender.name],['Mina','El Exemple','Mina El Exemple']);
+    json=row={id,status:'draft',created_at:'2026-01-01T10:00:00Z',tracking_number:'TG-1234-5678-90AB-CDEF-1234',carrier_user_id:null,
+     transport:{profile_id:profile,first_name:'Nabil',last_name:'El Exemple',vehicle_identifier:null},data:args.p_data,events:[]};break;
+   case 'cp_set_parcel_vehicle':
+    assert.deepEqual(args,{p_parcel_id:id,p_vehicle_id:vehicle});json=row={...row,transport:{...row.transport,vehicle_id:vehicle,vehicle_identifier:'PARC-07'}};break;
+   case 'cp_admin_assign_carrier':
+    assert.deepEqual(args,{p_parcel_id:id,p_carrier_user_id:driver});json=row={...row,carrier_user_id:driver};break;
    default:throw Error('RPC inattendue: '+name);
   }
   await route.fulfill({json});
@@ -46,21 +61,38 @@ try{
  await button('Confirmer départ et arrivée').click();
  await p.getByText(/Ce bureau peut maintenant servir/).waitFor();
  await button('Retour au nouveau colis').click();
- assert.equal(await button('Ajouter un bureau d’arrivée').count(),0);
- await button('Inviter un transporteur').click();
- assert.equal(await p.getByLabel('Agence de rattachement').inputValue(),origin);
- await p.getByLabel('Adresse e-mail',{exact:true}).fill('conducteur@example.invalid');
- await button('Créer l’invitation').click();
- await p.getByText(/Aucun e-mail n’a été envoyé/).waitFor();
- await p.getByText(/Invitation en attente : le transporteur/).waitFor();
+ await button('Ajouter une fiche transporteur').click();
+ await button('Créer une fiche transporteur').click();
+ await p.getByLabel('Prénom',{exact:true}).fill('Nabil');await p.getByLabel('Nom',{exact:true}).fill('El Exemple');
+ await button('Enregistrer').click();
+ await button('Ajouter un véhicule').click();
+ await p.getByLabel('Identifiant du véhicule').fill('PARC-07');
+ await button('Enregistrer').click();
+ await p.getByText('Véhicule enregistré.').waitFor();
  await button('Retour au nouveau colis').click();
- await button('Inviter un transporteur').waitFor();
- assert.equal(await p.locator('select[name=depot]').count(),0,'Invitation seule ne donne pas les accès');
- active=true;
- await button('Vérifier la disponibilité').click();
  await p.locator('select[name=depot]').selectOption(depot);
- await p.locator('select[name=carrier]').selectOption(driver);
+ await p.locator('select[name=profile]').selectOption(profile);
+ await p.getByText(/Un compte conducteur devra être associé/).waitFor();
+ for(const [name,value] of Object.entries({'sender.firstName':'Mina','sender.lastName':'El Exemple','sender.address':'Rue Test','sender.city':'Lyon',
+  'recipient.firstName':'Nora','recipient.lastName':'Amal','recipient.address':'Rue Essai','recipient.city':'Rabat'}))
+   await p.locator('[name="'+name+'"]').fill(value);
+ await button('Carnet clients').click();
+ await p.getByRole('dialog',{name:'Quitter le nouveau colis ?'}).waitFor();
+ await button('Continuer la saisie').click();
+ assert.equal(await p.locator('[name="sender.firstName"]').inputValue(),'Mina');
+ await button('Enregistrer le colis').click();
+ await p.getByText('Aucun compte associé à ce colis',{exact:true}).waitFor();
+ assert.equal(row.carrier_user_id,null);assert.equal(invited,false);
+ await button('Renseigner le véhicule').click();
+ await p.getByRole('dialog',{name:'Véhicule du colis'}).locator('select').selectOption(vehicle);
+ await button('Enregistrer le véhicule').click();
+ await p.getByText('PARC-07',{exact:true}).waitFor();
+ // Simulate a later administrative link to a genuinely activated operator.
+ profiles[0].carrier_user_id=driver;
+ await button('Associer le compte pour le scan').click();
+ await p.getByText('Compte conducteur associé',{exact:true}).waitFor();
+ assert.equal(row.carrier_user_id,driver);
  assert(!(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)));
  assert.deepEqual(errors,[]);
- console.log('Premier colis : créer bureau, double fonction, invitation transporteur, attente et retour à la saisie (mobile).');
+ console.log('Premier colis : fiche et véhicule créés sans compte, saisie protégée, compte de scan associé ensuite.');
 }finally{await browser.close();}

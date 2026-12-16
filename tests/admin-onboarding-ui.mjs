@@ -14,7 +14,7 @@ try{
    const bodies={
     token:{access_token:'token-fixture',refresh_token:'refresh-fixture',expires_in:3600,user:{id:'fixture'}},
     cp_my_actor:{role:'agency',operator_id:'TG-9901'},cp_my_admin:{role:'dev_admin'},
-    cp_page_parcels:{parcels:[],next_cursor:null},cp_city_colors:{},cp_dispatch_options:{depots:[],carriers:[]},user:{id:'fixture',factors:[]}
+    cp_page_parcels:{parcels:[],next_cursor:null},cp_city_colors:{},cp_dispatch_options:{depots:[],carriers:[],profiles:[]},user:{id:'fixture',factors:[]}
    };
    assert.ok(Object.hasOwn(bodies,name),'RPC non prévu '+name);
    await route.fulfill({json:bodies[name]});
@@ -25,7 +25,7 @@ try{
   await p.getByRole('button',{name:'Se connecter',exact:true}).click();
   await p.getByText('Super-administrateur',{exact:true}).waitFor();
   await p.getByRole('button',{name:'Créer un colis',exact:true}).click();
-  await p.getByText('Votre agence de départ est prête',{exact:true}).waitFor();
+  await p.getByRole('heading',{name:'Préparer le trajet',exact:true}).waitFor();
   await p.getByRole('button',{name:'Ajouter un bureau d’arrivée',exact:true}).click();
   await p.getByRole('heading',{name:'Double vérification administrateur',exact:true}).waitFor();
   await p.getByRole('button',{name:/Configurer mon application|Commencer la configuration/}).waitFor();

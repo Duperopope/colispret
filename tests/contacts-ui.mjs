@@ -28,11 +28,14 @@ try{
    case 'cp_city_colors':return route.fulfill({json:[]});
    case 'cp_activate_my_admin':
    case 'cp_my_admin':return route.fulfill({json:null});
-   case 'cp_dispatch_options':return route.fulfill({json:{depots:[{id,name:'Dépôt A'}],carriers:[{user_id:id,operator_id:'TR-0001'}]}});
+   case 'cp_dispatch_options':return route.fulfill({json:{depots:[{id,name:'Dépôt A'}],profiles:[{id,first_name:'Jean',last_name:'Exemple',vehicles:[]}]}});
    case 'cp_search_contacts':assert.equal(args.p_kind,'customer');return route.fulfill({json:args.p_after?{contacts:[find],next:null}:{contacts:[fake],next:args.p_query?id:null}});
    case 'cp_save_contact':{
     assert.equal(args.p_kind,'customer');
     assert.equal(args.p_address.name,'Mina Modifiée');
+    assert.equal(args.p_address.firstName,'Mina');
+    assert.equal(args.p_address.lastName,'Modifiée');
+    assert.ok(!('_single' in args.p_address));
     assert.equal(args.p_id,id);
     fake.address=args.p_address;return route.fulfill({json:fake});
    }
@@ -44,7 +47,16 @@ try{
  await btn('Se connecter').click();
  await btn('Carnet clients').click();
  await btn('Modifier Mina Exemple').click();
- await page.getByLabel('Nom et prénom').fill('Mina Modifiée');
+ assert.equal(await page.getByLabel('Nom complet ou raison sociale').inputValue(),'Mina Exemple');
+ await btn('Séparer nom et prénom').click();
+ const last=page.getByLabel('Nom',{exact:true}),first=page.getByLabel('Prénom',{exact:true});
+ assert.equal(await last.inputValue(),'');
+ assert.equal(await first.inputValue(),'');
+ await last.fill('Modifiée');
+ await first.fill('M'.repeat(62));
+ assert.equal(await first.evaluate(el=>el.checkValidity()),false);
+ await first.fill('Mina');
+ assert.equal(await first.evaluate(el=>el.checkValidity()),true);
  await btn('Enregistrer la fiche').click();
  await page.getByText('Fiche enregistrée.').waitFor();
  await page.getByRole('searchbox').fill('Saint Etienne');
@@ -63,6 +75,14 @@ try{
  await btn('Choisir Mina Modifiée').click();
  assert.equal(await page.locator('[name="recipient.name"]').inputValue(),'Mina Modifiée');
  assert.equal(await page.locator('[name="recipient.postalCode"]').inputValue(),'42100');
+ assert.equal(await page.locator('[name="recipient.lastName"]').inputValue(),'Modifiée');
+ assert.equal(await page.locator('[name="sender.firstName"]').inputValue(),'Mina');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await btn('Entreprise ou nom unique').last().click();
+ await page.locator('[name="recipient.name"]').fill('Société Test');
+ const formData=await page.locator('[name="recipient.name"]').evaluate(el=>Object.fromEntries(new FormData(el.form)));
+ assert.equal(formData['recipient.name'],'Société Test');
+ assert.ok(!('recipient.lastName' in formData));
  assert.equal(await page.locator('[name="sender.name"]').inputValue(),'Mina Modifiée');
  assert.deepEqual(errors,[]);
  console.log('Carnet : écran agence, édition, recherche paginée et remplissage du formulaire vérifiés.');

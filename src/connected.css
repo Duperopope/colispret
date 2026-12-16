@@ -48,3 +48,14 @@
  #root .tg-team .cp-admin-home{grid-template-columns:1fr}
  #root .tg-team .cp-setup-list .btn{width:100%}
 }
+.cp-parcel-create{gap:1rem}
+.cp-create-section{min-width:0;background:#fff;border:1px solid #d6e0da;border-radius:1rem;padding:clamp(.8rem,2vw,1.3rem)}
+.cp-create-section h3{display:flex;align-items:center;gap:.55rem;font-size:1.13rem}
+.cp-create-section h3 span{display:inline-grid;place-items:center;min-width:1.7rem;height:1.7rem;border-radius:.5rem;background:#e6eeea;color:#183d39;font-size:.81rem}
+.cp-create-section fieldset{margin-inline:0;min-inline-size:0}
+.cp-connected-address{border:1px solid #d6e0da;border-radius:.75rem;padding:.7rem;min-inline-size:0}
+.cp-route-hint{border-left:3px solid #a2542e;padding:.35rem .7rem;background:#fff2e3;color:#4f3522}
+.cp-create-actions{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:.55rem}
+.cp-transport-summary{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem 1.4rem;padding:.65rem .85rem;border:1px solid #d8e3de;border-radius:.7rem;background:#f3f8f5}
+.cp-transport-summary small{color:#4d6260}
+@media(max-width:600px){.cp-create-actions{display:grid;grid-template-columns:1fr 1.7fr}.cp-create-actions:has(> :only-child){grid-template-columns:1fr}}
