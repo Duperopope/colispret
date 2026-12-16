@@ -4,3 +4,23 @@
 .cp-connected fieldset legend{margin-bottom:.55rem;font-weight:650}
 .cp-connected h2{margin-block:0 .25em}
 .cp-connected .record{margin-block:.35rem}
+.cp-connected{max-width:76rem;min-width:0;padding:clamp(1rem,3vw,2.4rem)}
+.cp-team-head{display:flex;justify-content:space-between;align-items:flex-start;gap:1.15rem;flex-wrap:wrap;padding:clamp(1rem,2.8vw,2rem);background:linear-gradient(140deg,#123537,#0e262b);color:#fff;border-radius:1rem}
+.cp-team-head h1{font-size:clamp(1.7rem,3.8vw,2.8rem);line-height:1.12;margin:.4rem 0 .65rem;color:#fff;overflow-wrap:anywhere}
+.cp-team-kicker{font-size:.72rem;letter-spacing:.13em;font-weight:800;color:#ffd9ad;margin:0}
+.cp-team-identity,.cp-team-account{display:flex;flex-wrap:wrap;gap:.45rem .7rem;align-items:center;font-size:.86rem}
+.cp-team-account .btn{min-height:2.5rem;background:#fff;color:#102e33;border:1px solid #fff}
+.cp-team-account .btn:hover{background:#ffdfbd;border-color:#ffdfbd}
+.cp-admin-badge{background:#ffe0bb;color:#462703;font-weight:750;border-radius:.33rem;padding:.22rem .45rem}
+.cp-team-secure{color:#d2e8e5}
+.cp-team-navs{display:flex;flex-wrap:wrap;gap:.55rem 1rem;padding:.6rem 0;border-bottom:1px solid #cfdcdb}
+.cp-team-navs [role=group]{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;min-width:0}
+.cp-team-navs [role=group]>span{font-size:.74rem;letter-spacing:.045em;font-weight:750;color:#334f54;padding:.25rem .25rem .25rem 0}
+.cp-team-nav-btn{border:1px solid #d5dedf;background:white;color:#183638;padding:.5rem .65rem;border-radius:.5rem;min-height:2.5rem;text-align:left;font:inherit;font-weight:650}
+.cp-team-nav-btn:hover,.cp-team-nav-btn[aria-pressed=true]{background:#e2eeed;border-color:#6a9694;color:#12383b}
+.cp-team-callout,.cp-team-action-header,.cp-team-empty{padding:1.05rem 1.2rem;border:1px solid #d4dfdd;border-radius:.8rem;background:#fff;min-width:0}
+.cp-team-callout{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;background:#fff3e5;border-color:#e4c49d}
+.cp-team-callout p,.cp-team-action-header p,.cp-team-empty p{margin:.25rem 0;max-width:66ch}
+.cp-team-action-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.7rem 1rem}
+.cp-team-empty{background:#f4f8f7}
+@media(max-width:480px){.cp-team-account .btn{font-size:.8rem;min-height:2.3rem}.cp-team-navs [role=group]>span{flex-basis:100%}.cp-team-head{border-radius:.7rem}.cp-team-action-header,.cp-team-callout,.cp-team-empty{padding:.8rem}.cp-team-nav-btn{font-size:.86rem}}

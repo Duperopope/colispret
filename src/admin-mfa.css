@@ -5,3 +5,6 @@
 .cp-admin-mfa form{display:grid;justify-items:start;gap:8px;margin-top:12px}
 #root .cp-admin-mfa input{max-width:12rem;font-variant-numeric:tabular-nums;letter-spacing:.13em}
 .cp-admin-mfa [role=alert]{color:#952126}
+.cp-admin-mfa .cp-mfa-steps{padding-inline-start:1.55rem;margin-block:12px 16px}
+.cp-admin-mfa .cp-mfa-steps li+li{margin-block-start:8px}
+.cp-admin-mfa form>p{margin:0 0 4px}

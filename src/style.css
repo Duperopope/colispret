@@ -21,7 +21,12 @@ aside{background:var(--ink);color:#fff;position:fixed;inset:0 auto 0 0;width:var
 .brand,.install,nav button{display:flex;align-items:center;font-weight:570;gap:13px}
 .brand{font-size:1.54rem;letter-spacing:-.05em;font-weight:740;padding-left:9px}
 .brand img{flex:none}
-.brand span{white-space:nowrap;letter-spacing:-.025em}
+.brand span{letter-spacing:-.025em}
+.shell .app-brand{display:grid;grid-template-columns:42px minmax(0,1fr);gap:10px;padding-inline:0;min-width:0}
+.shell .app-brand img{display:block;width:100%;height:auto;aspect-ratio:1}
+.app-brand-wordmark{display:grid;gap:3px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.app-brand-wordmark strong{font-size:clamp(1rem,1.3vw,1.15rem);font-weight:770;line-height:1.13;letter-spacing:.015em}
+.app-brand-wordmark small{font-size:.74rem;line-height:1.22;color:#c7d7d4;letter-spacing:.005em;font-weight:540}
 .team-link{display:flex;align-items:center;gap:13px;border-radius:12px;padding:0 16px;min-height:51px;color:#d4dfdc;text-decoration:none;font-size:.94rem;font-weight:570}
 .team-link:hover{background:#2c494b}
 .team-link:focus-visible{outline:2px solid #fcab80;outline-offset:-3px}
@@ -153,6 +158,9 @@ dt{font-weight:600;margin-top:8px}
  :root{--nav:0px}
  aside{position:static;overflow:visible;width:auto;flex-direction:row;align-items:center;justify-content:space-between;padding:calc(13px + env(safe-area-inset-top)) 22px 13px;gap:18px}
  .brand{padding:0;font-size:1.28rem;gap:10px}.brand img{width:35px;height:35px}
+ .shell .app-brand{grid-template-columns:34px minmax(0,1fr);gap:8px}
+ .app-brand-wordmark strong{font-size:1rem}
+ .app-brand-wordmark small{font-size:.70rem}
  .aside-end{display:block;border:0;margin:0;padding:0}
  .aside-end small,.install svg:last-child{display:none!important}
  .install{min-height:44px;font-size:.87rem;gap:8px;padding:0 10px}
@@ -228,7 +236,11 @@ dt{font-weight:600;margin-top:8px}
  nav button,nav .team-link{min-width:0;white-space:nowrap;letter-spacing:-.025em}
 }
 @media(max-width:380px){
- .shell>aside{gap:5px}
+ .shell>aside{gap:8px}
+ .shell .app-brand{grid-template-columns:32px minmax(0,1fr);gap:6px}
+ .app-brand-wordmark strong{font-size:.92rem}
+ .app-brand-wordmark small{font-size:.65rem}
+ .shell>aside .aside-end{flex:none}
  .shell>aside .aside-end{gap:6px;white-space:nowrap}
  .shell>aside .try-launch{padding-inline:7px;gap:4px}
  .shell>aside .aside-end .install{padding-inline:1px}

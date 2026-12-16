@@ -21,7 +21,10 @@ const TITLES={parcels:'Mes colis',clients:'Destinataires',data:'Données et rég
 const APP='/colispret/',NO_SENDER=Object.freeze({});
 function Shell({tab,go,open,installed,launch}){
  return <aside className={tab==='team'?'team-sidebar':'local-sidebar'}>
-  <div className="brand"><img src={APP+'logo.svg'} width="42" height="42" alt=""/><span>TATA GOLDEN</span></div>
+  <div className="brand app-brand">
+   <img src={APP+'logo.svg'} width="42" height="42" alt=""/>
+   <span className="app-brand-wordmark"><strong>TATA GOLDEN</strong><small>France → Maroc</small></span>
+  </div>
   <nav aria-label="Navigation principale">
    <a className="team-link" aria-current={tab==='team'?'page':undefined} href="#equipe"><ShieldCheck aria-hidden="true"/><span>Espace équipe</span></a>
    {tab==='team'?<a className="team-link" href="#local"><Package aria-hidden="true"/><span>Mode local</span></a>:navigation.map(([k,label,Icon])=><button key={k} aria-current={k===tab?'page':undefined} onClick={()=>go(k)}><Icon aria-hidden="true"/>{label}</button>)}

@@ -14,7 +14,9 @@ import {OfficeProfiles} from './OfficeProfiles.jsx';
 import {AdminMfa} from './AdminMfa.jsx';
 import './connected.css';
 
-const names={agency:'Tata Golden',carrier:'Transporteur',depot:'Point de dépôt'};
+const names={agency:'Agence',carrier:'Transporteur',depot:'Point de dépôt'};
+const panelTitles={contacts:'Carnets clients',cities:'Couleurs de tri',offices:'Bureaux et exploitants',admin:'Administration', 'proof-demo':'Preuve de remise fictive'};
+const roleHeadings={agency:'Suivi des expéditions',carrier:'Colis à transporter',depot:'Réception des colis'};
 const actions={received:'Confirmer la réception',labelled:'Confirmer l’étiquetage',stored:'Confirmer le stockage',collected:'Confirmer l’enlèvement',transit:'Confirmer le départ vers le Maroc',depot:'Confirmer l’arrivée au dépôt',delivered:'Confirmer la remise'};
 const scanActions={stored:'Scanner pour le stockage',collected:'Scanner pour l’enlèvement',depot:'Scanner pour la réception au dépôt'};
 const scanStages={labelled:'stored',stored:'collected',transit:'depot'};
@@ -43,7 +45,7 @@ function AddressFields({prefix,label,country}) {
     value={address[field]??''} onChange={e=>setAddress(previous=>({...previous,[field]:e.target.value}))} type={field==='phone'?'tel':'text'}/></label>)}
  </fieldset>;
 }
-function Create({options,create,busy,cancel}) {
+function Create({options,create,busy,cancel,configure}) {
  const {depots=[],carriers=[]}=options||{};
  return <form className="flow" onSubmit={e=>{
   e.preventDefault();const fields=new FormData(e.currentTarget);
@@ -52,7 +54,8 @@ function Create({options,create,busy,cancel}) {
   create({p_data:{sender:address('sender'),recipient:address('recipient'),...(ref?{ref}:{}),...(weight?{weight:Number(weight)}:{}),handling:fields.getAll('handling')},p_depot_site_id:fields.get('depot'),p_carrier_user_id:fields.get('carrier')});
  }}>
   <h2>Nouveau colis partagé</h2>
-  {!depots.length||!carriers.length?<p role="status">Aucune affectation disponible. Demandez à votre responsable de configurer les dépôts et transporteurs.</p>:<>
+  {!depots.length||!carriers.length?<div className="cp-team-callout" role="status"><h3>Il manque une affectation</h3><p>Pour créer un envoi, ajoutez au moins un dépôt de destination et un transporteur rattaché à votre agence.</p>
+   {configure?<button type="button" className="btn primary" onClick={configure}>Configurer les bureaux et les comptes</button>:<p>Votre responsable peut les ajouter dans Administration.</p>}</div>:<>
    <div className="cp-connected-grid"><AddressFields prefix="sender" label="Client expéditeur" country="France"/><AddressFields prefix="recipient" label="Client destinataire" country="Maroc"/></div>
    <div className="cp-connected-grid">
     <label className="field">Référence<input name="ref" maxLength={64}/></label>
@@ -182,33 +185,50 @@ export function Connected({close}) {
   const normalized={...parcel.data,ref:labelOf(parcel),id:parcel.id,date:parcel.created_at.slice(0,10),items:[],notes:'',events:parcel.events};
   return <Preview parcels={[normalized]} cityColors={colors} initialFormat={print} close={()=>setPrint(null)}/>;
  }
+ const heading=panelTitles[panel]||(session?(roleHeadings[actor?.role]||(admin?'Espace d’administration':'Mon accès')):'Connexion à l’espace équipe');
+ const tab=(label,value)=> <button key={label} type="button" className="cp-team-nav-btn" aria-pressed={panel===value} onClick={()=>openPanel(value)}>{label}</button>;
  return <section className="cp-connected body flow" aria-label="Suivi partagé">
-  <div className="row cp-connected-top"><h1>Suivi partagé</h1></div>
+  <header className="cp-team-head">
+   <div><p className="cp-team-kicker">TATA GOLDEN · TRANSPORT FRANCE–MAROC</p><h1>{heading}</h1>
+   {session&&<div className="cp-team-identity" aria-label="Compte connecté">
+    {admin&&<span className="cp-admin-badge">{admin.role==='dev_admin'?'Super-administrateur':'Administrateur TATA GOLDEN'}</span>}
+    {actor&&<span>{names[actor.role]} · {actor.operator_id}</span>}
+    {admin&&<span className="cp-team-secure">{elevated?'Double authentification active':'Administration à sécuriser'}</span>}
+    {!actor&&!admin&&<span>Aucun rôle actif attribué à ce compte.</span>}
+   </div>}</div>
+   {session&&<div className="cp-team-account">
+    <button className="btn secondary" disabled={busy} onClick={()=>perform(refresh,{clearRows:true})}>Actualiser</button>
+    <button className="btn secondary" disabled={busy} onClick={()=>perform(async()=>{
+     setRows([]);setExtraParcel(null);setCursor(null);setActor(null);setAdmin(null);setColors({});setPanel(null);setScan(false);setOptions(null);setPrint(null);select(null);setScanProof(null);setSession(null);await signOut();
+    })}>Se déconnecter</button>
+   </div>}
+  </header>
   {!cloudConfigured&&<p role="status">Le suivi partagé n’est pas encore configuré. Aucun colis partagé ne sera enregistré sur cet appareil.</p>}
   {notice&&<p role="status">{notice}</p>}
   {cloudConfigured&&!session&&!busy&&<ConnectForm busy={busy} activate={(email,password)=>perform(async()=>{
-   await register(email,password);setNotice('Vérifiez votre boîte mail et confirmez votre adresse, puis revenez sur cette page pour vous connecter.');
+   await register(email,password);setNotice('Confirmez votre adresse depuis le mail, puis revenez sur cette page pour vous connecter, même si le lien ouvre un autre onglet.');
   })} submit={(email,password)=>perform(async()=>{
    setNotice('');setSession(await signIn(email,password));await refresh();
   },{clearRows:true})}/>}
   {busy&&<p role="status">Communication avec le serveur…</p>}
   {error&&<p role="alert">{error}</p>}
   {session&&<>
-   <div className="row cp-connected-top">
-    <span>{actor?names[actor.role]+' · '+actor.operator_id:admin?'Administration':'Aucun rôle actif attribué à ce compte.'}</span>
-    <button className="btn secondary" disabled={busy} onClick={()=>perform(refresh,{clearRows:true})}>Actualiser</button>
-    <button className="btn secondary" disabled={busy} onClick={()=>perform(async()=>{
-     setRows([]);setExtraParcel(null);setCursor(null);setActor(null);setAdmin(null);setColors({});setPanel(null);setScan(false);setOptions(null);setPrint(null);select(null);setScanProof(null);setSession(null);await signOut();
-    })}>Se déconnecter</button>
-   </div>
-   <nav className="row cp-connected-top" aria-label="Outils équipe">
-    {actor&&<button className="btn secondary" onClick={()=>openPanel(null)}>Suivi</button>}
-    {actor?.role==='agency'&&<button className="btn secondary" onClick={()=>openPanel('contacts')}>Carnets clients</button>}
-    {(admin||actor?.role==='agency')&&<button className="btn secondary" onClick={()=>openPanel('cities')}>Réglages des villes</button>}
-    {(admin||actor)&&<button className="btn secondary" onClick={()=>openPanel('offices')}>Bureaux et exploitants</button>}
-    {admin&&<button className="btn secondary" onClick={()=>openPanel('admin')}>Administration</button>}
-    {actor?.role==='depot'&&<button className="btn secondary" onClick={()=>openPanel('proof-demo')}>Essayer la preuve fictive</button>}
-   </nav>
+   {(actor||admin)&&<div className="cp-team-navs">
+    {actor&&<div role="group" aria-label="Exploitation"><span>Exploitation</span>
+      {tab('Suivi',null)}
+      {actor.role==='agency'&&tab('Carnets clients','contacts')}
+      {actor.role==='depot'&&tab('Essai de remise','proof-demo')}
+    </div>}
+    <div role="group" aria-label="Paramètres"><span>Paramètres</span>
+      {(admin||actor?.role==='agency')&&tab('Réglages des villes','cities')}
+      {tab('Bureaux et exploitants','offices')}
+      {admin&&tab('Administration','admin')}
+    </div>
+   </div>}
+   {admin&&!elevated&&!panel&&!options&&!parcel&&!busy&&<div className="cp-team-callout">
+    <div><h2>Sécuriser ton accès administrateur</h2><p>Ton compte est reconnu. Configure la double authentification pour gérer les bureaux, les opérateurs et les invitations.</p></div>
+    <button type="button" className="btn primary" onClick={()=>openPanel('admin')}>Sécuriser mon accès</button>
+   </div>}
    {!admin&&!busy&&!panel&&<details><summary>J’ai un code d’invitation</summary><ClaimTeamInvite onClaim={()=>perform(refresh,{clearRows:true})}/></details>}
    {panel==='admin'&&admin&&(elevated?<TeamAdmin admin={admin} onClose={()=>openPanel(null)}/>:<AdminMfa onVerified={()=>setSession(getCloudSession())}/>)}
    {panel==='offices'&&(admin||actor)&&(admin&&!elevated?<AdminMfa onVerified={()=>setSession(getCloudSession())}/>:<OfficeProfiles admin={Boolean(admin&&elevated)} onClose={()=>openPanel(null)}/>)}
@@ -220,7 +240,7 @@ export function Connected({close}) {
       try{setColors(await cloudRPC('cp_set_city_color',{p_city:city,p_color:color,p_expected_color:expectedColor}));}
       catch(e){if(e.code==='40001')setColors(await cloudRPC('cp_city_colors'));throw e;}
      }}/>}
-   {!panel&&actor&&(options?<Create options={options} busy={busy} cancel={()=>setOptions(null)} create={args=>perform(async()=>{
+   {!panel&&actor&&(options?<Create options={options} busy={busy} configure={admin?()=>openPanel('admin'):undefined} cancel={()=>setOptions(null)} create={args=>perform(async()=>{
     await cloudRPC('cp_create_parcel',args);setOptions(null);select(null);
     await refresh();
    },{clearRows:true})}/>:parcel?<>
@@ -233,13 +253,16 @@ export function Connected({close}) {
       setScanProof(null);await cloudRPC('cp_advance_parcel',args);await refresh();
      },{clearRows:true})}/>
    </>:<>
-    <div className="row cp-connected-top">
+    <div className="cp-team-action-header">
+     <div><h2>{actor.role==='agency'?'Colis du bureau':'Colis affectés'}</h2><p>{actor.role==='agency'?'Créez un envoi, éditez son étiquette et enregistrez son passage en réserve.':actor.role==='carrier'?'Scannez à l’enlèvement, puis signalez le départ vers le Maroc.':'Scannez à l’arrivée au bureau, puis enregistrez la remise.'}</p></div>
+     <div className="row cp-connected-top">
      {actor.role==='agency'&&<button className="btn primary" disabled={busy} onClick={()=>perform(async()=>setOptions(await cloudRPC('cp_dispatch_options')))}>Créer un colis</button>}
      <button className="btn secondary" disabled={busy} onClick={()=>beginScan()}>Scanner un colis partagé</button>
+     </div>
     </div>
     {rows.length?<ul className="records">{rows.map(p=><li key={p.id}><button className="record" disabled={busy} onClick={()=>{setExtraParcel(null);select(p.id);setScanProof(null);setError('')}}>
      <span>{[labelOf(p),p.data.recipient?.city].filter(Boolean).join(' · ')}</span>{statusLabel(p.status)}</button></li>)}</ul>:
-     !busy&&!error&&<p>Aucun colis partagé accessible.</p>}
+     !busy&&!error&&<div className="cp-team-empty"><strong>{actor.role==='agency'?'Aucun envoi dans ce bureau':'Aucun colis affecté'}</strong><p>{actor.role==='agency'?'Les envois apparaîtront ici au fur et à mesure.':'Actualisez la liste après un passage à l’étape précédente.'}</p></div>}
     {cursor&&<button className="btn secondary" disabled={busy} onClick={()=>perform(loadMore)}>Charger les colis suivants</button>}
    </>)}
   </>}
