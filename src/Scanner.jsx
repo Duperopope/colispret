@@ -10,7 +10,7 @@ export function Scanner({onRead,connected=false}){
  const cameraSupported=!native&&typeof navigator!=='undefined'&&!!navigator.mediaDevices?.getUserMedia;
  function stop(){generation.current++;clearTimeout(timer.current);clearTimeout(expiry.current);stream.current?.getTracks().forEach(track=>track.stop());stream.current=null;if(video.current)video.current.srcObject=null;if(alive.current)setActive(false);}
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;stop();};},[]);
- function finish(value,scannedId=''){if(!alive.current||accepted.current)return;accepted.current=true;stop();setMessage('Code lu. Recherche du colis dans cet appareil…');onRead(value,scannedId);}
+ function finish(value,scannedId=''){if(!alive.current||accepted.current)return;accepted.current=true;stop();setMessage(connected?'Code lu. Vérification du colis partagé…':'Code lu. Recherche du colis dans cet appareil…');onRead(value,scannedId);}
  function pixels(source,max){const size=imageSize(source.videoWidth||source.width,source.videoHeight||source.height,max);const canvas=document.createElement('canvas');canvas.width=size.width;canvas.height=size.height;const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)throw Error('La lecture des images est indisponible sur cet appareil.');context.drawImage(source,0,0,size.width,size.height);return context.getImageData(0,0,size.width,size.height);}
  async function startCamera(){
   stop();accepted.current=false;const request=generation.current;setBusy(true);setMessage('Autorisez la caméra pour lire le QR du colis.');
@@ -35,7 +35,7 @@ export function Scanner({onRead,connected=false}){
    bitmap=await createImageBitmap(file);if(!alive.current||request!==generation.current)return;
    const result=decodeParcelQR(pixels(bitmap,1600));
    if(result.id)finish(result.id,result.id);else setMessage(result.status==='foreign'?'Ce QR ne correspond pas à un colis ColisPrêt.':'Aucun QR ColisPrêt lisible. Recadrez la photo autour du code, sans couper ses bords.');
-  }catch(error){if(alive.current&&request===generation.current)setMessage(error?.message?.startsWith('Photo ')||error?.message?.startsWith('Choisissez ')||error?.message?.startsWith('Cette image ')?error.message:'Impossible de lire cette image. Essayez une photo JPEG ou saisissez la référence.');}
+  }catch(error){if(alive.current&&request===generation.current)setMessage(error?.message?.startsWith('Photo ')||error?.message?.startsWith('Choisissez ')||error?.message?.startsWith('Cette image ')?error.message:(connected?'Impossible de lire cette image. Essayez une autre photo du QR.':'Impossible de lire cette image. Essayez une photo JPEG ou saisissez la référence.'));}
   finally{bitmap?.close();if(alive.current)setBusy(false);}
  }
  function submit(event){event.preventDefault();const value=reference.trim();if(!value){setMessage('Saisissez la référence inscrite sur le colis.');return;}accepted.current=false;finish(value);}

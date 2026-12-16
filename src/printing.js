@@ -1,7 +1,7 @@
 import {cityColor,inkFor,handlingLabels,validateHandling,validateCityColors} from './labels.js';
 import './print.css';
 import './receipt.css';
-import {agency,company,receiptDetails} from './receipt.js';
+import {agency,company,registeredOffice,labelLegal,receiptDetails} from './receipt.js';
 import {qrDataUrl} from './qr.js';
 const limits={name:64,company:64,address:64,address2:64,postalCode:16,city:40,region:40,country:40,phone:32,email:100,ref:64,order:64,carrier:40,tracking:64,sku:40};
 function text(value,key,max=limits[key]){
@@ -30,7 +30,7 @@ function parcel(value,colors){
 }
 function el(tag,className,content){const node=document.createElement(tag);if(className)node.className=className;if(content!==undefined)node.textContent=String(content);return node;}
 function append(parent,...children){parent.append(...children);return parent;}
-function logo(){const image=el('img','cp-logo');image.src='/colispret/logo.svg';image.alt='ColisPrêt';return image;}
+function logo(){const image=el('img','cp-logo');image.src='/colispret/logo.svg';image.alt='TATA GOLDEN';return image;}
 function header(title,sub){return append(el('header','cp-heading'),logo(),append(el('div'),el('h1',null,title),el('p',null,sub)));}
 function addressLines(person){return [person.name,person.company,person.address,person.address2,[person.postalCode,person.city].filter(Boolean).join(' '),person.region,person.country,person.phone].filter(Boolean);}
 function lineEstimate(person,columns){return addressLines(person).reduce((sum,line)=>sum+Math.ceil(line.length/columns),0);}
@@ -44,24 +44,36 @@ function addressBlock(person,title,compact=false){
 function field(label,value){return append(el('div','cp-field'),el('span',null,label),el('strong',null,value||'—'));}
 function fields(p){return append(el('div','cp-fields'),field('Référence',p.ref),field('Commande',p.order),field('Date',p.date),field('Poids',p.weight==null?'Non renseigné':p.weight.toLocaleString('fr-FR')+' kg'));}
 function qr(url){const image=el('img','cp-qr');image.src=url;image.alt='QR d’identification locale du colis';return image;}
-function footer(page){return el('footer','cp-footer',`Document interne · Ne constitue pas un affranchissement${page?' · '+page:''}`);}
+function footer(page,{compact=false}={}){
+  const block=el('footer','cp-footer');
+  if(compact){
+    block.append(el('div',null,labelLegal));
+  }else{
+    block.append(el('div',null,'Prestataire : '+company),el('div',null,registeredOffice),el('div',null,'Agence de dépôt : '+agency));
+  }
+  block.append(el('div',null,`${page?page+' · ':''}Ne constitue pas un affranchissement`));
+  return block;
+}
 function sheet(format){const page=el('section','cp-sheet cp-'+format);page.setAttribute('aria-label',format==='thermal'?'Étiquette 100 × 150 mm':'Page A4');return page;}
 function label(p,defaultSender,url){
   const sender=p.sender||defaultSender;
   const roomy=lineEstimate(p.recipient,18)*22+Math.max(1,lineEstimate(sender,32))*12<=170 && [p.ref,p.order,p.carrier,p.tracking].every(value=>value.length<=32);
   const label=el('article','cp-label'+(roomy?' cp-label-roomy':''));
-  const heading=header(p.color?p.recipient.city:'COLIS',p.handling.length?p.handling.map(code=>handlingLabels[code]).join(' · '):p.date);
+  const heading=header('COLIS',p.handling.length?p.handling.map(code=>handlingLabels[code]).join(' · '):p.date);
   if(p.color){
     label.classList.add('cp-sorted');
     label.style.setProperty('--cp-city',p.color);
     label.style.setProperty('--cp-city-ink',inkFor(p.color));
-    if(p.recipient.city.length>18)heading.classList.add('cp-long-city');
+    const city=el('bdi',null,p.recipient.city);
+    city.dir='auto';
+    city.style.fontSize=Math.min(25,440/Array.from(p.recipient.city.toUpperCase()).length)+'px';
+    label.append(append(el('div','cp-city-stripe'),city));
   }
   if(p.handling.length)heading.classList.add('cp-handling');
   label.append(heading,addressBlock(sender,'Expéditeur',true),addressBlock(p.recipient,'Destinataire'),fields(p));
   const bottom=el('div','cp-label-bottom');
   bottom.append(qr(url),append(el('div','cp-carrier'),field('Transporteur',p.carrier),field('Suivi',p.tracking),el('p','cp-id',p.id)));
-  label.append(bottom,footer());return label;
+  label.append(bottom,footer(null,{compact:true}));return label;
 }
 function table(headers,rows,widths){
   const table=el('table','cp-table');
@@ -73,7 +85,7 @@ function slip(p,sender,url){
   const pages=[],count=Math.max(1,Math.ceil(p.items.length/10));
   for(let i=0;i<count;i++){
     const page=sheet('slip');page.append(header('Bon de livraison',`Colis ${p.id}`),fields(p));
-    page.append(append(el('div','cp-addresses'),addressBlock(sender,'Expéditeur'),addressBlock(p.recipient,'Destinataire')));
+    page.append(append(el('div','cp-addresses'),addressBlock(sender,'Client expéditeur'),addressBlock(p.recipient,'Client destinataire')));
     page.append(table(['Référence article','Désignation','Quantité'],p.items.slice(i*10,(i+1)*10).map(item=>[item.sku,item.name,item.quantity]),['24%','62%','14%']));
     if(!p.items.length)page.append(el('p','cp-empty','Aucun contenu renseigné.'));
     page.append(el('p','cp-total',`${p.items.length} ligne(s) · ${p.items.reduce((n,item)=>n+item.quantity,0).toLocaleString('fr-FR')} unité(s) au total`));
@@ -90,10 +102,10 @@ function receipt(p,sender,url,events){
     if(!i && lineEstimate(sender,30)<=7 && lineEstimate(p.recipient,30)<=7 && p.items.slice(0,first).every(x=>x.name.length<=30&&x.sku.length<=16))page.classList.add('cp-receipt-roomy');
     const heading=header(i?'Annexe · Contenu déclaré':'Bon de dépôt',`Réf. ${p.ref} · Colis ${p.id}`);
     heading.append(qr(url));
-    page.append(heading,el('strong',null,agency),el('p',null,company));
+    page.append(heading);
     if(!i){
       page.append(append(el('div','cp-fields'),field('Réception',received),field('Agent de dépôt',text(actor,'agent',64)),field('Poids',p.weight==null?'Non renseigné':p.weight.toLocaleString('fr-FR')+' kg'),field('Unités',String(p.items.reduce((n,x)=>n+x.quantity,0)))));
-      page.append(append(el('div','cp-addresses'),addressBlock(sender,'Expéditeur'),addressBlock(p.recipient,'Destinataire')));
+      page.append(append(el('div','cp-addresses'),addressBlock(sender,'Client expéditeur'),addressBlock(p.recipient,'Client destinataire')));
     }
     const start=i?first+(i-1)*more:0;
     const rows=p.items.slice(start,start+(i?more:first)).map(x=>[x.sku,x.name,x.quantity]);
@@ -104,7 +116,7 @@ function receipt(p,sender,url,events){
       const conditions=el('section','cp-receipt-terms');
       conditions.append(el('h2',null,'Conditions générales de dépôt · Projet à valider par TATA GOLDEN'));
       for(const [title,description] of terms)conditions.append(append(el('p'),el('strong',null,title+' : '),el('span',null,description)));
-      page.append(conditions,append(el('div','cp-signatures'),el('section',null,'Expéditeur · Nom, date et signature'),el('section',null,'Agent de dépôt · Identifiant, date et signature')));
+      page.append(conditions,append(el('div','cp-signatures'),el('section',null,'Client expéditeur · Nom, date et signature'),el('section',null,'Agent de dépôt · Identifiant, date et signature')));
     }
     page.append(footer(`Projet non contractuel · ${version} · Page ${i+1}/${count}`));
     pages.push(page);

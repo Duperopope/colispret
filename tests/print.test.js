@@ -25,9 +25,11 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
     const sheets=[...root.querySelectorAll('.cp-sheet')];
     if(format==='a4'||format==='thermal'){
      for(const label of root.querySelectorAll('.cp-label')){
-      const title=label.querySelector('h1');
+      const title=label.querySelector('.cp-city-stripe bdi');
+      const strip=title.parentElement.getBoundingClientRect(), qr=label.querySelector('.cp-qr').getBoundingClientRect(), word=title.getBoundingClientRect();
+      if(strip.height<strip.width*10||strip.right>qr.left||word.height<=word.width||word.top<strip.top||word.bottom>strip.bottom)throw new Error('Bande de tri illisible ou superposée au QR');
       if(title.textContent!==person.city||!label.textContent.includes('Fragile')||
-        getComputedStyle(title).backgroundColor!=='rgb(21, 94, 239)'||
+        getComputedStyle(title.parentElement).backgroundColor!=='rgb(21, 94, 239)'||
         getComputedStyle(label).borderLeftColor!=='rgb(21, 94, 239)')throw new Error('Repères de tri absents');
      }
     }

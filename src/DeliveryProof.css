@@ -6,3 +6,6 @@
 .cp-proof input[type=file],.cp-proof details label{display:block;margin:10px 0;width:100%;min-width:0}
 .cp-proof [role=alert]{color:#932f14}
 @media print{.cp-proof{display:none!important}}
+
+.cp-proof-demo{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--soft)}
+.cp-proof-demo .btn{justify-self:start}

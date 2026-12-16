@@ -23,6 +23,9 @@ await p.route('https://*.supabase.co/**',async route=>{
  }
  assert.equal(auth,'Bearer token-'+role);
  let data;
+ if(name==='cp_my_admin')data=null;
+ if(name==='cp_activate_my_admin')data=false;
+ if(name==='cp_city_colors')data={};
  if(name==='cp_my_actor')data={user_id:role==='agency'?agency:driver,role,site_id:site,operator_id:({agency:'TG-0001',carrier:'TR-0001',depot:'DP-0001'})[role]};
  if(name==='cp_list_parcels')data=row?[{...row,data:{...row.data,
   sender:role==='agency'?row.data.sender:{city:row.data.sender.city},
@@ -41,9 +44,9 @@ await p.route('https://*.supabase.co/**',async route=>{
  if(name==='cp_advance_parcel'){
   assert.equal(args.p_expected_status,row.status);assert.equal(args.p_id,row.id);
   if(row.status==='draft')assert.equal(args.p_receipt_given,true);
-  if(row.status==='labelled')assert.equal(args.p_location,'A1');
+  if(row.status==='labelled'){assert.equal(args.p_location,'A1');assert.equal(args.p_scanned_id,id);}
   if(row.status==='stored'){assert.equal(role,'carrier');assert.equal(args.p_scanned_id,id);}
-  if(row.status==='transit'){assert.equal(role,'depot');assert.equal(args.p_location,'Rabat Agdal');}
+  if(row.status==='transit'){assert.equal(role,'depot');assert.equal(args.p_location,'Rabat Agdal');assert.equal(args.p_scanned_id,id);}
   if(row.status==='depot'){
     assert.equal(role,'depot');assert.equal(args.p_proof.shipmentId,id);
     assert.match(args.p_proof.photoSha256,/^[a-f0-9]{64}$/);assert.ok(!JSON.stringify(args).includes('data:image/'));
@@ -62,6 +65,13 @@ const login=async who=>{
  await p.getByLabel('Courriel').fill(who+'@exemple.fr');await p.getByLabel('Mot de passe').fill('démonstration');
  await click('Se connecter');
 };
+const png=await qrDataUrl('CP1:'+id);
+const qrFile=png=>({name:'qr.png',mimeType:'image/png',buffer:Buffer.from(png.split(',')[1],'base64')});
+const scan=async action=>{
+ await click(action);
+ assert.equal(await p.locator('#cp-scan-reference').count(),0);
+ await p.getByLabel('Photo du QR du colis').setInputFiles(qrFile(png));
+};
 try{
  await p.goto(url+'#equipe');
  await login('agency');
@@ -76,21 +86,27 @@ try{
  await p.locator('.cp-receipt').waitFor();
  await p.keyboard.press('Escape');
  await p.getByLabel(/J’ai vérifié le contenu/).check();await click('Confirmer la réception');
- await click('Confirmer l’étiquetage');await p.getByLabel('Zone de stockage').fill('A1');await click('Confirmer le stockage');
+ await click('Confirmer l’étiquetage');
+ assert.equal(await btn('Confirmer le stockage').count(),0);
+ await click('Scanner pour le stockage');
+ const alien=await qrDataUrl('CP1:e4a8f84f-e4bd-4b54-a936-b3b3e500d12d');
+ await p.getByLabel('Photo du QR du colis').setInputFiles(qrFile(alien));
+ await p.getByRole('alert').getByText(/aucun colis/).waitFor();
+ await p.getByLabel('Photo du QR du colis').setInputFiles(qrFile(png));
+ await p.getByLabel('Zone de stockage').fill('A1');await click('Confirmer le stockage');
  await p.getByText('En stockage',{exact:true}).waitFor();
  assert.equal(await btn('Scanner pour l’enlèvement').count(),0);
  await click('Se déconnecter');await login('carrier');
  assert.equal(await btn('Créer un colis').count(),0);
  await p.locator('.record').click();
- await click('Scanner pour l’enlèvement');
- assert.equal(await p.locator('#cp-scan-reference').count(),0);
- const png=await qrDataUrl('CP1:'+id);
- await p.getByLabel('Photo du QR du colis').setInputFiles({name:'qr.png',mimeType:'image/png',buffer:Buffer.from(png.split(',')[1],'base64')});
+ await scan('Scanner pour l’enlèvement');
  await click('Confirmer l’enlèvement');await click('Confirmer le départ vers le Maroc');
  await p.getByText('En transit',{exact:true}).waitFor();
  await click('Se déconnecter');await login('depot');
  await p.locator('.record').click();
  assert.equal(await p.getByText('Test Paris',{exact:true}).count(),0);
+ assert.equal(await btn('Confirmer l’arrivée au dépôt').count(),0);
+ await scan('Scanner pour la réception au dépôt');
  await p.getByLabel('Nom du point de dépôt').fill('Rabat Agdal');await click('Confirmer l’arrivée au dépôt');
  const proof=p.locator('.cp-proof');
  await proof.getByRole('checkbox').check();

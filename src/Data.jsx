@@ -41,6 +41,9 @@ export function Data({state,save,open,notify}){
  const modalTitle=modal?.type==='licenses'?'Crédits et licences':modal?.type==='export'?'Créer une sauvegarde chiffrée':modal?.type==='unlock'?'Ouvrir une sauvegarde':modal?.type==='restore'?'Vérifier la restauration':modal?.type==='csv'?'Vérifier les clients à importer':'Effacer les données locales';
  return <>
   <div className="settings">
+   <section className="box flow" aria-labelledby="data-shared"><h2 id="data-shared"><MapPin aria-hidden="true"/>Réglages partagés TATA GOLDEN</h2>
+   <p>Les couleurs par ville, les carnets clients partagés et les accès se gèrent dans l’espace équipe.</p>
+   <a className="btn secondary" href="#equipe">Ouvrir les réglages de l’équipe</a></section>
    <section className="box flow" aria-labelledby="data-sender"><h2 id="data-sender"><MapPin aria-hidden="true"/>Adresse du client expéditeur par défaut</h2>
     <p>Enregistrez l’adresse d’un client régulier pour la réutiliser. TATA GOLDEN reste le prestataire, pas l’expéditeur.</p>
     {hasSender?<AddressText a={state.sender}/>:<p className="hint">Aucune adresse d’expéditeur renseignée.</p>}

@@ -23,10 +23,10 @@ try{
   await page.locator('#cp-print-format').selectOption(format);
   const label=page.locator('.cp-'+format+' .cp-label');
   await label.waitFor();
-  assert.equal(await label.locator('h1').textContent(),'Fès');
+  assert.equal(await label.locator('.cp-city-stripe bdi').textContent(),'Fès');
   assert.match(await label.textContent(),/Fragile/);
   assert.equal(await label.evaluate(el=>getComputedStyle(el).borderTopColor),'rgb(245, 180, 0)');
-  assert.equal(await label.locator('h1').evaluate(el=>getComputedStyle(el).color),'rgb(0, 0, 0)');
+  assert.equal(await label.locator('.cp-city-stripe bdi').evaluate(el=>getComputedStyle(el).color),'rgb(0, 0, 0)');
  }
  console.log('Couleur + Fragile après rechargement, A4 et thermique : OK.');
 }finally{await browser?.close();await server.close()}

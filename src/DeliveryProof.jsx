@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {download} from './common'
 import {archiveLimit,sealProof,readProof} from './proof.js'
+import {demoShipmentId,fictionalProofMedia} from './identity-fixture.js'
 import './DeliveryProof.css'
 
 // Re-encode pixels, omitting the original file name, GPS coordinates and other metadata.
@@ -17,7 +18,47 @@ async function photoOf(file){
  }finally{image.close()}
 }
 
-export function DeliveryProof({shipmentId,onChange}){
+export function DeliveryProof({shipmentId,onChange,mode}){
+ if(mode==='identity-demo')return <IdentityProofDemo/>
+ return <ParcelDeliveryProof key={shipmentId} shipmentId={shipmentId} onChange={onChange}/>
+}
+
+export function IdentityProofDemo(){
+ const [media,setMedia]=useState(null),[receipt,setReceipt]=useState(null)
+ const [password,setPassword]=useState(''),[again,repeat]=useState('')
+ const [checked,check]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ const active=useRef(true)
+ useEffect(()=>{active.current=true;return()=>{active.current=false}},[])
+ async function save(){
+  if(again!==password){setError('Les mots de passe diffèrent.');return}
+  setBusy(true);setError('')
+  try{
+   const {archive,proof}=await sealProof({shipmentId:demoShipmentId,identityChecked:checked,...media},password)
+   if(!active.current)return
+   await download('remise-DEMO-CARTE-FICTIVE.json',archive)
+   if(active.current){setReceipt(proof);setPassword('');repeat('');setMedia(null);check(false)}
+  }catch(e){setError(e.message)}finally{setBusy(false)}
+ }
+ return <section className="cp-proof cp-proof-demo" aria-label="Essai avec une carte fictive">
+  <h3>Au dépôt : essai avec une carte fictive</h3>
+  <p>Ne photographiez ni n’importez de vraie pièce d’identité. Cette démo génère la carte et la signature factices. Elle ne modifie aucun colis.</p>
+  {receipt?<><ProofReader key={receipt.archiveSha256} proof={receipt} demo/>
+   <button type="button" className="btn secondary" onClick={()=>setReceipt(null)}>Recommencer l’essai</button></>:
+   <fieldset className="cp-proof" disabled={busy}>
+    {!media?<button type="button" className="btn secondary" onClick={()=>{try{setMedia(fictionalProofMedia())}catch{setError('Impossible de générer la carte fictive.')}}}>Générer la carte et la signature factices</button>:<>
+     <img src={media.photo} alt="Spécimen de carte fictive : Démo Exemple, référence TEST-0000"/>
+     <img src={media.signature} alt="Tracé de démonstration généré"/>
+     <label className="check"><input type="checkbox" checked={checked} onChange={e=>check(e.target.checked)}/>J’ai vérifié la carte fictive.</label>
+     <label>Mot de passe de l’essai (12 caractères minimum)<input type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+     <label>Confirmer le mot de passe de l’essai<input type="password" autoComplete="new-password" value={again} onChange={e=>repeat(e.target.value)}/></label>
+     <button type="button" className="btn secondary" disabled={!checked||!password||!again||busy} onClick={save}>Enregistrer la preuve fictive chiffrée</button>
+    </>}
+    {error&&<p role="alert">{error}</p>}
+   </fieldset>}
+ </section>
+}
+
+function ParcelDeliveryProof({shipmentId,onChange}){
  const pad=useRef(null),stroke=useRef(null),active=useRef(true)
  const [checked,check]=useState(false),[photo,setPhoto]=useState(''),[signed,sign]=useState(false)
  const [password,setPassword]=useState(''),[again,repeat]=useState('')
@@ -80,7 +121,7 @@ export function DeliveryProof({shipmentId,onChange}){
  </fieldset>
 }
 
-export function ProofReader({proof}){
+export function ProofReader({proof,demo=false}){
  const [media,show]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false)
  const input=useRef(null),pass=useRef(null)
  async function unlock(){
@@ -93,8 +134,8 @@ export function ProofReader({proof}){
  }
  if(!proof)return null
  return <div className="cp-proof">
-  <strong>Identité contrôlée · Remise signée</strong>
-  {media?<><img src={media.photo} alt="Photo du colis remis"/><img src={media.signature} alt="Signature de réception"/>
+  <strong>{demo?'Essai uniquement · Aucune remise validée':'Identité contrôlée · Remise signée'}</strong>
+  {media?<><img src={media.photo} alt={demo?'Carte fictive déchiffrée':'Photo du colis remis'}/><img src={media.signature} alt={demo?'Signature fictive déchiffrée':'Signature de réception'}/>
    <button className="btn secondary" type="button" onClick={()=>show(null)}>Masquer les images</button></>:
    <details><summary>Consulter la preuve chiffrée</summary>
     <label>Fichier de remise<input type="file" ref={input} accept=".json,application/json"/></label>

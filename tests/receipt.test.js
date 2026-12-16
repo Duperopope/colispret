@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {receiptDetails, RECEIPT_VERSION, knownReceiptVersion, agency, company} from '../src/receipt.js';
+import {receiptDetails, RECEIPT_VERSION, knownReceiptVersion, agency, company, registeredOffice} from '../src/receipt.js';
 
 test('projet de bon sans fausse réception, exclusion des produits dangereux et vérification SHEIN',()=>{
  const info=receiptDetails([]);
@@ -9,7 +9,8 @@ test('projet de bon sans fausse réception, exclusion des produits dangereux et 
  assert.match(info.terms.flat().join(' '),/produits dangereux ne sont pas acceptés/);
  assert.match(info.terms.flat().join(' '),/SHEIN.*confirmer leur admissibilité/);
  assert.match(agency,/Saint-Étienne · SIRET 932 800 352 00035/);
- assert.match(company,/SIREN 932 800 352 .*69100 Villeurbanne/);
+ assert.match(company,/SIREN 932 800 352/);
+ assert.match(registeredOffice,/69100 Villeurbanne · SIRET 932 800 352 00019/);
 });
 
 test('réimpression du bon avec horaire de Paris et agent du dépôt, sans les preuves de livraison',()=>{

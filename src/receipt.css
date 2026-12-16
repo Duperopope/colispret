@@ -21,3 +21,4 @@
 .cp-receipt-roomy .cp-receipt-terms h2{font-size:16px}
 .cp-receipt-roomy .cp-receipt-terms p{margin-top:3mm}
 .cp-receipt-roomy .cp-signatures section{height:30mm;font-size:13px;padding:3mm}
+.cp-receipt>.cp-footer{margin-top:auto;}

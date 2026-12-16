@@ -58,7 +58,10 @@ begin
   if p#>>'{events,0,actorId}' is distinct from 'TG-9001' then raise exception 'audit actor not derived from session'; end if;
   begin perform public.cp_advance_parcel(id,'draft'); raise exception 'stale version accepted'; exception when serialization_failure then null; end;
   perform public.cp_advance_parcel(id,'received');
-  perform public.cp_advance_parcel(id,'labelled','Zone test');
+  begin perform public.cp_advance_parcel(id,'labelled','Zone test'); raise exception 'missing scan accepted at storage'; exception when invalid_parameter_value then null; end;
+  begin perform public.cp_advance_parcel(id,'labelled','Zone test',p_scanned_id=>depot); raise exception 'wrong scan accepted at storage'; exception when invalid_parameter_value then null; end;
+  p:=public.cp_advance_parcel(id,'labelled','Zone test',p_scanned_id=>id);
+  if p#>>'{events,2,scannedId}' is distinct from id::text then raise exception 'storage scan not saved'; end if;
   begin perform public.cp_advance_parcel(id,'stored',p_scanned_id=>id); raise exception 'agency acted as carrier'; exception when insufficient_privilege then null; end;
 
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000005',true);
@@ -87,7 +90,10 @@ begin
   if public.cp_list_parcels()#>>'{0,id}' is distinct from id::text then raise exception 'assigned depot cannot see parcel'; end if;
   if public.cp_list_parcels()#>'{0,data,sender}' is distinct from '{"city":"Saint-Étienne"}'::jsonb or
     public.cp_list_parcels()#>>'{0,data,recipient,name}' is distinct from 'B' then raise exception 'depot contact data not scoped'; end if;
-  perform public.cp_advance_parcel(id,'transit','Rabat');
+  begin perform public.cp_advance_parcel(id,'transit','Rabat'); raise exception 'missing scan accepted at depot'; exception when invalid_parameter_value then null; end;
+  begin perform public.cp_advance_parcel(id,'transit','Rabat',p_scanned_id=>depot); raise exception 'wrong scan accepted at depot'; exception when invalid_parameter_value then null; end;
+  p:=public.cp_advance_parcel(id,'transit','Rabat',p_scanned_id=>id);
+  if p#>>'{events,5,scannedId}' is distinct from id::text then raise exception 'depot scan not saved'; end if;
   begin perform public.cp_advance_parcel(id,'depot',p_proof=>'{"photo":"raw.jpg"}'); raise exception 'raw photo accepted'; exception when invalid_parameter_value then null; end;
   w:=jsonb_build_object('shipmentId',id,'identityChecked',true,'photoSha256',repeat('a',64),'signatureSha256',repeat('b',64),'archiveSha256',repeat('c',64));
   p:=public.cp_advance_parcel(id,'depot',p_proof=>w);

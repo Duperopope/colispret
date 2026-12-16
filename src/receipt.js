@@ -1,8 +1,13 @@
 // Source : https://annuaire-entreprises.data.gouv.fr/entreprise/932800352
 // L’établissement de dépôt et le siège social sont distincts.
-export const agency = 'TATA GOLDEN 42 · 77 rue Antoine Durafour, 42100 Saint-Étienne · SIRET 932 800 352 00035';
+const siren = '932 800 352';
+const depotSiret = siren+' 00035';
+const officeSiret = siren+' 00019';
+export const agency = `TATA GOLDEN 42 · 77 rue Antoine Durafour, 42100 Saint-Étienne · SIRET ${depotSiret}`;
 // Greffe : https://www.pappers.fr/entreprise/tata-golden-932800352
-export const company = 'TATA GOLDEN · SAS au capital de 1 000 € · SIREN 932 800 352 · RCS Lyon · Siège : 57 B rue Racine, 69100 Villeurbanne';
+export const company = `TATA GOLDEN · SAS au capital de 1 000 € · SIREN ${siren} · RCS Lyon`;
+export const registeredOffice = `Siège : 57 B rue Racine, 69100 Villeurbanne · SIRET ${officeSiret}`;
+export const labelLegal = `TATA GOLDEN · SIREN ${siren} · SIRET agence ${depotSiret}`;
 
 // Conserver chaque version pour les réimpressions. Toute modification crée une nouvelle clé.
 export const RECEIPT_VERSION = 'TG-DEPOT-01-PROJET';

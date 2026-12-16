@@ -3,7 +3,7 @@ import {createServer} from 'vite';
 import assert from 'node:assert/strict';
 const server=await createServer({server:{host:'127.0.0.1',port:0}});
 await server.listen();
-const browser=await chromium.launch();
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
 const p=await browser.newPage({viewport:{width:390,height:850},locale:'fr-FR'});
 try {
  p.setDefaultTimeout(4500);
@@ -20,7 +20,7 @@ try {
  await click('Bon de dépôt · CG en projet');
  await p.locator('.cp-receipt').waitFor();
  const content=await p.locator('.cp-receipt').textContent();
- for(const x of ['Noé Essai','Amel Exemple','Couverture','TG-DEPOT-01-PROJET','SHEIN','Non enregistré'])assert(content.includes(x),x);
+ for(const x of ['Noé Essai','Amel Exemple','Couverture','TG-DEPOT-01-PROJET','SHEIN','Non enregistré','SIREN 932 800 352','SIRET 932 800 352 00019','SIRET 932 800 352 00035','Villeurbanne','Saint-Étienne'])assert(content.includes(x),x);
  await click('Retour');
  await p.locator('.record').first().click();
  await p.getByPlaceholder('TG-0001').fill('TG-0042');
@@ -30,8 +30,11 @@ try {
  await p.getByRole('button',{name:'Étiquette apposée'}).waitFor();
  await click('Bon de dépôt · CG en projet');
  const after=await p.locator('.cp-receipt').textContent();
+ assert.doesNotMatch(after,/Document interne/);
+ const footer=await p.locator('.cp-receipt footer').innerText();
+ for(const legal of ['Prestataire : TATA GOLDEN','Agence de dépôt : TATA GOLDEN 42','Projet non contractuel','57 B rue Racine','77 rue Antoine Durafour'])assert(footer.includes(legal),legal);
  assert(after.includes('TG-0042')&&after.includes('(Paris)')&&!after.includes('Non enregistré'));
- const pdf=await p.pdf({preferCSSPageSize:true,printBackground:true});
+ const pdf=await p.pdf({path:process.env.RECEIPT_PDF,preferCSSPageSize:true,printBackground:true});
  assert.equal(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length,1);
  console.log('Mobile receipt OK');
 } catch(err){console.error((await p.locator('body').innerText()).slice(-900));throw err}

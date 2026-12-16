@@ -1,16 +1,21 @@
 import {useEffect,useState} from 'react';
 import {cloudConfigured,cloudRPC,getCloudSession,register,signIn,signOut} from './cloud.js';
 import {Dialog,statusLabel,statuses} from './common.jsx';
-import {DeliveryProof,ProofReader} from './DeliveryProof.jsx';
+import {DeliveryProof,ProofReader,IdentityProofDemo} from './DeliveryProof.jsx';
 import {Preview} from './Preview.jsx';
 import {Scanner} from './Scanner.jsx';
 import {stages} from './workflow.js';
 import {roleForStage} from './operators.js';
 import {handlingLabels} from './labels.js';
+import {CitySettings} from './CitySettings.jsx';
+import {ContactBook,SelectContact} from './ContactBook.jsx';
+import {TeamAdmin,ClaimTeamInvite} from './TeamAdmin.jsx';
 import './connected.css';
 
 const names={agency:'Tata Golden',carrier:'Transporteur',depot:'Point de dépôt'};
 const actions={received:'Confirmer la réception',labelled:'Confirmer l’étiquetage',stored:'Confirmer le stockage',collected:'Confirmer l’enlèvement',transit:'Confirmer le départ vers le Maroc',depot:'Confirmer l’arrivée au dépôt',delivered:'Confirmer la remise'};
+const scanActions={stored:'Scanner pour le stockage',collected:'Scanner pour l’enlèvement',depot:'Scanner pour la réception au dépôt'};
+const scanStages={labelled:'stored',stored:'collected',transit:'depot'};
 const places={stored:'Zone de stockage',depot:'Nom du point de dépôt'};
 const dateFormat=new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short'});
 const labelOf=p=>p.data.ref||p.id;
@@ -28,11 +33,12 @@ function ConnectForm({submit,activate,busy}) {
  </form>;
 }
 function AddressFields({prefix,label,country}) {
- return <fieldset className="flow cp-connected-address"><legend>{label}</legend>
+ const [address,setAddress]=useState({country});
+ return <fieldset className="flow cp-connected-address"><legend>{label}</legend><SelectContact kind={prefix} onSelect={value=>setAddress({country,...value})}/>
   {Object.entries(streetFields).map(([field,text])=><label key={field} className="field">{text}<input
     name={prefix+'.'+field} required={['name','address','city','country'].includes(field)}
     maxLength={{address:64,name:64,city:40,postalCode:16,country:40,phone:32}[field]}
-    defaultValue={field==='country'?country:undefined} type={field==='phone'?'tel':'text'}/></label>)}
+    value={address[field]??''} onChange={e=>setAddress(previous=>({...previous,[field]:e.target.value}))} type={field==='phone'?'tel':'text'}/></label>)}
  </fieldset>;
 }
 function Create({options,create,busy,cancel}) {
@@ -62,8 +68,8 @@ function Create({options,create,busy,cancel}) {
 }
 function Stage({parcel,next,busy,advance,scannedId,startScan}) {
  const [location,locate]=useState(''),[receiptGiven,confirm]=useState(false),[proof,prove]=useState(null);
- if(next==='collected'&&scannedId!==parcel.id)return <div className="flow">
-  <p>Scannez le QR de ce colis pour l’enlever.</p><button className="btn primary" onClick={startScan} disabled={busy}>Scanner pour l’enlèvement</button></div>;
+ if(scanActions[next]&&scannedId!==parcel.id)return <div className="flow">
+  <p>Scannez le QR de ce colis pour confirmer le passage.</p><button className="btn primary" onClick={startScan} disabled={busy}>{scanActions[next]}</button></div>;
  return <fieldset className="flow" disabled={busy}>
   <legend>Prochaine étape</legend>
   {places[next]&&<label className="field">{places[next]}<input maxLength={80} value={location} onChange={e=>locate(e.target.value)}/></label>}
@@ -71,13 +77,13 @@ function Stage({parcel,next,busy,advance,scannedId,startScan}) {
    <p className="hint">Les conditions générales du bon sont en projet. Ne pas utiliser pour des envois réels.</p>
    <label className="check"><input type="checkbox" checked={receiptGiven} onChange={e=>confirm(e.target.checked)}/>J’ai vérifié le contenu et remis le bon à l’expéditeur.</label>
   </>}
-  {next==='collected'&&<p role="status">QR reconnu. Vérifiez le colis avant de continuer.</p>}
+  {scanActions[next]&&<p role="status">QR reconnu. Vérifiez le colis avant de continuer.</p>}
   {next==='delivered'&&<DeliveryProof shipmentId={parcel.id} onChange={prove}/>}
   <button className="btn primary" type="button"
     disabled={(places[next]&&!location.trim())||(next==='received'&&!receiptGiven)||(next==='delivered'&&!proof)}
     onClick={()=>advance({p_id:parcel.id,p_expected_status:parcel.status,
       p_location:places[next]?location.trim():null,p_receipt_given:receiptGiven,
-      p_scanned_id:next==='collected'?scannedId:null,p_proof:next==='delivered'?proof:null})}>{actions[next]}</button>
+      p_scanned_id:scanActions[next]?scannedId:null,p_proof:next==='delivered'?proof:null})}>{actions[next]}</button>
  </fieldset>;
 }
 function ParcelDetail({parcel,actor,busy,advance,scannedId,startScan,print}) {
@@ -95,51 +101,64 @@ function ParcelDetail({parcel,actor,busy,advance,scannedId,startScan,print}) {
   {authorized?<Stage key={parcel.id+':'+parcel.status} {...{parcel,next,busy,advance,scannedId,startScan}}/>:
    <p className="hint">{next?'L’étape suivante est réservée au rôle '+names[roleForStage(next)].toLowerCase()+'.':'Parcours terminé.'}</p>}
   {!!events.length&&<details><summary>Historique des passages</summary><ol>{events.map(e=><li key={e.status}>
-   {statuses[e.status]} · {e.actorId} · <time dateTime={e.at}>{dateFormat.format(new Date(e.at))}</time>
+   {statuses[e.status]} · {e.actorId} · <time dateTime={e.at}>{dateFormat.format(new Date(e.at))}</time>{e.scannedId&&' · QR lu'}
    {e.location&&' · '+e.location}</li>)}</ol></details>}
   {actor.role==='depot'&&proof&&<ProofReader key={proof.archiveSha256} proof={proof}/>}
  </section>;
 }
-export function Connected({close,cityColors}) {
+export function Connected({close}) {
  const [session,setSession]=useState(null), [actor,setActor]=useState(null), [rows,setRows]=useState([]);
  const [notice,setNotice]=useState('');
+ const [admin,setAdmin]=useState(null), [colors,setColors]=useState({}), [panel,setPanel]=useState(null);
  const [error,setError]=useState(''),[busy,setBusy]=useState(cloudConfigured),[selected,select]=useState(null);
- const [scan,setScan]=useState(false),[scanError,setScanError]=useState(''),[scanAttempt,setScanAttempt]=useState(0),[scannedId,setScanId]=useState(null);
+ const [scan,setScan]=useState(false),[scanError,setScanError]=useState(''),[scanAttempt,setScanAttempt]=useState(0),[scanProof,setScanProof]=useState(null);
  const [options,setOptions]=useState(null),[print,setPrint]=useState(null);
  useEffect(()=>{
   if(!cloudConfigured)return;
   let live=true;
   (async()=>{try{
    const stored=await getCloudSession();if(!live||!stored)return;setSession(stored);
-   const id=await cloudRPC('cp_my_actor');if(!live)return;setActor(id);
-   if(id){const list=await cloudRPC('cp_list_parcels');if(live)setRows(list);}
+   await refresh(()=>live);
   }catch(e){if(live){if(e?.status===401)setSession(null);setError(showError(e));}}
   finally{if(live)setBusy(false);}})();
   return ()=>{live=false};
  },[]);
+ useEffect(()=>{
+  if(!scanProof)return;
+  const timer=setTimeout(()=>setScanProof(null),Math.max(0,scanProof.expires-Date.now()));
+  return ()=>clearTimeout(timer);
+ },[scanProof]);
  async function perform(task,{clearRows=false}={}) {
   setBusy(true);setError('');
   try{await task();}catch(e){
-   if(e?.status===401){setSession(null);setActor(null);setRows([]);setOptions(null);setScan(false);select(null);setScanId(null);}
+   if(e?.status===401){setSession(null);setActor(null);setRows([]);setOptions(null);setScan(false);select(null);setScanProof(null);setAdmin(null);setColors({});setPanel(null);}
    else if(clearRows)setRows([]);setError(showError(e));
   }
   finally{setBusy(false);}
  }
- async function refresh(){
-  let id=await cloudRPC('cp_my_actor');
+ async function refresh(active=()=>true){
+  setScanProof(null);
+  let [id,privileged]=await Promise.all([cloudRPC('cp_my_actor'),cloudRPC('cp_my_admin')]);
   if(!id&&await cloudRPC('cp_activate_my_agency'))id=await cloudRPC('cp_my_actor');
-  setActor(id);if(!id){setRows([]);return;}
-  setRows(await cloudRPC('cp_list_parcels'));
+  if(!privileged&&await cloudRPC('cp_activate_my_admin'))privileged=await cloudRPC('cp_my_admin');
+  if(!active())return;
+  setActor(id);setAdmin(privileged);
+  const [list,palette]=await Promise.all([id?cloudRPC('cp_list_parcels'):[],(id||privileged)?cloudRPC('cp_city_colors'):{}]);
+  if(active()){setRows(list);setColors(palette||{});}
  }
+ function openPanel(name){setPanel(name);setOptions(null);select(null);setScanProof(null);setError('');}
  const parcel=rows.find(p=>p.id===selected);
+ function beginScan(requiredId=null){setScanProof(null);setScanError('');setScanAttempt(k=>k+1);setScan({requiredId});}
  function scanParcel(code,id){
   const found=id&&rows.find(p=>p.id===id);
   if(!found){setScanError('Ce QR ne correspond à aucun colis auquel vous avez accès.');setScanAttempt(k=>k+1);return;}
-  select(found.id);setScanId(found.status==='stored'?id:null);setScan(false);
+  if(scan.requiredId&&scan.requiredId!==found.id){setScanError('Le QR ne correspond pas au colis sélectionné.');setScanAttempt(k=>k+1);return;}
+  const next=scanStages[found.status];
+  select(found.id);setScanProof(next&&roleForStage(next)===actor.role?{id,status:found.status,expires:Date.now()+120000}:null);setScan(false);
  }
  if(print&&parcel){
   const normalized={...parcel.data,ref:labelOf(parcel),id:parcel.id,date:parcel.created_at.slice(0,10),items:[],notes:'',events:parcel.events};
-  return <Preview parcels={[normalized]} cityColors={cityColors} initialFormat={print} close={()=>setPrint(null)}/>;
+  return <Preview parcels={[normalized]} cityColors={colors} initialFormat={print} close={()=>setPrint(null)}/>;
  }
  return <section className="cp-connected body flow" aria-label="Suivi partagé">
   <div className="row cp-connected-top"><h1>Suivi partagé</h1><button className="btn secondary" onClick={close}>Retour</button></div>
@@ -154,27 +173,47 @@ export function Connected({close,cityColors}) {
   {error&&<p role="alert">{error}</p>}
   {session&&<>
    <div className="row cp-connected-top">
-    <span>{actor?names[actor.role]+' · '+actor.operator_id:'Aucun rôle actif attribué à ce compte.'}</span>
+    <span>{actor?names[actor.role]+' · '+actor.operator_id:admin?'Administration':'Aucun rôle actif attribué à ce compte.'}</span>
     <button className="btn secondary" disabled={busy} onClick={()=>perform(refresh,{clearRows:true})}>Actualiser</button>
     <button className="btn secondary" disabled={busy} onClick={()=>perform(async()=>{
-     setRows([]);setActor(null);setScan(false);setOptions(null);setPrint(null);select(null);setScanId(null);setSession(null);await signOut();
+     setRows([]);setActor(null);setAdmin(null);setColors({});setPanel(null);setScan(false);setOptions(null);setPrint(null);select(null);setScanProof(null);setSession(null);await signOut();
     })}>Se déconnecter</button>
    </div>
-   {actor&&(options?<Create options={options} busy={busy} cancel={()=>setOptions(null)} create={args=>perform(async()=>{
+   <nav className="row cp-connected-top" aria-label="Outils équipe">
+    {actor&&<button className="btn secondary" onClick={()=>openPanel(null)}>Suivi</button>}
+    {actor?.role==='agency'&&<button className="btn secondary" onClick={()=>openPanel('contacts')}>Carnets clients</button>}
+    {(admin||actor?.role==='agency')&&<button className="btn secondary" onClick={()=>openPanel('cities')}>Réglages des villes</button>}
+    {admin&&<button className="btn secondary" onClick={()=>openPanel('admin')}>Administration</button>}
+    {actor?.role==='depot'&&<button className="btn secondary" onClick={()=>openPanel('proof-demo')}>Essayer la preuve fictive</button>}
+   </nav>
+   {!actor&&!admin&&!busy&&<ClaimTeamInvite onClaim={()=>perform(refresh,{clearRows:true})}/>}
+   {panel==='admin'&&admin&&<TeamAdmin admin={admin} onClose={()=>openPanel(null)}/>}
+   {panel==='contacts'&&actor?.role==='agency'&&<ContactBook onClose={()=>openPanel(null)}/>}
+   {panel==='proof-demo'&&actor?.role==='depot'&&<IdentityProofDemo/>}
+   {panel==='cities'&&(admin||actor?.role==='agency')&&<CitySettings colors={colors}
+     destinations={rows.map(p=>p.data.recipient?.city).filter(Boolean)}
+     onSave={async({city,color,expectedColor})=>{
+      try{setColors(await cloudRPC('cp_set_city_color',{p_city:city,p_color:color,p_expected_color:expectedColor}));}
+      catch(e){if(e.code==='40001')setColors(await cloudRPC('cp_city_colors'));throw e;}
+     }}/>}
+   {!panel&&actor&&(options?<Create options={options} busy={busy} cancel={()=>setOptions(null)} create={args=>perform(async()=>{
     await cloudRPC('cp_create_parcel',args);setOptions(null);select(null);
     await refresh();
    },{clearRows:true})}/>:parcel?<>
-    <button className="btn secondary" disabled={busy} onClick={()=>{select(null);setScanId(null);setError('')}}>Tous les colis</button>
-    <ParcelDetail {...{actor,parcel,busy,scannedId,print:setPrint}}
-     startScan={()=>{setScanError('');setScan(true)}} advance={args=>perform(async()=>{
-      await cloudRPC('cp_advance_parcel',args);setScanId(null);await refresh();
+    <button className="btn secondary" disabled={busy} onClick={()=>{select(null);setScanProof(null);setError('')}}>Tous les colis</button>
+    <ParcelDetail {...{actor,parcel,busy,scannedId:scanProof?.status===parcel.status?scanProof.id:null,print:setPrint}}
+     startScan={()=>beginScan(parcel.id)} advance={args=>perform(async()=>{
+      if(args.p_scanned_id&&(!scanProof||scanProof.id!==args.p_id||scanProof.status!==args.p_expected_status||scanProof.expires<=Date.now())){
+       setScanProof(null);throw Error('Le scan a expiré. Scannez de nouveau ce colis.');
+      }
+      setScanProof(null);await cloudRPC('cp_advance_parcel',args);await refresh();
      },{clearRows:true})}/>
    </>:<>
     <div className="row cp-connected-top">
      {actor.role==='agency'&&<button className="btn primary" disabled={busy} onClick={()=>perform(async()=>setOptions(await cloudRPC('cp_dispatch_options')))}>Créer un colis</button>}
-     <button className="btn secondary" disabled={busy} onClick={()=>{setScanError('');setScan(true)}}>Scanner un colis partagé</button>
+     <button className="btn secondary" disabled={busy} onClick={()=>beginScan()}>Scanner un colis partagé</button>
     </div>
-    {rows.length?<ul className="records">{rows.map(p=><li key={p.id}><button className="record" disabled={busy} onClick={()=>{select(p.id);setScanId(null);setError('')}}>
+    {rows.length?<ul className="records">{rows.map(p=><li key={p.id}><button className="record" disabled={busy} onClick={()=>{select(p.id);setScanProof(null);setError('')}}>
      <span>{[labelOf(p),p.data.recipient?.city].filter(Boolean).join(' · ')}</span>{statusLabel(p.status)}</button></li>)}</ul>:
      !busy&&!error&&<p>Aucun colis partagé accessible.</p>}
    </>)}

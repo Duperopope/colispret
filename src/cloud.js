@@ -2,7 +2,7 @@ const url='https://npduxphuhsalmkmlhebs.supabase.co';
 // Supabase publishable key, intended for browsers. Authorization is enforced by Postgres.
 const publicKey='sb_publishable_Mm-hU9FxjTFjnX5C52C2SA_BVaWzvBx';
 export const cloudConfigured=Boolean(publicKey&&url);
-const allowed=new Set(['cp_my_actor','cp_activate_my_agency','cp_list_parcels','cp_dispatch_options','cp_create_parcel','cp_advance_parcel']);
+const allowed=new Set(['cp_my_actor','cp_activate_my_agency','cp_list_parcels','cp_dispatch_options','cp_create_parcel','cp_advance_parcel','cp_city_colors','cp_set_city_color','cp_my_admin','cp_activate_my_admin','cp_admin_add_site','cp_admin_team','cp_admin_health','cp_admin_invite','cp_admin_revoke','cp_claim_invite','cp_search_contacts','cp_save_contact','cp_delete_contact']);
 let current=null, pending=null, epoch=0;
 const fail=(message,status,code)=>Object.assign(new Error(message),{status,code});
 const messages={
