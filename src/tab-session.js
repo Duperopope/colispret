@@ -1,7 +1,7 @@
 // One entry in this tab, not a persistent "remember me" cookie. A different
 // page sharing the GitHub Pages origin should not find plain credentials in
 // sessionStorage. This cannot protect against scripts running inside this page.
-const keyName='cpTeamKey', record='colispret:team:1';
+const keyName='cpTeamKey', viewName='cpTeamView', record='colispret:team:1';
 export const idleLimit=15*60*1000;
 let deadline=0;
 export const idleRemaining=()=>Math.max(0,deadline-Date.now());
@@ -12,7 +12,7 @@ export function clearTabSession(){
  try{sessionStorage.removeItem(record);}catch{}
  try{
   if(history.state?.[keyName]){
-   const state={...history.state};delete state[keyName];history.replaceState(state,'');
+   const state={...history.state};delete state[keyName];delete state[viewName];history.replaceState(state,'');
   }
  }catch{}
 }
@@ -54,4 +54,23 @@ export async function readTabSession(){
   deadline=expires;
   return {token:value.token,refresh:value.refresh,until:value.until,user:{id:value.id}};
  }catch{clearTabSession();return null;}
+}
+
+// A navigation hint in the same history entry as the session key. Never persist
+// forms, names, tracking codes, photos, scan evidence or privileged workflow state.
+export function readTabView(){
+ try{
+  const state=history.state;
+  if(state?.[keyName]&&location.hash==='#equipe')return state[viewName]??null;
+ }catch{}
+ return null;
+}
+export function saveTabView(view){
+ try{
+  const state=history.state;
+  if(!state?.[keyName]||location.hash!=='#equipe'||!idleRemaining()||state[viewName]===view)return;
+  const next={...state};
+  if(view)next[viewName]=view;else delete next[viewName];
+  history.replaceState(next,'');
+ }catch{} // No history access: normal navigation still works.
 }

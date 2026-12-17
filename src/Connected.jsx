@@ -1,6 +1,6 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useLayoutEffect,useState} from 'react';
 import {cloudConfigured,cloudRPC,getCloudSession,restoreCloudSession,register,signIn,signOut} from './cloud.js';
-import {markActivity,idleRemaining} from './tab-session.js';
+import {markActivity,idleRemaining,readTabView,saveTabView} from './tab-session.js';
 import {Dialog,statusLabel,statuses} from './common.jsx';
 import {DeliveryProof,ProofReader,IdentityProofDemo} from './DeliveryProof.jsx';
 import {Preview} from './Preview.jsx';
@@ -30,6 +30,20 @@ const labelOf=p=>p.data.ref||p.tracking_number||'Colis';
 const transportName=p=>[p?.company,[p?.first_name,p?.last_name].filter(Boolean).join(' ')].filter(Boolean).join(' · ')||'Transporteur';
 const showError=e=>e?.message||'Impossible de joindre le suivi partagé. Réessayez.';
 const streetFields={name:'Nom',address:'Adresse',city:'Ville',postalCode:'Code postal',country:'Pays',phone:'Téléphone'};
+
+// History is a navigation hint only. The current server roles and the
+// parcel visibility RPC, not browser state, decide which screen can reopen.
+const parcelId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+function allowedPanel(view,actor,admin){
+ switch(view){
+  case 'contacts':return actor?.role==='agency';
+  case 'cities':case 'transport':return Boolean(admin)||actor?.role==='agency';
+  case 'admin':return Boolean(admin);
+  case 'offices':return Boolean(admin||actor);
+  case 'proof-demo':return actor?.role==='depot';
+  default:return false;
+ }
+}
 
 function ConnectForm({submit,activate,busy}) {
  const [newAccount,setNewAccount]=useState(false);
@@ -185,7 +199,7 @@ export function Connected({close}) {
   let live=true;
   (async()=>{try{
    const stored=await restoreCloudSession();if(!live||!stored)return;
-   if(!stored.mfaFactors?.length)await refresh(()=>live);
+   if(!stored.mfaFactors?.length)await refresh(()=>live,readTabView());
    if(live)setSession(stored);
   }catch(e){if(live){
    setError(showError(e));setActor(null);setAdmin(null);
@@ -226,15 +240,39 @@ export function Connected({close}) {
   }
   finally{setBusy(false);}
  }
- async function refresh(active=()=>true){
+ useLayoutEffect(()=>{
+  if(!session||awaitingCode)return;
+  saveTabView(allowedPanel(panel,actor,admin)?panel:
+   options?'create':selected&&parcelId.test(selected)?selected:null);
+ },[session,awaitingCode,panel,actor,admin,options,selected]);
+ async function refresh(active=()=>true,view=null){
   setScanProof(null);
   let [id,privileged]=await Promise.all([cloudRPC('cp_my_actor'),cloudRPC('cp_my_admin')]);
   if(!id&&await cloudRPC('cp_activate_my_agency'))id=await cloudRPC('cp_my_actor');
   if(!privileged&&await cloudRPC('cp_activate_my_admin'))privileged=await cloudRPC('cp_my_admin');
   if(!active())return;
   setActor(id);setAdmin(privileged);
-  const [page,palette,detail]=await Promise.all([id?cloudRPC('cp_page_parcels'):{parcels:[],next_cursor:null},(id||privileged)?cloudRPC('cp_city_colors'):{},id&&selected?cloudRPC('cp_get_parcel',{p_id:selected}):null]);
-  if(active()){setRows(page.parcels);setCursor(page.next_cursor);setExtraParcel(detail);setColors(palette||{});}
+  const target=id&&(typeof view==='string'&&parcelId.test(view)?view:selected);
+  const [page,palette,detail,dispatch]=await Promise.all([
+   id?cloudRPC('cp_page_parcels'):{parcels:[],next_cursor:null},
+   (id||privileged)?cloudRPC('cp_city_colors'):{},
+   target?cloudRPC('cp_get_parcel',{p_id:target}).catch(e=>{
+    if([403,404].includes(e.status)||e.code==='P0002'||e.code==='42501')return null;
+    throw e;
+   }):null,
+   view==='create'&&id?.role==='agency'?cloudRPC('cp_dispatch_options'):null
+  ]);
+  if(!active())return;
+  setRows(page.parcels);setCursor(page.next_cursor);setColors(palette||{});
+  if(target&&detail?.id===target){setExtraParcel(detail);select(target);}
+  else {
+   setExtraParcel(null);
+   if(target||selected){select(null);setNotice('Ce colis n’est plus disponible. Retour à la liste.');}
+  }
+  if(view){
+   if(allowedPanel(view,id,privileged))setPanel(view);
+   if(dispatch)setOptions(dispatch);
+  }else if(panel&&!allowedPanel(panel,id,privileged))setPanel(null);
  }
  function openPanel(name){setAdminStart(null);setReturnParcel(null);setReturnTransportProfile(null);setTransportCarry(null);setAdminSite(null);setPanel(name);clearCreate();select(null);setScanProof(null);setError('');}
  function openSetup(view){openPanel(view==='transport'?'transport':'admin');setAdminStart(view);}

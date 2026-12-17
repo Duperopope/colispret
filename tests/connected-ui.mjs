@@ -12,7 +12,7 @@ const id='c26e18ea-935a-4a36-8396-d183caa102fd',site='e768303a-ef66-4bfc-b36e-cd
 const profile='bbbc0300-7c75-4aad-a16c-f4ad24350000',vehicle='bbbc0300-7c75-4aad-a16c-f4ad24350001';
 const transport={profile_id:profile,first_name:'Nabil',last_name:'Essai',company:'',vehicle_id:vehicle,vehicle_identifier:'FOURGON-07'};
 const trackingNumber='TG-AB12-CD34-EF56-AB78-CD90';
-let role='agency',row=null,offline=false;
+let role='agency',row=null,offline=false,hidden=false,firstPage=true;
 const actions={draft:'received',received:'labelled',labelled:'stored',stored:'collected',collected:'transit',transit:'depot',depot:'delivered'};
 const errors=[];
 p.on('pageerror',e=>errors.push(e.message));
@@ -31,10 +31,11 @@ await p.route('https://*.supabase.co/**',async route=>{
  if(name==='cp_activate_my_admin')data=false;
  if(name==='cp_city_colors')data={};
  if(name==='cp_my_actor')data={user_id:role==='agency'?agency:driver,role,site_id:site,operator_id:({agency:'TG-0001',carrier:'TR-0001',depot:'DP-0001'})[role]};
+ if(name==='cp_get_parcel'&&hidden)return route.fulfill({status:403,json:{code:'42501'}});
  if(name==='cp_page_parcels'||name==='cp_get_parcel'){const view=row?{...row,data:{...row.data,
   sender:role==='agency'?row.data.sender:{city:row.data.sender.city},
   recipient:role==='carrier'?{city:row.data.recipient.city}:row.data.recipient,
- }}:null;data=name==='cp_get_parcel'?(args.p_id===id?view:null):{parcels:view?[view]:[],next_cursor:null};}
+ }}:null;data=name==='cp_get_parcel'?(args.p_id===id?view:null):{parcels:view&&firstPage?[view]:[],next_cursor:null};}
  if(name==='cp_dispatch_options')data={depots:[{id:site,name:'Rabat'}],carriers:[{user_id:driver,operator_id:'TR-0001'}],profiles:[{id:profile,first_name:'Nabil',last_name:'Essai',carrier_user_id:driver,vehicles:[{id:vehicle,identifier:'FOURGON-07'}]}]};
  if(name==='cp_create_profile_parcel'){
   assert.equal(role,'agency');
@@ -86,6 +87,30 @@ try{
  await p.getByLabel('Fragile').check();
  await click('Enregistrer le colis');
  await p.getByText('FOURGON-07',{exact:true}).waitFor();
+ // Reload while on a draft, even if it is now outside page one.
+ firstPage=false;
+ await p.reload();
+ await p.getByText('FOURGON-07',{exact:true}).waitFor();
+ await btn('Tous les colis').waitFor();
+ const state=await p.evaluate(()=>JSON.stringify([history.state,sessionStorage,localStorage,location.href]));
+ for(const secret of ['Test Paris','1 rue Fictive',trackingNumber,'FOURGON-07'])assert(!state.includes(secret));
+ assert(!p.url().includes(id));
+ firstPage=true;
+ await click('Transport');
+ await p.getByRole('heading',{name:'Transporteurs et véhicules'}).waitFor();
+ await p.reload();
+ await p.getByRole('heading',{name:'Transporteurs et véhicules'}).waitFor();
+ await click('Colis');await p.locator('.record').click();
+ await btn('Tous les colis').waitFor();
+ hidden=true;firstPage=false;
+ await p.reload();
+ await p.getByText(/Ce colis n’est plus disponible/).waitFor();
+ await btn('Créer un colis').waitFor();
+ assert.equal(await btn('Tous les colis').count(),0);
+ assert.equal(await p.getByText('FOURGON-07',{exact:true}).count(),0);
+ hidden=false;firstPage=true;
+ await p.reload();
+ await p.locator('.record').click();
  await click('Bon de dépôt');
  await p.locator('.cp-receipt').waitFor();
  for(const format of ['receipt','slip','thermal','manifest']){
@@ -115,7 +140,9 @@ try{
  await p.getByLabel('Zone de stockage').fill('A1');await click('Confirmer le stockage');
  await p.getByText('En stockage',{exact:true}).waitFor();
  assert.equal(await btn('Scanner pour l’enlèvement').count(),0);
- await click('Se déconnecter');await login('carrier');
+ await click('Se déconnecter');await btn('Se connecter').waitFor();
+ assert.equal(await p.evaluate(()=>history.state?.cpTeamView),undefined);
+ await login('carrier');
  assert.equal(await btn('Créer un colis').count(),0);
  await p.locator('.record').click();
  await scan('Scanner pour l’enlèvement');
