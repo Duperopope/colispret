@@ -7,6 +7,11 @@ import {useWebInstall} from './WebInstall';
 import './style.css';
 
 const APP=import.meta.env.BASE_URL;
+// Email confirmation may redirect here with a PKCE code. Never treat a
+// query string as proof, exchange it for a session, or retain it in history.
+if(new URLSearchParams(location.search).has('code')){
+ history.replaceState(history.state,'',location.pathname+'#equipe');
+}
 function App(){
  const installation=useWebInstall();
  const [team,setTeam]=useState(()=>location.hash==='#equipe');

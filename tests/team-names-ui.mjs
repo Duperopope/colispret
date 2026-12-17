@@ -41,6 +41,11 @@ try{
  await field('Nom').fill('El Exemple');await field('Prénom').fill('Ali');await field('Adresse e-mail').fill('ali@example.invalid');
  await p.getByRole('combobox',{name:'Agence de rattachement'}).selectOption('site');await btn('Créer l’invitation').click();
  await p.getByText(/Ali El Exemple · TR-0001/).waitFor();
+ await p.getByText(/Accès préparé pour ali@example.invalid/).waitFor();
+ assert.equal(await field("Lien commun à toute l’équipe").inputValue(),"https://duperopope.github.io/colispret/#equipe");
+ assert.equal(await field("Code d’invitation à copier").isVisible(),false);
+ await p.getByText("Code de secours à usage unique").click();
+ assert.equal(await field("Code d’invitation à copier").inputValue(),"fictif");
  await btn('Modifier l’affectation').click();
  const edit=p.locator('form').filter({hasText:'Modifier l’affectation'});
  assert.equal(await edit.getByLabel('Nom',{exact:true}).inputValue(),'El Exemple');

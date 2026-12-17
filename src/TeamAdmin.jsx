@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import {cloudRPC} from './cloud.js';
 
+const teamLink='https://duperopope.github.io/colispret/#equipe';
 const roles={agency:'Employé au départ',carrier:'Conducteur (compte de scan)',depot:'Employé à l’arrivée'};
 const kinds={agency:'Départ',depot:'Arrivée',both:'Départ et arrivée'};
 const canUse=(site,role)=>site.active&&(site.kind==='both'||site.kind===(role==='depot'?'depot':'agency'));
@@ -85,7 +86,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
   e.preventDefault();setSecret(null);
   await perform(async()=>{
    const result=await cloudRPC('cp_admin_invite_named',{...nameArgs(person),p_email:email.trim(),p_operator_id:prefixes[role]+'-'+(number.trim()||suggested),p_role:role,p_site_id:site});
-   setSecret({...result,email:email.trim()});setEmail('');setNumber('');setPerson({});
+   setSecret({...result,email:email.trim(),staff:true});setEmail('');setNumber('');setPerson({});
    setTeam(await cloudRPC('cp_admin_team'));
   });
  }
@@ -147,10 +148,19 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
      {Object.entries({overview:'Vue d’ensemble',sites:'Bureaux',carrier:'Comptes conducteurs',people:'Équipe',...(technical?{security:'Droits admin'}:{})}).map(([id,label])=><button type="button" className="btn secondary" aria-pressed={view===id} key={id} onClick={()=>choose(id)}>{label}</button>)}
    </div>
    {secret&&<div className="cp-setup flow" role="status">
-    <strong>Code à transmettre uniquement à {secret.email}</strong>
-    <p>Valable jusqu’au {dateTime(secret.expires_at)}. Aucun e-mail n’a été envoyé. Le code ne sera plus visible après avoir quitté cet écran.</p>
-    <label className="field"><span>Code d’invitation à copier</span><input readOnly value={secret.token} onFocus={e=>e.target.select()}/></label>
-    <button className="btn secondary" type="button" onClick={()=>setSecret(null)}>Masquer le code</button>
+    {secret.staff?<>
+     <strong>Accès préparé pour {secret.email}</strong>
+     <p>La personne doit se connecter avec cette adresse confirmée avant le {dateTime(secret.expires_at)}. Si elle est déjà connectée, elle peut choisir « Vérifier mon accès ». Aucun code à transmettre ni e-mail d’invitation à attendre.</p>
+    </>:<>
+     <strong>Code à transmettre uniquement à {secret.email}</strong>
+     <p>Valable jusqu’au {dateTime(secret.expires_at)}. Aucun e-mail n’a été envoyé. Le code ne sera plus visible après avoir quitté cet écran.</p>
+    </>}
+    <details key={secret.id} open={!secret.staff}>
+     <summary>{secret.staff?'Code de secours à usage unique':'Code administrateur'}</summary>
+     {secret.staff&&<p>En cas de besoin uniquement, communiquez ce code à la personne invitée. Il ne sera plus visible après avoir quitté cet écran.</p>}
+     <label className="field"><span>Code d’invitation à copier</span><input readOnly value={secret.token} onFocus={e=>e.target.select()}/></label>
+    </details>
+    <button className="btn secondary" type="button" onClick={()=>setSecret(null)}>{secret.staff?'Fermer':'Masquer le code'}</button>
    </div>}
    {view==='overview'&&<div className="cp-admin-home">
     <button type="button" className="cp-admin-tile" onClick={()=>choose('sites')}><strong>Bureaux</strong><span>Créer et consulter les points de départ et d’arrivée.</span></button>
@@ -180,7 +190,8 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    </>}
    {(view==='carrier'||view==='people')&&<><form className="flow" onSubmit={invite}>
     <h3>{view==='carrier'?'Inviter un conducteur':'Inviter un membre de l’équipe'}</h3>
-    <p>L’invitation n’envoie pas d’e-mail. Partagez le code une seule fois avec la personne concernée, qui choisit elle-même son mot de passe.</p>
+    <p>Vérifiez bien l’adresse : son titulaire pourra accéder au bureau choisi dès sa connexion. L’invitation n’envoie pas d’e-mail. Seuls les nouveaux inscrits doivent confirmer leur adresse.</p>
+    <label className="field">Lien commun à toute l’équipe<input readOnly value={teamLink} onFocus={e=>e.target.select()}/></label>
     <AccountName value={person} onChange={setPerson}/>
     <label className="field"><span>Adresse e-mail</span><input type="email" autoComplete="off" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
     {view==='people'&&<label className="field"><span>Fonction</span><select value={role} onChange={e=>{setRole(e.target.value);setSite('');}}>
@@ -215,7 +226,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    </>}
    {(view==='carrier'||view==='people')&&<>
    <h3>{view==='carrier'?'Comptes conducteurs enregistrés':'Comptes opérateurs'}</h3>
-   {view==='carrier'&&activeInvites.some(i=>i.role==='carrier')&&<p>Invitation en attente : le conducteur doit activer son accès avant de pouvoir être associé à une fiche pour les scans.</p>}
+   {view==='carrier'&&activeInvites.some(i=>i.role==='carrier')&&<p>Invitation en attente : le conducteur doit se connecter avec son adresse confirmée avant de pouvoir être associé à une fiche pour les scans.</p>}
    {!(team.operators??[]).some(a=>view!=='carrier'||a.role==='carrier')?<p>{view==='carrier'?'Aucun compte conducteur enregistré.':'Aucun compte opérateur.'}</p>:<ul className="records">
     {team.operators.filter(a=>view!=='carrier'||a.role==='carrier').map(a=><li className="record" key={a.user_id}><span>{fullName(a)}{a.operator_id} · {roles[a.role]} · {siteName(a.site_id)} · {a.active?'Actif':'Inactif'}{a.email?' · '+a.email:''}</span>
       {!a.protected&&<button className="btn secondary" disabled={busy} onClick={()=>setEdit({id:a.user_id,first_name:a.first_name,last_name:a.last_name,role:a.role,site:a.site_id,active:a.active,number:a.operator_id.split('-')[1]})}>Modifier l’affectation</button>}

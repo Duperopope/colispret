@@ -3,7 +3,7 @@ const url='https://npduxphuhsalmkmlhebs.supabase.co';
 // Supabase publishable key, intended for browsers. Authorization is enforced by Postgres.
 const publicKey='sb_publishable_Mm-hU9FxjTFjnX5C52C2SA_BVaWzvBx';
 export const cloudConfigured=Boolean(publicKey&&url);
-const allowed=new Set(['cp_my_actor','cp_activate_my_agency','cp_list_parcels','cp_dispatch_options','cp_create_parcel','cp_delete_parcel_draft','cp_advance_parcel','cp_city_colors','cp_set_city_color','cp_my_admin','cp_activate_my_admin','cp_admin_add_site','cp_admin_enable_dual_site','cp_admin_team','cp_admin_health','cp_admin_invite','cp_admin_invite_named','cp_admin_invite_owner_named','cp_admin_update_operator_named','cp_admin_revoke','cp_claim_invite','cp_search_contacts','cp_save_contact','cp_delete_contact','cp_office_profiles','cp_set_office_profile','cp_admin_update_operator','cp_admin_invite_owner','cp_admin_revoke_owner','cp_page_parcels','cp_get_parcel','cp_transport_directory','cp_save_transport_profile','cp_save_transport_vehicle','cp_link_transport_account','cp_create_profile_parcel','cp_admin_assign_carrier','cp_set_parcel_vehicle']);
+const allowed=new Set(['cp_my_actor','cp_activate_my_team','cp_activate_my_agency','cp_list_parcels','cp_dispatch_options','cp_create_parcel','cp_delete_parcel_draft','cp_advance_parcel','cp_city_colors','cp_set_city_color','cp_my_admin','cp_activate_my_admin','cp_admin_add_site','cp_admin_enable_dual_site','cp_admin_team','cp_admin_health','cp_admin_invite','cp_admin_invite_named','cp_admin_invite_owner_named','cp_admin_update_operator_named','cp_admin_revoke','cp_claim_invite','cp_search_contacts','cp_save_contact','cp_delete_contact','cp_office_profiles','cp_set_office_profile','cp_admin_update_operator','cp_admin_invite_owner','cp_admin_revoke_owner','cp_page_parcels','cp_get_parcel','cp_transport_directory','cp_save_transport_profile','cp_save_transport_vehicle','cp_link_transport_account','cp_create_profile_parcel','cp_admin_assign_carrier','cp_set_parcel_vehicle']);
 let current=null, pending=null, epoch=0;
 let loginFactors=null; // null only after the factor check has allowed the session
 const fail=(message,status,code)=>Object.assign(new Error(message),{status,code});
@@ -16,7 +16,8 @@ const messages={
  'P0002':'Ce colis n’est pas accessible à votre compte.',
  mfa_verification_failed:'Code incorrect ou expiré. Réessayez avec un nouveau code.',
  mfa_challenge_expired:'Le code a expiré. Réessayez.',
- email_address_not_authorized:'L’envoi à cette adresse doit être activé par l’administrateur du service mail.'
+ email_address_not_authorized:'Le service ne peut pas envoyer de confirmation à cette adresse. Si vous avez déjà un compte, connectez-vous. Sinon, prévenez votre responsable.',
+ over_email_send_rate_limit:'Trop de demandes de confirmation. Vérifiez vos indésirables avant de réessayer plus tard.'
 };
 async function request(path,data,{token,expectsBody=true,method='POST'}={}){
  let response;

@@ -48,7 +48,7 @@ function allowedPanel(view,actor,admin){
 function ConnectForm({submit,activate,busy}) {
  const [newAccount,setNewAccount]=useState(false);
  return <form className="flow cp-auth-form" onSubmit={e=>{e.preventDefault();const fields=new FormData(e.currentTarget);(newAccount?activate:submit)(fields.get('email'),fields.get('password'));}}>
-  <p>{newAccount?'Créez un compte avec l’adresse autorisée par Tata Golden. Confirmez le courriel reçu avant de revenir vous connecter.':'Identifiez-vous avec le compte autorisé par votre responsable.'}</p>
+  <p>{newAccount?'Utilisez l’adresse indiquée par votre responsable et un mot de passe de 12 caractères minimum. Confirmez votre adresse avant de vous connecter.':'Déjà inscrit ? Connectez-vous avec l’adresse invitée. Votre accès employé ou conducteur s’active sans code. Sinon, choisissez « Première connexion ».'}</p>
   <label className="field">Courriel<input type="email" name="email" autoComplete="username" required/></label>
   <label className="field">Mot de passe<input type="password" name="password" autoComplete={newAccount?'new-password':'current-password'} minLength={newAccount?12:undefined} required/></label>
   <button className="btn primary" disabled={busy}>{newAccount?'Créer mon compte':'Se connecter'}</button>
@@ -263,6 +263,13 @@ export function Connected({close}) {
   let [id,privileged]=await Promise.all([cloudRPC('cp_my_actor'),cloudRPC('cp_my_admin')]);
   if(!id&&await cloudRPC('cp_activate_my_agency'))id=await cloudRPC('cp_my_actor');
   if(!privileged&&await cloudRPC('cp_activate_my_admin'))privileged=await cloudRPC('cp_my_admin');
+  if(!id&&!privileged&&active()){
+   // The server alone can match a verified session to a pending staff invite.
+   // Always read the current role afterwards, including concurrent claims.
+   await cloudRPC('cp_activate_my_team');
+   if(!active())return;
+   id=await cloudRPC('cp_my_actor');
+  }
   if(!active())return;
   setActor(id);setAdmin(privileged);
   const target=id&&(typeof view==='string'&&parcelId.test(view)?view:selected);
@@ -364,7 +371,7 @@ export function Connected({close}) {
   {teamNav?<TeamNavigation actor={actor} admin={admin} elevated={elevated} panel={panel} busy={busy} onPanel={onPanel} onScan={onScan}
    onRefresh={()=>perform(refresh,{clearRows:true})} onSignOut={onSignOut}/>:<header className="cp-team-head">
     <div><p className="cp-team-kicker">TATA GOLDEN · TRANSPORT FRANCE–MAROC</p><h1>{heading}</h1>
-     {session&&<p>Aucun rôle actif attribué à ce compte.</p>}</div>
+     {session&&!busy&&!error&&<p>Aucun accès actif pour ce compte.</p>}</div>
     {session&&<button className="btn secondary" disabled={busy} onClick={onSignOut}>Se déconnecter</button>}
    </header>}
   {!cloudConfigured&&<p role="status">Le suivi partagé n’est pas encore configuré. Aucun colis partagé ne sera enregistré sur cet appareil.</p>}
@@ -374,7 +381,7 @@ export function Connected({close}) {
    <button className="btn secondary" onClick={()=>perform(async()=>{setResumeFailed(false);await logOut();})}>Retour à la connexion</button>
   </div>}
   {cloudConfigured&&!session&&!busy&&!resumeFailed&&<ConnectForm busy={busy} activate={(email,password)=>perform(async()=>{
-   await register(email,password);setNotice('Confirmez votre adresse depuis le mail, puis revenez sur cette page pour vous connecter, même si le lien ouvre un autre onglet.');
+   setNotice('');await register(email,password);setNotice('Si vous avez déjà un compte, connectez-vous directement. Sinon, confirmez votre adresse depuis le courriel reçu, puis revenez vous connecter ici. Pensez à vérifier les indésirables.');
   })} submit={(email,password)=>perform(async()=>{
    setNotice('');const next=await signIn(email,password);setSession(next);if(!next.mfaFactors?.length)await refresh();
   },{clearRows:true})}/>}
@@ -385,7 +392,11 @@ export function Connected({close}) {
     <div><h2>Sécuriser ton accès administrateur</h2><p>Ton compte est reconnu. Configure la double authentification pour gérer les bureaux, les opérateurs et les invitations.</p></div>
     <button type="button" className="btn primary" onClick={()=>openPanel('admin')}>Sécuriser mon accès</button>
    </div>}
-   {!admin&&!actor&&!busy&&!panel&&<details><summary>J’ai un code d’invitation</summary><ClaimTeamInvite onClaim={()=>perform(refresh,{clearRows:true})}/></details>}
+   {!admin&&!actor&&!busy&&!panel&&<section className="cp-setup flow" aria-label="Vérification de mon accès">
+    {!error&&<p>Vérifiez avec votre responsable que l’invitation est toujours valable et correspond à votre adresse de connexion. Si elle vient d’être créée, vérifiez à nouveau votre accès.</p>}
+    <button className="btn primary" type="button" onClick={()=>perform(refresh,{clearRows:true})}>Vérifier mon accès</button>
+    <details><summary>J’ai un code d’invitation</summary><ClaimTeamInvite onClaim={()=>perform(refresh,{clearRows:true})}/></details>
+   </section>}
    {panel==='admin'&&admin&&(elevated?<TeamAdmin admin={admin} originSiteId={adminSite||actor?.site_id} initialView={adminStart} onClose={()=>adminStart==='carrier'?(setPanel('transport'),setAdminStart(transportCarry)):adminStart?perform(startParcel):openPanel(null)}/>:<AdminMfa onVerified={()=>setSession(getCloudSession())}/>)}
    {panel==='offices'&&(admin||actor)&&(admin&&!elevated?<AdminMfa onVerified={()=>setSession(getCloudSession())}/>:<OfficeProfiles admin={Boolean(admin&&elevated)} onClose={()=>openPanel(null)}/>)}
    {panel==='transport'&&(admin||actor?.role==='agency')&&(admin&&!elevated?<AdminMfa onVerified={()=>setSession(getCloudSession())}/>:<TransportProfiles actor={actor} admin={admin} canEdit={Boolean(admin&&elevated)} originSiteId={adminSite||actor?.site_id} returnToParcel={adminStart==='transport'||Boolean(returnParcel)} returnToExisting={Boolean(returnParcel)} initialProfileId={returnTransportProfile}
