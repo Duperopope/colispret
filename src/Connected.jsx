@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
-import {cloudConfigured,cloudRPC,getCloudSession,register,signIn,signOut} from './cloud.js';
+import {cloudConfigured,cloudRPC,getCloudSession,restoreCloudSession,register,signIn,signOut} from './cloud.js';
+import {markActivity,idleRemaining} from './tab-session.js';
 import {Dialog,statusLabel,statuses} from './common.jsx';
 import {DeliveryProof,ProofReader,IdentityProofDemo} from './DeliveryProof.jsx';
 import {Preview} from './Preview.jsx';
@@ -155,6 +156,7 @@ function ParcelDetail({parcel,actor,busy,advance,scannedId,startScan,print,attac
 export function Connected({close}) {
  const [session,setSession]=useState(null), [actor,setActor]=useState(null), [rows,setRows]=useState([]);
  const [notice,setNotice]=useState('');
+ const [resumeAttempt,setResumeAttempt]=useState(0),[resumeFailed,setResumeFailed]=useState(false);
  const [admin,setAdmin]=useState(null), [colors,setColors]=useState({}), [panel,setPanel]=useState(null);
  const [cursor,setCursor]=useState(null), [extraParcel,setExtraParcel]=useState(null);
  const elevated=session?.aal==='aal2';
@@ -182,21 +184,34 @@ export function Connected({close}) {
   if(!cloudConfigured)return;
   let live=true;
   (async()=>{try{
-   const stored=getCloudSession();if(!live||!stored)return;setSession(stored);
+   const stored=await restoreCloudSession();if(!live||!stored)return;
    if(!stored.mfaFactors?.length)await refresh(()=>live);
-  }catch(e){if(live){if(e?.status===401)setSession(null);setError(showError(e));}}
+   if(live)setSession(stored);
+  }catch(e){if(live){
+   setError(showError(e));setActor(null);setAdmin(null);
+   if(e?.status!==401)setResumeFailed(true);
+  }}
   finally{if(live)setBusy(false);}})();
-  return ()=>{live=false;void signOut();};
- },[]);
+  return ()=>{live=false;};
+ },[resumeAttempt]);
  useEffect(()=>{
   if(!session)return;
   let timer;
-  const reset=()=>{clearTimeout(timer);timer=setTimeout(()=>{
-   setSession(null);setActor(null);setAdmin(null);setRows([]);setExtraParcel(null);setColors({});setPanel(null);setOptions(null);setPrint(null);setScan(false);select(null);setScanProof(null);
-   setNotice('Session fermée après 15 minutes sans activité.');void signOut();
-  },15*60*1000);};
-  reset();window.addEventListener('keydown',reset);window.addEventListener('pointerdown',reset);
-  return ()=>{clearTimeout(timer);window.removeEventListener('keydown',reset);window.removeEventListener('pointerdown',reset);};
+  function check(event){
+   clearTimeout(timer);
+   if(!idleRemaining()){
+    setNotice('Session fermée après 15 minutes sans activité.');void logOut();return;
+   }
+   if(event?.type==='pointerdown'||event?.type==='keydown')markActivity();
+   timer=setTimeout(check,idleRemaining());
+  }
+  check();
+  window.addEventListener('keydown',check);window.addEventListener('pointerdown',check);
+  window.addEventListener('pageshow',check);document.addEventListener('visibilitychange',check);
+  return ()=>{
+   clearTimeout(timer);window.removeEventListener('keydown',check);window.removeEventListener('pointerdown',check);
+   window.removeEventListener('pageshow',check);document.removeEventListener('visibilitychange',check);
+  };
  },[session]);
  useEffect(()=>{
   if(!scanProof)return;
@@ -303,7 +318,11 @@ export function Connected({close}) {
    </header>}
   {!cloudConfigured&&<p role="status">Le suivi partagé n’est pas encore configuré. Aucun colis partagé ne sera enregistré sur cet appareil.</p>}
   {notice&&<p role="status">{notice}</p>}
-  {cloudConfigured&&!session&&!busy&&<ConnectForm busy={busy} activate={(email,password)=>perform(async()=>{
+  {resumeFailed&&!busy&&<div className="row">
+   <button className="btn primary" onClick={()=>{setBusy(true);setError('');setResumeFailed(false);setResumeAttempt(n=>n+1);}}>Réessayer d’ouvrir l’espace équipe</button>
+   <button className="btn secondary" onClick={()=>perform(async()=>{setResumeFailed(false);await logOut();})}>Retour à la connexion</button>
+  </div>}
+  {cloudConfigured&&!session&&!busy&&!resumeFailed&&<ConnectForm busy={busy} activate={(email,password)=>perform(async()=>{
    await register(email,password);setNotice('Confirmez votre adresse depuis le mail, puis revenez sur cette page pour vous connecter, même si le lien ouvre un autre onglet.');
   })} submit={(email,password)=>perform(async()=>{
    setNotice('');const next=await signIn(email,password);setSession(next);if(!next.mfaFactors?.length)await refresh();

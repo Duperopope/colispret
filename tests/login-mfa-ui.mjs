@@ -8,18 +8,27 @@ const token=aal=>'fixture.'+Buffer.from(JSON.stringify({aal})).toString('base64u
 const session=aal=>({access_token:token(aal),refresh_token:'fixture-refresh',user:{id:'fixture'}});
 try{
  for(const width of [320,390,1440]){
-  const context=await browser.newContext(width<400?{...devices['iPhone 13'],viewport:{width,height:820}}:{viewport:{width,height:920}});
+  const context=await browser.newContext(width<400?{...devices[width===390?'Pixel 7':'iPhone 13'],viewport:{width,height:820}}:{viewport:{width,height:920}});
   const page=await context.newPage();page.setDefaultTimeout(7500);
   const business=[],errors=[];
+  let userFails=false,revoked=false,rotations=0,logins=0;
   page.on('pageerror',err=>errors.push(err.message));
   await page.route('https://*.supabase.co/**',route=>{
    const req=route.request(), name=new URL(req.url()).pathname.split('/').pop();
-   if(name==='token')return route.fulfill({json:session('aal1')});
+   if(name==='token'){
+    if(req.url().includes('grant_type=refresh_token')){
+     assert.equal(req.postDataJSON().refresh_token,rotations?'rotated-'+rotations:'fixture-refresh');
+     return route.fulfill({json:{...session('aal2'),refresh_token:'rotated-'+(++rotations),expires_in:30}});
+    }
+    logins++;return route.fulfill({json:session('aal1')});
+   }
+   if(name==='user'&&userFails)return route.fulfill({status:503,json:{}});
+   if(name==='user'&&revoked)return route.fulfill({status:401,json:{}});
    if(name==='user')return route.fulfill({json:{id:'fixture',factors:[{id,factor_type:'totp',status:'verified'}]}});
    if(name==='challenge')return route.fulfill({json:{id:challenge}});
    if(name==='verify'){
     if(req.postDataJSON().code!=='000123')return route.fulfill({status:422,json:{error_code:'mfa_verification_failed'}});
-    return route.fulfill({json:session('aal2')});
+    return route.fulfill({json:{...session('aal2'),expires_in:width===320?30:3600}});
    }
    if(name==='logout')return route.fulfill({status:204});
    assert.equal(req.headers().authorization,'Bearer '+token('aal2'));
@@ -36,11 +45,14 @@ try{
    await button('Se connecter').click();
    await page.getByRole('heading',{name:'Vérifier la connexion'}).waitFor();
   }
-  await page.goto(url+'#equipe');
+  await page.goto(width===390?url:url+'#equipe');
+  if(width===390)await page.getByRole('link',{name:'Connexion',exact:true}).click();
   await login();
   assert.equal(await button('Créer un colis').count(),0);
   assert.equal(await button('Administration').count(),0);
   assert.deepEqual(business,[]);
+  assert.equal(await page.evaluate(()=>sessionStorage.length),0);
+  await page.reload();await login(); // unfinished MFA cannot restore a session
   const code=page.getByLabel('Code à 6 chiffres de l’application');
   assert.equal(await code.getAttribute('inputmode'),'numeric');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
@@ -51,8 +63,30 @@ try{
   await button('Créer un colis').waitFor();
   await page.getByText('Super-administrateur',{exact:true}).waitFor();
   assert.ok(business.includes('cp_page_parcels'));
+  const saved=await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage,history.state,location.href]));
+  for(const secret of ['mot de passe fictif','000123','fixture-refresh','fixture@example.invalid',token('aal2')])assert(!saved.includes(secret));
+  assert.equal(await page.evaluate(()=>localStorage.length),0);
+  userFails=true;
+  const before=business.length;
+  await page.reload();
+  await button('Réessayer d’ouvrir l’espace équipe').waitFor();
+  assert.equal(business.length,before);
+  userFails=false;
+  await button('Réessayer d’ouvrir l’espace équipe').click();
+  await button('Créer un colis').waitFor();
+  await page.reload();
+  await button('Créer un colis').waitFor();
+  assert.equal(logins,2);
+  if(width===320)assert(rotations>=3);
   const count=business.length;
-  await button('Se déconnecter').click();
+  if(width===390){
+   await page.evaluate(()=>{const key='colispret:team:1';const r=JSON.parse(sessionStorage.getItem(key));r.deadline=Date.now()-1;sessionStorage.setItem(key,JSON.stringify(r));});
+  }else if(width===1440)revoked=true;
+  else await button('Se déconnecter').click();
+  await page.reload();
+  await button('Se connecter').waitFor();
+  assert.equal(await page.evaluate(()=>sessionStorage.length),0);
+  revoked=false;
   await login();
   await button('Annuler la connexion').click();
   await button('Se connecter').waitFor();

@@ -1,3 +1,4 @@
+import {clearTabSession,markActivity,idleRemaining,readTabSession,saveTabSession} from './tab-session.js';
 const url='https://npduxphuhsalmkmlhebs.supabase.co';
 // Supabase publishable key, intended for browsers. Authorization is enforced by Postgres.
 const publicKey='sb_publishable_Mm-hU9FxjTFjnX5C52C2SA_BVaWzvBx';
@@ -43,7 +44,43 @@ function assurance(token){
 export function getCloudSession(){
  return current?{user:current.user,aal:assurance(current.token),...(loginFactors?.length?{mfaFactors:loginFactors}:{})}:null;
 }
+const saveCurrent=()=>{const saved=current;return saveTabSession(saved,()=>saved===current&&loginFactors===null);};
+let restoring=null;
+export function restoreCloudSession(){
+ if(restoring)return restoring;
+ if(current&&idleRemaining())return Promise.resolve(getCloudSession());
+ if(current)void signOut();
+ const turn=++epoch;
+ restoring=(async()=>{
+  const saved=await readTabSession();
+  if(!saved||turn!==epoch)return null;
+  current=saved;loginFactors=[]; // block all business RPCs until the server confirms the user
+  try{
+   const token=await liveToken();
+   // Renewals rotate the refresh credential. Keep the replacement for a
+   // transient /user failure, but never let it bypass the next factor check.
+   if(current!==saved&&turn===epoch)await saveTabSession(current,()=>turn===epoch);
+   if(turn!==epoch)return null;
+   const user=await request('/auth/v1/user',undefined,{token,method:'GET'});
+   if(turn!==epoch)return null;
+   if(!idleRemaining()||user?.id!==saved.user.id)throw fail('Reconnectez-vous à l’espace équipe.',401);
+   const factors=checkedFactors(user);
+   current.user={id:user.id,email:user.email};
+   loginFactors=assurance(token)==='aal2'?null:factors.filter(f=>f.status==='verified');
+   if(!loginFactors?.length)loginFactors=null;
+   else {clearTabSession();markActivity();}
+   return turn===epoch?getCloudSession():null;
+  }catch(error){
+   if(turn!==epoch)return null;
+   current=null;loginFactors=null;
+   if([400,401,403].includes(error.status)){clearTabSession();return null;}
+   throw error;
+  }
+ })().finally(()=>{restoring=null;});
+ return restoring;
+}
 export async function signIn(email,password){
+ clearTabSession();
  const turn=++epoch;current=null;pending=null;loginFactors=[];
  try{
   const value=await request('/auth/v1/token?grant_type=password',{email:email.trim(),password});
@@ -54,7 +91,9 @@ export async function signIn(email,password){
    if(turn!==epoch)throw fail('Cette connexion a été annulée.',401);
    loginFactors=factors.filter(f=>f.status==='verified');
   }
-  if(!loginFactors.length)loginFactors=null;
+  markActivity();
+  if(!loginFactors.length){loginFactors=null;await saveCurrent();}
+  if(turn!==epoch)throw fail('Cette connexion a été annulée.',401);
   return getCloudSession();
  }catch(error){
   if(turn===epoch)void signOut();
@@ -75,14 +114,23 @@ async function liveToken(){
  if(current.until>Date.now()/1000+45)return current.token;
  if(!pending){
   const turn=epoch;
-  pending=request('/auth/v1/token?grant_type=refresh_token',{refresh_token:current.refresh}).then(value=>{
+  pending=request('/auth/v1/token?grant_type=refresh_token',{refresh_token:current.refresh}).then(async value=>{
    if(turn!==epoch)throw fail('Cette connexion a été fermée.',401);
-   current=session(value);return current.token;
-  }).catch(e=>{if(turn===epoch&&[400,401,403].includes(e.status))current=null;throw e;}).finally(()=>{if(turn===epoch)pending=null;});
+   const renewed=session(value);
+   if(renewed.user.id!==current.user.id||assurance(current.token)==='aal2'&&assurance(renewed.token)!=='aal2')
+    throw fail('Reconnectez-vous à l’espace équipe.',401);
+   current=renewed;
+   if(loginFactors===null)await saveCurrent();
+   if(turn!==epoch)throw fail('Cette connexion a été fermée.',401);
+   return current.token;
+  }).catch(e=>{if(turn===epoch&&[400,401,403].includes(e.status)){
+    current=null;clearTabSession();throw fail('Reconnectez-vous à l’espace équipe.',401);
+   }throw e;}).finally(()=>{if(turn===epoch)pending=null;});
  }
  return pending;
 }
 export async function signOut(){
+ clearTabSession();
  const previous=current;epoch++;current=null;pending=null;loginFactors=null;
  if(previous)await request('/auth/v1/logout?scope=local',{}, {token:previous.token,expectsBody:false}).catch(()=>{});
 }
@@ -90,6 +138,9 @@ const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 export async function listMfaFactors(){
  const token=await liveToken();
  const user=await request('/auth/v1/user',undefined,{token,method:'GET'});
+ return checkedFactors(user);
+}
+function checkedFactors(user){
  if(!user?.id||user.id!==current?.user.id||(user.factors!=null&&!Array.isArray(user.factors)))
   throw fail('La configuration de la double vérification n’a pas pu être confirmée.',502);
  const factors=user.factors??[];
@@ -121,15 +172,17 @@ export async function verifyMfaFactor(id,code){
  if(assurance(response?.access_token)!=='aal2')throw fail('La double authentification n’a pas été confirmée.',403);
  const verified=session({...response,user:response.user||user});
  if(verified.user.id!==user.id)throw fail('La double authentification n’a pas été confirmée.',403);
- current=verified;pending=null;loginFactors=null;
+ current=verified;pending=null;loginFactors=null;markActivity();await saveCurrent();
+ if(turn!==epoch)throw fail('Cette connexion a été fermée.',401);
  return getCloudSession();
 }
 export async function cloudRPC(name,params={}){
  if(!allowed.has(name))throw fail('Action équipe inconnue.',400);
  if(loginFactors!==null)throw fail('Terminez la double vérification pour ouvrir l’espace équipe.',403);
+ if(current&&!idleRemaining()){void signOut();throw fail('Reconnectez-vous à l’espace équipe.',401);}
  const token=await liveToken();
  try {return await request('/rest/v1/rpc/'+name,params,{token});}
- catch(e){if(e.status===401&&current?.token===token){current=null;epoch++;pending=null;}throw e;}
+ catch(e){if(e.status===401&&current?.token===token){current=null;epoch++;pending=null;clearTabSession();}throw e;}
 }
 
 // This endpoint never receives the signed-in operator's access token.
