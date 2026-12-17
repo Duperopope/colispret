@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {ArrowRight,ArrowUpRight,Box,Check,Clock3,LockKeyhole,MapPin,Search,Truck} from 'lucide-react';
 import {trackPublic} from './cloud';
 import {InstallAction} from './WebInstall';
+import {LandingPresentation} from './LandingPresentation';
 import './landing.css';
 
 const base=import.meta.env.BASE_URL;
@@ -98,6 +99,7 @@ export function Landing({installation}){
      <InstallAction installation={installation}/>
     </div>
    </section>
+   <LandingPresentation/>
    <section className="tg-journey tg-inner" aria-labelledby="tg-journey">
     <div className="tg-journey-title"><p>LE PARCOURS</p><h2 id="tg-journey">Du dépôt à la remise</h2></div>
     <ol>{steps.map(([title,description,Icon],index)=><li key={title}>
