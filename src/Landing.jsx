@@ -1,3 +1,4 @@
+import {KangarooBackdrop} from './KangarooBackdrop';
 import {useEffect,useRef,useState} from 'react';
 import {ArrowRight,ArrowUpRight,Box,Check,Clock3,LockKeyhole,MapPin,Search,Truck} from 'lucide-react';
 import {trackPublic} from './cloud';
@@ -67,6 +68,7 @@ export function Landing({installation}){
   </div></header>
   <main>
    <div className="tg-hero">
+    <KangarooBackdrop/>
     <div className="tg-inner tg-hero-grid">
      <div className="tg-intro">
       <p className="tg-kicker"><span aria-hidden="true"/> TRANSPORT DE COLIS</p>

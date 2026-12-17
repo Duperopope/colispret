@@ -5,7 +5,7 @@ assert(['localhost','127.0.0.1'].includes(new URL(url).hostname));
 const browser=await chromium.launch();
 const origin='15000000-0000-4000-8000-000000000001',depot='15000000-0000-4000-8000-000000000002',driver='15000000-0000-4000-8000-000000000003',profile='15000000-0000-4000-8000-000000000004',vehicle='15000000-0000-4000-8000-000000000005',id='15000000-0000-4000-8000-000000000006';
 const session={access_token:'fixture.'+Buffer.from(JSON.stringify({aal:'aal2'})).toString('base64url')+'.fixture',refresh_token:'fixture',user:{id:'fixture'}};
-let sites=[{id:origin,kind:'agency',name:'Saint-Étienne',active:true}],profiles=[],row=null,invited=false;
+let sites=[{id:origin,kind:'agency',name:'Saint-Étienne',active:true}],profiles=[],row=null,invited=false,deletions=0;
 const p=await browser.newPage({viewport:{width:360,height:720},isMobile:true,hasTouch:true});
 const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(7500);
 try{
@@ -41,6 +41,11 @@ try{
     assert.deepEqual([args.p_data.sender.firstName,args.p_data.sender.lastName,args.p_data.sender.name],['Mina','El Exemple','Mina El Exemple']);
     json=row={id,status:'draft',created_at:'2026-01-01T10:00:00Z',tracking_number:'TG-1234-5678-90AB-CDEF-1234',carrier_user_id:null,
      transport:{profile_id:profile,first_name:'Nabil',last_name:'El Exemple',vehicle_identifier:null},data:args.p_data,events:[]};break;
+   case 'cp_delete_parcel_draft':
+    assert.deepEqual(args,{p_id:id,p_tracking_number:row.tracking_number});
+    deletions++;
+    if(deletions===1)return route.fulfill({status:409,json:{code:'40001'}});
+    row=null;json=true;break;
    case 'cp_set_parcel_vehicle':
     assert.deepEqual(args,{p_parcel_id:id,p_vehicle_id:vehicle});json=row={...row,transport:{...row.transport,vehicle_id:vehicle,vehicle_identifier:'PARC-07'}};break;
    case 'cp_admin_assign_carrier':
@@ -92,6 +97,20 @@ try{
  await button('Associer le compte pour le scan').click();
  await p.getByText('Compte conducteur associé',{exact:true}).waitFor();
  assert.equal(row.carrier_user_id,driver);
+ assert(!(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)));
+ await button('Supprimer le brouillon').click();
+ const confirmation=p.getByRole('dialog',{name:'Supprimer ce brouillon ?'});
+ await confirmation.getByRole('button',{name:'Annuler'}).click();
+ assert.equal(deletions,0);
+ await button('Supprimer le brouillon').click();
+ await button('Confirmer la suppression').click();
+ await p.getByText('Ce brouillon n’est plus disponible. Actualisez la liste des colis.').waitFor();
+ assert.equal(deletions,1);
+ await button('Supprimer le brouillon').click();
+ await button('Confirmer la suppression').click();
+ await p.getByText('Brouillon supprimé.',{exact:true}).waitFor();
+ await p.getByText('Aucun envoi dans ce bureau',{exact:true}).waitFor();
+ assert.equal(deletions,2);assert.equal(await button('Supprimer le brouillon').count(),0);
  assert(!(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)));
  assert.deepEqual(errors,[]);
  console.log('Premier colis : fiche et véhicule créés sans compte, saisie protégée, compte de scan associé ensuite.');

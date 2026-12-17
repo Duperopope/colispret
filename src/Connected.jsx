@@ -139,7 +139,8 @@ function Stage({parcel,next,busy,advance,scannedId,startScan}) {
       p_scanned_id:scanActions[next]?scannedId:null,p_proof:next==='delivered'?proof:null})}>{actions[next]}</button>
  </fieldset>;
 }
-function ParcelDetail({parcel,actor,busy,advance,scannedId,startScan,print,attachCarrier,manageTransport,chooseVehicle}) {
+function ParcelDetail({parcel,actor,busy,deleteDraft,advance,scannedId,startScan,print,attachCarrier,manageTransport,chooseVehicle}) {
+ const [confirmDelete,setConfirmDelete]=useState(false);
  const next=parcel.status==='draft'?stages[0]:stages[stages.indexOf(parcel.status)+1];
  const authorized=next&&roleForStage(next)===actor.role;
  const events=parcel.events||[];
@@ -158,7 +159,19 @@ function ParcelDetail({parcel,actor,busy,advance,scannedId,startScan,print,attac
     {manageTransport&&<button type="button" className="btn secondary" disabled={busy} onClick={manageTransport}>Ouvrir les fiches transporteurs</button>}</div>}
   </div>}
   {actor.role==='agency'&&<div className="row"><button className="btn secondary" disabled={busy} onClick={()=>print('receipt')}>Bon de dépôt</button>
-   <button className="btn secondary" disabled={busy} onClick={()=>print('thermal')}>Étiquette QR</button></div>}
+   <button className="btn secondary" disabled={busy} onClick={()=>print('thermal')}>Étiquette QR</button>
+   {deleteDraft&&<button type="button" className="btn danger" disabled={busy} onClick={()=>setConfirmDelete(true)}>Supprimer le brouillon</button>}
+  </div>}
+  {deleteDraft&&confirmDelete&&<Dialog title="Supprimer ce brouillon ?" close={()=>{if(!busy)setConfirmDelete(false);}}>
+   <div className="body flow">
+    <p>Le colis <strong>{labelOf(parcel)}</strong> sera définitivement supprimé. Les fiches clients et la fiche transporteur seront conservées.</p>
+    <p>Si le bon ou l’étiquette ont déjà été imprimés, ne les utilisez plus.</p>
+    <div className="row">
+     <button type="button" className="btn secondary" disabled={busy} onClick={()=>setConfirmDelete(false)}>Annuler</button>
+     <button type="button" className="btn danger" disabled={busy} onClick={()=>{setConfirmDelete(false);deleteDraft();}}>Confirmer la suppression</button>
+    </div>
+   </div>
+  </Dialog>}
   {authorized?<Stage key={parcel.id+':'+parcel.status} {...{parcel,next,busy,advance,scannedId,startScan}}/>:
    <p className="hint">{next?'L’étape suivante est réservée au rôle '+names[roleForStage(next)].toLowerCase()+'.':'Parcours terminé.'}</p>}
   {!!events.length&&<details><summary>Historique des passages</summary><ol>{events.map(e=><li key={e.status}>
@@ -391,6 +404,19 @@ export function Connected({close}) {
    },{clearRows:true})}/>:parcel?<>
     <button className="btn secondary" disabled={busy} onClick={()=>{select(null);setScanProof(null);setError('')}}>Tous les colis</button>
     <ParcelDetail {...{actor,parcel,busy,scannedId:scanProof?.status===parcel.status?scanProof.id:null,print:setPrint}}
+     deleteDraft={admin&&elevated&&actor.role==='agency'&&parcel.status==='draft'&&parcel.tracking_number&&!parcel.events?.length?()=>perform(async()=>{
+      setNotice('');
+      let removed;
+      try{removed=await cloudRPC('cp_delete_parcel_draft',{p_id:parcel.id,p_tracking_number:parcel.tracking_number});}
+      catch(e){
+       if(e.status===0)throw Error('Suppression non confirmée. Actualisez la liste avant de réessayer.');
+       if(e.code==='40001')throw Error('Ce brouillon n’est plus disponible. Actualisez la liste des colis.');
+       throw e;
+      }
+      if(removed!==true)throw Error('Suppression non confirmée. Actualisez la liste avant de réessayer.');
+      setRows(list=>list.filter(row=>row.id!==parcel.id));setExtraParcel(null);select(null);setScanProof(null);
+      setNotice('Brouillon supprimé.');
+     }):undefined}
      attachCarrier={admin&&elevated?()=>perform(()=>attachTransportAccount(parcel)):undefined}
      chooseVehicle={actor.role==='agency'?()=>perform(()=>chooseParcelVehicle(parcel)):undefined}
      manageTransport={actor.role==='agency'?()=>openTransportFromParcel(parcel):undefined}
