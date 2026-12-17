@@ -48,7 +48,7 @@ function allowedPanel(view,actor,admin){
 function ConnectForm({submit,activate,busy}) {
  const [newAccount,setNewAccount]=useState(false);
  return <form className="flow cp-auth-form" onSubmit={e=>{e.preventDefault();const fields=new FormData(e.currentTarget);(newAccount?activate:submit)(fields.get('email'),fields.get('password'));}}>
-  <p>{newAccount?'Utilisez l’adresse indiquée par votre responsable et un mot de passe de 12 caractères minimum. Confirmez votre adresse avant de vous connecter.':'Déjà inscrit ? Connectez-vous avec l’adresse invitée. Votre accès employé ou conducteur s’active sans code. Sinon, choisissez « Première connexion ».'}</p>
+  <p>{newAccount?'Utilisez l’adresse indiquée par votre responsable et un mot de passe de 12 caractères minimum. Confirmez votre adresse avant de vous connecter.':'Déjà inscrit ? Utilisez l’adresse invitée, sans attendre de code.'}</p>
   <label className="field">Courriel<input type="email" name="email" autoComplete="username" required/></label>
   <label className="field">Mot de passe<input type="password" name="password" autoComplete={newAccount?'new-password':'current-password'} minLength={newAccount?12:undefined} required/></label>
   <button className="btn primary" disabled={busy}>{newAccount?'Créer mon compte':'Se connecter'}</button>
