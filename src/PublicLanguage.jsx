@@ -11,8 +11,15 @@ export function PublicLanguage({children}){
  useEffect(()=>{document.documentElement.lang=language==='ary'?'ary-MA':'fr';},[language]);
  return <Context.Provider value={{language,dir,suggested,t:wordsFor(language),change}}>{children}</Context.Provider>;
 }
-export function LanguageSwitch(){
- const {language,change}=usePublicLanguage();
+export function LanguageSwitch({compact=false}={}){
+ const {language,change,t}=usePublicLanguage();
+ if(compact)return <label className="tg-ess-language">
+  <CountryFlag country={language==='fr'?'FR':'MA'}/>
+  <select value={language} aria-label={t.siteLanguage} onChange={event=>change(event.target.value)}>
+   <option value="fr" lang="fr">FR</option>
+   <option value="ary" lang="ary-MA">الدارجة</option>
+  </select>
+ </label>;
  return <div className="tg-lang" role="group" aria-label="Langue / اللغة" dir="ltr">
   <button type="button" lang="fr" aria-label="Français" aria-pressed={language==='fr'} onClick={()=>change('fr')}>
    <CountryFlag country="FR"/><span className="tg-lang-name">Français</span>

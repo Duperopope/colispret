@@ -1,17 +1,15 @@
-import {KangarooBackdrop} from './KangarooBackdrop';
 import {useEffect,useRef,useState} from 'react';
-import {ArrowLeftRight,ArrowRight,ArrowUpRight,Box,CalendarDays,Check,Clock3,LockKeyhole,MapPin,Search,Truck,X} from 'lucide-react';
+import {ArrowLeftRight,ArrowRight,Check,Clock3,Search,X} from 'lucide-react';
 import {trackPublic} from './cloud';
 import {InstallAction} from './WebInstall';
 import {LandingPresentation} from './LandingPresentation';
-import {CountryFlag} from './CountryFlag';
 import {LanguageSwitch,usePublicLanguage} from './PublicLanguage';
 import {dateLocale} from './public-language.js';
 import './landing.css';
 import './landing-vitrine.css';
 
 const base=import.meta.env.BASE_URL;
-const steps=[['deposit',Box],['transit',Truck],['handover',MapPin]];
+const steps=['deposit','transit','handover'];
 function clean(value,max){return typeof value==='string'?value.trim().slice(0,max):'';}
 function stage(value,t){const key=clean(value,60);return Object.hasOwn(t.stages,key)?t.stages[key]:t.progress;}
 function time(value,language){
@@ -89,36 +87,26 @@ export function Landing({installation,openTeam,goHome,teamAvailable=false}){
    if(ticket===serial.current)setView({message:error.status===429?'rate':'offline'});
   }finally{if(ticket===serial.current)setWaiting(false);}
  }
- return <div className="tg-site tg-vitrine" dir={dir}>
+ return <div className="tg-site tg-vitrine tg-essentiel" dir={dir}>
   <a className="skip" href="#contenu">{t.skipContent}</a>
   <header className="tg-header"><div className="tg-inner tg-header-line">
    <PublicBrand onNavigate={goHome}/>
-   <div className="tg-header-actions"><LanguageSwitch/>
-   <a className="tg-login" href="#equipe" onClick={openTeam}><LockKeyhole size={17} aria-hidden="true"/>{teamAvailable?t.team:t.login}<ArrowUpRight size={16} aria-hidden="true"/></a></div>
+   <div className="tg-header-actions"><LanguageSwitch compact/>
+   <a className="tg-login" href="#equipe" onClick={openTeam}>{teamAvailable?t.team:t.login}</a></div>
   </div></header>
   <main id="contenu">
-   <div className="tg-hero">
-    <div className="tg-inner tg-hero-grid">
-     <div className="tg-intro">
-      <p className="tg-kicker"><span aria-hidden="true"/>{t.kicker}</p>
-      <h1 aria-label={t.route}><span className="tg-title-place">{t.france}</span><ArrowLeftRight className="tg-title-arrow" aria-hidden="true"/><span className="tg-title-place">{t.morocco}</span></h1>
-      <p className="tg-lead">{t.homeLead}</p>
-      <p className="tg-departure"><CalendarDays size={18} aria-hidden="true"/><strong>{t.saturday}</strong></p>
-      <button ref={trigger} className="tg-track-trigger" type="button" onClick={openTracking} aria-haspopup="dialog"><Search size={16} aria-hidden="true"/>{t.track}</button>
-     </div>
-     <div className="tg-route-art">
-      <KangarooBackdrop/>
-      <div className="tg-art-route" aria-hidden="true"><CountryFlag country="FR"/><span>{t.france}</span><ArrowLeftRight size={17} aria-hidden="true"/><CountryFlag country="MA"/><span>{t.morocco}</span></div>
-     </div>
-    </div>
-   </div>
-   <LandingPresentation/>
-   <section className="tg-journey tg-inner" aria-labelledby="tg-journey-title">
-    <div className="tg-journey-title"><p>{t.journey}</p><h2 id="tg-journey-title">{t.journeyTitle}</h2></div>
-    <ol>{steps.map(([key,Icon],index)=><li key={key}>
-     <div><Icon size={20} aria-hidden="true"/><span>0{index+1}</span></div><h3>{t[key]}</h3><p>{t[key+'Text']}</p>
+   <section className="tg-ess-hero tg-inner" aria-labelledby="tg-route-title">
+    <h1 id="tg-route-title" aria-label={t.route}><span>{t.france}</span><ArrowLeftRight aria-hidden="true"/><span>{t.morocco}</span></h1>
+    <p className="tg-ess-lead">{t.transportLead}</p>
+    <p className="tg-departure"><strong>{t.saturday}</strong></p>
+    <button ref={trigger} className="tg-track-trigger" type="button" onClick={openTracking} aria-haspopup="dialog">{t.track}<ArrowRight size={15} aria-hidden="true"/></button>
+   </section>
+   <section className="tg-ess-guide tg-inner" aria-labelledby="tg-journey-title">
+    <h2 id="tg-journey-title">{t.filmTitle}</h2>
+    <ol className="tg-ess-steps">{steps.map((key,index)=><li key={key}>
+     <span aria-hidden="true" dir="ltr">0{index+1}</span><div><h3>{t[key]}</h3><p>{t[key+'Text']}</p></div>
     </li>)}</ol>
-    <p className="tg-practical-note">{t.lead}</p>
+    <LandingPresentation/>
    </section>
   </main>
   <dialog ref={dialog} className="tg-card tg-tracking-dialog" id="suivi" aria-labelledby="tg-track-title"
@@ -137,10 +125,9 @@ export function Landing({installation,openTeam,goHome,teamAvailable=false}){
       </div>
   </dialog>
   <footer className="tg-footer"><div className="tg-inner">
-   <span><strong dir="ltr">TATA GOLDEN</strong><small>{t.footer} · {t.route}</small></span>
+   <strong dir="ltr">TATA GOLDEN</strong>
    <div className="tg-footer-actions">
     <InstallAction installation={installation}/>
-    <a href="#equipe" onClick={openTeam}>{t.team}</a>
    </div>
   </div></footer>
  </div>;

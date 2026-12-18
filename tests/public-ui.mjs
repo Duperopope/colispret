@@ -16,6 +16,7 @@ try{
    got.push({body:route.request().postDataJSON(),headers:route.request().headers()});
    await route.fulfill({status:responseStatus,headers:{'Access-Control-Allow-Origin':'*'},json:response});
   });
+  const media=[];page.on('request',req=>{if(/traversee|presentation-colispret/.test(req.url()))media.push(req.url());});
   await page.goto(base);
   const track=page.getByRole('button',{name:'Suivre mon colis',exact:true});
   const field=page.getByLabel('Numéro de suivi'), submit=page.getByRole('button',{name:'Rechercher mon colis'});
@@ -25,12 +26,14 @@ try{
   assert(await page.evaluate(()=>document.body.scrollWidth<=document.body.clientWidth+1));
   assert.equal(await page.getByText('Mode local',{exact:true}).count(),0);
   assert.equal(await page.getByText('Essai guidé',{exact:true}).count(),0);
+  assert.equal(await page.locator('video').count(),0,'Aucune vidéo affichée au repos');
+  assert.deepEqual(media,[],'Aucun média commercial chargé au repos');
   assert.equal(await field.isVisible(),false,'Aucun formulaire de suivi sur la vitrine');
   const box=await track.boundingBox(), departure=await page.getByText('Départ tous les samedis',{exact:true}).boundingBox();
   assert(box.width<250||width===980&&mobile,'Le suivi reste un petit bouton');
   assert(departure.y+departure.height<height&&box.y+box.height<height,'Départ et suivi visibles à l’arrivée');
   assert(box.height*(width===980&&mobile?390/980:1)>=44,'Cible tactile');
-  assert.equal(await page.locator('.tg-journey li:visible').count(),3,'Toutes les étapes restent accessibles');
+  assert.equal(await page.locator('.tg-ess-steps li:visible').count(),3,'Toutes les étapes restent accessibles');
   await page.getByRole('button',{name:'Installer l’application'}).waitFor();
   await track.click();
   await dialog.waitFor();

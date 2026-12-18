@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {ChevronDown} from 'lucide-react';
 import {usePublicLanguage} from './PublicLanguage';
 import {CountryFlag} from './CountryFlag';
 import './landing-presentation.css';
@@ -31,16 +32,15 @@ export function LandingPresentation(){
  const {t,language}=usePublicLanguage();
  const [chosen,setChosen]=useState(language);
  useEffect(()=>{setChosen(language);},[language]);
- return <section className="tg-introfilm tg-inner" aria-labelledby="tg-introfilm-title">
-  <div className="tg-introfilm-head">
-   <p className="tg-introfilm-kicker">{t.filmEyebrow}</p>
-   <h2 id="tg-introfilm-title">{t.filmTitle}</h2>
-   <p className="tg-introfilm-lead">{t.filmIntro}</p>
+ const [expanded,setExpanded]=useState(false);
+ return <details className="tg-ess-film" onToggle={event=>setExpanded(event.currentTarget.open)}>
+  <summary><span>{t.watchFilm}</span><ChevronDown size={16} aria-hidden="true"/></summary>
+  {expanded&&<section className="tg-introfilm" aria-label={t.watchFilm}>
    <div className="tg-film-language" role="group" aria-label={t.filmLanguage} dir="ltr">
     {filmOptions.map(({code,lang,country,label,name})=><button key={code} type="button" lang={lang}
      aria-label={name} aria-pressed={chosen===code} onClick={()=>setChosen(code)}><CountryFlag country={country}/>{label}</button>)}
    </div>
-  </div>
-  <PresentationPlayer key={chosen} t={t} code={chosen} {...mediaFor(chosen)}/>
- </section>;
+   <PresentationPlayer key={chosen} t={t} code={chosen} {...mediaFor(chosen)}/>
+  </section>}
+ </details>;
 }

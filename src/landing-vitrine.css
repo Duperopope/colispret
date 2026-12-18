@@ -1,102 +1,79 @@
-/* Public storefront. The connected workspace keeps its existing styles. */
-.tg-vitrine{--paper:#f8f5ee;--ivory:#fffaf0;--deep:#102d2c;--forest:#163735;--line:#dcd8cc;--amber:#f5ca7a;background:var(--paper)}
-.tg-vitrine .tg-inner{max-width:1220px;padding-inline:max(24px,env(safe-area-inset-left)) max(24px,env(safe-area-inset-right))}
-.tg-vitrine .tg-header{background:var(--deep);border-bottom:1px solid #ffffff23}
-.tg-vitrine .tg-header-line{min-height:77px}
-#root .tg-vitrine .tg-brand small{display:none}
-#root .tg-vitrine .tg-login{border-radius:8px}
-#root .tg-vitrine .tg-lang{border-color:transparent}
-.tg-vitrine .tg-hero{background:var(--deep);border:0}
-.tg-vitrine .tg-hero-grid{grid-template-columns:1fr 1.03fr;gap:clamp(28px,6vw,82px);padding-block:clamp(42px,5.5vw,81px)}
-#root .tg-vitrine .tg-hero .tg-intro{margin:0;padding:0}
-#root .tg-vitrine .tg-hero .tg-intro h1{font-size:clamp(2.5rem,5vw,4.7rem);line-height:1.04;letter-spacing:-.065em;margin:12px 0 16px}
-#root .tg-vitrine[dir=rtl] .tg-hero .tg-intro h1{letter-spacing:normal;line-height:1.18}
-.tg-vitrine .tg-kicker,.tg-introfilm-kicker{font-size:.72rem;font-weight:730;letter-spacing:.14em}
-.tg-vitrine .tg-title-arrow{color:var(--amber);width:.65em;height:.65em}
-.tg-vitrine .tg-lead{font-size:clamp(1rem,1.5vw,1.15rem);line-height:1.55;color:#e6e8df;max-width:43ch}
-.tg-vitrine .tg-departure{color:#ffe0a6;font-size:1rem;margin:18px 0 0}
-#root .tg-vitrine .tg-track-trigger{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:22px;border:1px solid #dfe7db72;border-radius:8px;padding:8px 12px;color:#fffdf6;background:transparent;font-size:.86rem;font-weight:670}
-#root .tg-vitrine .tg-track-trigger:hover{background:#ffffff17}
-#root .tg-vitrine .tg-track-trigger:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
-.tg-route-art{position:relative;isolation:isolate;overflow:hidden;min-width:0;aspect-ratio:1.84;border-radius:16px;border:1px solid #8eac9842;background:#143332}
-#root .tg-vitrine .tg-route-art .tg-scene{inset:0;width:100%;height:100%;mask-image:none;opacity:1}
-#root .tg-vitrine .tg-route-art .tg-scene:before,#root .tg-vitrine .tg-route-art video{inset:0;width:100%;height:100%;transform:none;mask-image:none;aspect-ratio:auto}
-#root .tg-vitrine .tg-route-art .tg-scene:before{background-size:cover;background-position:49% 53%}
-#root .tg-vitrine .tg-route-art video{object-fit:cover;object-position:49% 53%}
-#root .tg-vitrine .tg-route-art .tg-scene-toggle{inset:auto 5px 5px auto;width:44px;min-height:44px}
-.tg-art-route{display:flex;align-items:center;gap:6px;position:absolute;inset:auto auto 12px 12px;border:1px solid #ebf1df40;background:#102d2cee;color:#fffdf6;border-radius:5px;padding:5px 8px;font-size:.75rem;font-weight:660}
-.tg-art-route>.lucide{color:var(--amber)}
-.tg-vitrine[dir=rtl] .tg-art-route{inset:auto 12px 12px auto}
-#root .tg-vitrine[dir=rtl] .tg-route-art .tg-scene-toggle{inset:auto auto 5px 5px}
-.tg-vitrine .tg-introfilm{max-width:1220px;display:grid;grid-template-columns:.73fr 1.27fr;align-items:center;gap:clamp(32px,8vw,114px);padding-block:clamp(40px,6vw,78px)}
-.tg-vitrine .tg-introfilm-head{display:block;margin:0}
-.tg-introfilm-kicker,.tg-vitrine .tg-journey-title p{color:#824019;font-size:.72rem;letter-spacing:.13em;font-weight:760;margin:0 0 8px}
-.tg-vitrine[dir=rtl] :is(.tg-kicker,.tg-introfilm-kicker,.tg-journey-title p){letter-spacing:normal}
-.tg-vitrine .tg-introfilm-head h2,.tg-vitrine .tg-journey-title h2{color:#163735;font-size:clamp(1.7rem,3.8vw,3rem);line-height:1.12;letter-spacing:-.045em;text-wrap:balance}
-.tg-vitrine[dir=rtl] :is(.tg-introfilm-head,.tg-journey-title) h2{letter-spacing:normal;line-height:1.35}
-.tg-introfilm-lead{margin:12px 0 18px;font-size:1rem;line-height:1.65;color:#425650;max-width:37ch}
-.tg-vitrine .tg-film-language{border-color:#c5ccc1;border-radius:8px;background:#fffdf8}
-.tg-vitrine .tg-introfilm video{border-radius:12px;background:#102d2c;box-shadow:0 1px 0 1px #16373526}
-.tg-vitrine .tg-journey{padding-block:34px 46px;position:relative}
-.tg-vitrine .tg-journey:before{content:'';position:absolute;top:0;inset-inline:24px;border-top:1px solid var(--line)}
-.tg-vitrine .tg-journey ol{gap:0;margin-block:23px 0}
-.tg-vitrine .tg-journey li{border:0;border-radius:0;padding:4px 24px;background:transparent}
-.tg-vitrine .tg-journey li:first-child{padding-inline-start:0}
-.tg-vitrine .tg-journey li+li{border-inline-start:1px solid var(--line)}
-.tg-vitrine .tg-journey li div{justify-content:flex-start;gap:10px;margin-bottom:8px}
-.tg-vitrine .tg-journey li h3{font-size:1rem}
-.tg-vitrine .tg-practical-note{margin-top:24px;color:#425650}
-.tg-vitrine .tg-footer{background:var(--deep)}
-.tg-vitrine .tg-footer .tg-inner>span{display:grid;gap:4px}
-.tg-vitrine .tg-footer small{color:#e9dfc7;font-size:.8rem}
-.tg-footer-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
-#root .tg-vitrine .tg-install-action{background:transparent;color:#fff6e2;border-color:#deead169;border-radius:8px}
-#root .tg-vitrine .tg-install-action:hover:not(:disabled){background:#ffffff16}
-.tg-vitrine .tg-install-state{color:#f3e7d0}
-.tg-vitrine .tg-tracking-dialog{position:fixed;inset:0;margin:auto;width:min(460px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 28px);overflow:auto;border:1px solid #d4d7cb;border-radius:16px;box-shadow:0 20px 70px #071c1e55;background:#fffcf6}
-.tg-vitrine .tg-tracking-dialog::backdrop{background:#091e1d9e}
-.tg-vitrine:has(.tg-tracking-dialog[open]){overscroll-behavior:contain}
-body:has(.tg-tracking-dialog[open]){overflow:hidden}
-.tg-vitrine .tg-tracking-dialog h2{padding-inline-end:39px;font-size:clamp(1.4rem,4vw,2rem)}
-#root .tg-vitrine .tg-track-close{position:absolute;inset-block-start:9px;inset-inline-end:9px;background:transparent;color:#284542;min-height:44px;width:44px;margin:0}
-#root .tg-vitrine .tg-track-close:hover{background:#e8ede2}
-#root .tg-vitrine .tg-tracking-dialog form button{background:#173c37;color:white}
+/* A public landing page with no media or forms open on arrival. */
+.tg-essentiel{--paper:#fbfaf7;--ink:#172e29;--muted:#455852;--rule:#d8ded5;--gold:#805520;background:var(--paper);color:var(--ink)}
+.tg-essentiel .tg-inner{max-width:970px;padding-inline:max(24px,env(safe-area-inset-left)) max(24px,env(safe-area-inset-right))}
+.tg-essentiel .tg-header{background:var(--paper);border-bottom:1px solid var(--rule)}
+.tg-essentiel .tg-header-line{min-height:70px}
+#root .tg-essentiel :is(.tg-brand,.tg-login){color:var(--ink)}
+#root .tg-essentiel .tg-brand small{display:none}
+.tg-essentiel .tg-brand img{width:37px;height:37px}
+#root .tg-essentiel .tg-brand strong{letter-spacing:.07em;font-size:.86rem}
+#root .tg-essentiel .tg-login{border:0;background:transparent;padding-inline:8px;font-size:.84rem;font-weight:650}
+#root .tg-essentiel .tg-login:hover{text-decoration:underline;text-underline-offset:3px}
+#root .tg-essentiel :is(button,a,select,summary):focus-visible{outline:2px solid #8a5316;outline-offset:3px}
+.tg-ess-language{display:inline-flex;align-items:center;gap:6px;padding-inline-start:6px;color:var(--ink)}
+.tg-ess-language select{min-height:44px;background:transparent;color:inherit;font:inherit;font-size:.82rem;border:0;cursor:pointer}
+.tg-ess-hero{padding-block:clamp(35px,6vw,82px) clamp(27px,4vw,48px)}
+.tg-ess-hero h1{display:flex;align-items:center;flex-wrap:wrap;gap:.22em;font-size:clamp(2.08rem,6.35vw,5.25rem);line-height:1.04;letter-spacing:-.068em;margin:0;color:var(--ink)}
+.tg-ess-hero h1 svg{color:var(--gold);width:.57em;height:.57em;flex:none}
+.tg-essentiel[dir=rtl] .tg-ess-hero h1{letter-spacing:normal;line-height:1.2}
+.tg-ess-lead{font-size:clamp(.99rem,1.9vw,1.23rem);margin-block:12px 0;color:var(--muted)}
+.tg-essentiel .tg-departure{color:var(--gold);font-size:.96rem;margin:10px 0 0}
+#root .tg-essentiel .tg-track-trigger{display:inline-flex;align-items:center;gap:9px;min-height:44px;margin-top:18px;border:1px solid #b1bdb4;border-radius:6px;padding-inline:12px;color:var(--ink);background:transparent;font-size:.86rem;font-weight:680}
+#root .tg-essentiel .tg-track-trigger:hover{background:#edf1e9}
+.tg-essentiel[dir=rtl] .tg-track-trigger svg{transform:scaleX(-1)}
+.tg-ess-guide{position:relative;padding-block:25px 38px}
+.tg-ess-guide::before{content:'';position:absolute;inset:0 24px auto;border-top:1px solid var(--rule)}
+.tg-ess-guide h2{color:var(--ink);font-size:clamp(1.34rem,3vw,2.1rem);letter-spacing:-.035em;line-height:1.2}
+.tg-essentiel[dir=rtl] .tg-ess-guide h2{letter-spacing:normal}
+.tg-ess-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;margin:17px 0 19px;padding:0;list-style:none}
+.tg-ess-steps li{display:flex;align-items:baseline;gap:9px}
+.tg-ess-steps li>span{flex:none;white-space:nowrap;font-size:.72rem;font-weight:660;color:var(--gold);font-variant-numeric:tabular-nums}
+.tg-ess-steps h3{font-size:.97rem;font-weight:720}
+.tg-ess-steps p{color:var(--muted);font-size:.87rem;line-height:1.49;margin-top:3px;max-width:34ch}
+.tg-ess-film>summary{display:inline-flex;align-items:center;gap:8px;list-style:none;min-height:44px;font-size:.88rem;font-weight:680;cursor:pointer;color:var(--ink)}
+.tg-ess-film>summary span{text-decoration:underline;text-underline-offset:4px}
+.tg-ess-film>summary::-webkit-details-marker{display:none}
+.tg-ess-film[open]>summary svg{transform:rotate(180deg)}
+.tg-essentiel .tg-introfilm{padding:0;margin-top:8px;max-width:640px}
+.tg-essentiel .tg-film-language{margin-bottom:8px}
+.tg-essentiel .tg-footer{background:var(--paper);color:var(--muted);border-top:1px solid var(--rule);padding-block:12px max(12px,env(safe-area-inset-bottom))}
+#root .tg-essentiel .tg-install-action{background:none;color:var(--ink);border:0;border-radius:6px;font-weight:600;padding-inline:4px}
+#root .tg-essentiel .tg-install-action:hover{text-decoration:underline;text-underline-offset:3px}
+.tg-essentiel .tg-tracking-dialog{position:fixed;inset:0;margin:auto;width:min(460px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 28px);overflow:auto;border:1px solid var(--rule);border-radius:16px;box-shadow:0 20px 70px #071c1e55;background:#fffcf6}
+.tg-essentiel .tg-tracking-dialog::backdrop{background:#091e1d9e}
+.tg-essentiel .tg-tracking-dialog h2{padding-inline-end:39px;font-size:clamp(1.4rem,4vw,2rem)}
+#root .tg-essentiel .tg-track-close{position:absolute;inset-block-start:9px;inset-inline-end:9px;background:transparent;color:var(--ink);min-height:44px;width:44px;margin:0}
+#root .tg-essentiel .tg-track-close:hover{background:#e8ede2}
+#root .tg-essentiel .tg-tracking-dialog form button{background:#173c37;color:white}
 @media(max-width:760px){
- .tg-vitrine .tg-inner{padding-inline:max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-right))}
- .tg-vitrine .tg-header-line{min-height:64px}
- .tg-vitrine .tg-hero-grid,.tg-vitrine .tg-introfilm{grid-template-columns:minmax(0,1fr);gap:22px}
- .tg-vitrine .tg-hero-grid{padding-block:26px 23px}
- #root .tg-vitrine .tg-hero .tg-intro h1{font-size:clamp(2.04rem,8.4vw,3.25rem);margin-block:8px 10px}
- .tg-vitrine .tg-lead{font-size:.98rem}
- .tg-vitrine .tg-departure{margin-block:12px 0}
- #root .tg-vitrine .tg-track-trigger{margin-top:14px}
- .tg-vitrine .tg-route-art{aspect-ratio:2.08;border-radius:11px}
- .tg-vitrine .tg-introfilm{padding-block:31px 29px;gap:14px}
- .tg-introfilm-lead{margin:7px 0 11px;font-size:.93rem;line-height:1.55}
- .tg-vitrine .tg-journey{padding-block:27px 33px}
- .tg-vitrine .tg-journey:before{inset-inline:18px}
- .tg-vitrine .tg-journey ol{margin-top:13px}
- .tg-vitrine .tg-journey li,.tg-vitrine .tg-journey li:first-child{padding:10px 0}
- .tg-vitrine .tg-journey li+li{border-inline-start:0;border-top:1px solid var(--line)}
- .tg-vitrine .tg-journey li p{margin-block:4px 0}
- .tg-vitrine .tg-practical-note{margin-top:13px}
- .tg-vitrine .tg-footer-actions{width:100%;padding-top:7px}
+ .tg-essentiel .tg-inner{padding-inline:max(20px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-right))}
+ .tg-essentiel .tg-header-line{min-height:59px}
+ .tg-essentiel .tg-brand img{width:30px;height:30px}
+ .tg-essentiel .tg-ess-hero{padding-block:29px 24px}
+ .tg-ess-guide{padding-block:20px 22px}
+ .tg-ess-guide::before{inset-inline:20px}
+ .tg-ess-steps{display:block;margin:10px 0 6px}
+ .tg-ess-steps li{padding-block:6px}
+ .tg-essentiel .tg-introfilm video{border-radius:8px}
+}
+@media(max-width:360px){
+ .tg-essentiel .tg-header-line{gap:4px}
+ #root .tg-essentiel .tg-brand{gap:5px}
+ #root .tg-essentiel .tg-brand strong{letter-spacing:.025em;font-size:.76rem}
+ #root .tg-essentiel .tg-login{padding-inline:3px;font-size:.77rem}
 }
 @media (min-width:761px) and (max-width:1200px) and (orientation:portrait) and (hover:none) and (any-pointer:coarse){
- .tg-vitrine .tg-inner{padding-inline:5vw}
- .tg-vitrine .tg-hero-grid,.tg-vitrine .tg-introfilm{grid-template-columns:1fr;gap:4vw}
- .tg-vitrine .tg-hero-grid{padding-block:5vw}
- #root .tg-vitrine .tg-hero .tg-intro h1{font-size:8vw}
- .tg-vitrine .tg-introfilm-head h2,.tg-vitrine .tg-journey-title h2{font-size:6vw}
- .tg-vitrine :is(.tg-lead,.tg-departure,.tg-introfilm-lead,.tg-journey li h3){font-size:1em}
- .tg-vitrine :is(.tg-art-route,.tg-kicker,.tg-introfilm-kicker,.tg-journey-title p){font-size:.65em}
- #root .tg-vitrine :is(.tg-track-trigger,.tg-track-close,.tg-route-art .tg-scene-toggle){min-height:var(--tg-wide-touch-tap);font-size:.85em}
- #root .tg-vitrine :is(.tg-track-close,.tg-route-art .tg-scene-toggle){width:var(--tg-wide-touch-tap)}
- .tg-vitrine .tg-tracking-dialog{width:90vw}
- .tg-vitrine .tg-tracking-dialog h2{padding-inline-end:var(--tg-wide-touch-tap);font-size:1.36em}
- .tg-vitrine .tg-journey li,.tg-vitrine .tg-journey li:first-child{padding:3vw 0}
- .tg-vitrine .tg-journey li+li{border-inline-start:0;border-top:1px solid var(--line)}
-}
-@media(max-width:425px),(min-width:761px) and (max-width:1200px) and (orientation:portrait) and (hover:none) and (any-pointer:coarse){
- #root .tg-vitrine .tg-lang-name{display:none}
+ .tg-essentiel .tg-inner{padding-inline:5vw}
+ .tg-essentiel .tg-ess-hero{padding-block:7vw 6vw}
+ .tg-ess-hero h1{font-size:9vw}
+ .tg-essentiel :is(.tg-ess-lead,.tg-departure,.tg-ess-steps h3){font-size:1em}
+ .tg-ess-guide h2{font-size:1.3em}
+ .tg-ess-steps{display:block}
+ .tg-ess-steps li{padding-block:1.5vw}
+ .tg-ess-steps :is(p,li>span){font-size:.8em}
+ #root .tg-essentiel :is(.tg-track-trigger,.tg-track-close,.tg-ess-film>summary,.tg-ess-language select){min-height:var(--tg-wide-touch-tap);font-size:.85em}
+ #root .tg-essentiel .tg-track-close{width:var(--tg-wide-touch-tap)}
+ .tg-essentiel .tg-tracking-dialog{width:90vw}
+ .tg-essentiel .tg-tracking-dialog h2{padding-inline-end:var(--tg-wide-touch-tap);font-size:1.36em}
+ .tg-essentiel .tg-introfilm{max-width:none}
 }
