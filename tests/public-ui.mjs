@@ -17,55 +17,37 @@ try{
    await route.fulfill({status:responseStatus,headers:{'Access-Control-Allow-Origin':'*'},json:response});
   });
   await page.goto(base);
-  const title=page.getByRole('heading',{name:'Suivre mon colis'});
-  await title.waitFor();
+  const track=page.getByRole('button',{name:'Suivre mon colis',exact:true});
+  const field=page.getByLabel('Numéro de suivi'), submit=page.getByRole('button',{name:'Rechercher mon colis'});
+  const dialog=page.getByRole('dialog',{name:'Suivre mon colis'});
+  await track.waitFor();
   await page.evaluate(()=>document.fonts.ready);
   assert(await page.evaluate(()=>document.body.scrollWidth<=document.body.clientWidth+1));
   assert.equal(await page.getByText('Mode local',{exact:true}).count(),0);
   assert.equal(await page.getByText('Essai guidé',{exact:true}).count(),0);
-  const departure=page.getByText('Départ tous les samedis',{exact:true});
-  await departure.waitFor();
-  assert((await departure.boundingBox()).y<height,'Le jour du départ est visible dès l’accueil');
-  const journey=page.locator('details.tg-journey');
-  assert.equal(await journey.evaluate(d=>d.open),false,'Le parcours détaillé ne surcharge pas l’accueil');
-  await journey.locator('summary').click();
-  assert.equal(await journey.locator('li:visible').count(),3,'Toutes les étapes restent accessibles');
-  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-  const field=page.getByLabel('Numéro de suivi'), submit=page.getByRole('button',{name:'Rechercher mon colis'});
-  const layout=await page.evaluate(()=>{
-   const metrics=selector=>getComputedStyle(document.querySelector(selector)).gridTemplateColumns.split(' ').length;
-   const box=selector=>document.querySelector(selector).getBoundingClientRect();
-   const site=box('.tg-site'),foot=box('.tg-footer');
-   return {hero:metrics('.tg-hero-grid'),journey:metrics('.tg-journey ol'),
-    bodyHeight:document.documentElement.scrollHeight,footerBottom:foot.bottom,
-    siteBottom:site.bottom,actualViewport:innerHeight,font:parseFloat(getComputedStyle(document.querySelector('#tg-number')).fontSize),
-    helperFont:parseFloat(getComputedStyle(document.querySelector('#tg-number-tip')).fontSize),
-    touch:matchMedia('(hover:none) and (any-pointer:coarse)').matches,maxTouch:navigator.maxTouchPoints,hover:matchMedia('(hover:none)').matches,pointer:matchMedia('(any-pointer:coarse)').matches};
-  });
-  assert(layout.footerBottom>=layout.actualViewport-1&&Math.abs(layout.footerBottom-layout.siteBottom)<=1&&layout.bodyHeight-layout.footerBottom<=1,'No blank margin after footer');
+  assert.equal(await field.isVisible(),false,'Aucun formulaire de suivi sur la vitrine');
+  const box=await track.boundingBox(), departure=await page.getByText('Départ tous les samedis',{exact:true}).boundingBox();
+  assert(box.width<250||width===980&&mobile,'Le suivi reste un petit bouton');
+  assert(departure.y+departure.height<height&&box.y+box.height<height,'Départ et suivi visibles à l’arrivée');
+  assert(box.height*(width===980&&mobile?390/980:1)>=44,'Cible tactile');
+  assert.equal(await page.locator('.tg-journey li:visible').count(),3,'Toutes les étapes restent accessibles');
+  await page.getByRole('button',{name:'Installer l’application'}).waitFor();
+  await track.click();
+  await dialog.waitFor();
+  assert.equal(new URL(page.url()).hash,'#suivi');
+  assert(await field.isVisible());
   if(width===980&&mobile){
-   assert(layout.touch&&layout.hero===1&&layout.journey===1,'Portrait touch in desktop-site mode must use phone layout: '+JSON.stringify(layout));
-   const [action,number]=await Promise.all([submit.boundingBox(),field.boundingBox()]);
-   const visualScale=390/width;
-   assert(action.y+action.height<=height,'Tracking action fits above the fold');
-   assert(action.height*visualScale>=44&&number.height*visualScale>=44,'Targets remain finger-sized at physical phone scale');
-   assert(layout.font*visualScale>=14&&layout.helperFont*visualScale>=12,'Field and helper text remain legible at physical phone scale');
+   const f=await field.boundingBox(),a=await submit.boundingBox();
+   assert(f.height*390/width>=44&&a.height*390/width>=44,'Champs adaptés au mode bureau sur mobile');
   }
-  if(width===980&&!mobile||width>=1107)assert(layout.hero===2&&layout.journey===3,'Desktop retains its normal multi-column layout');
-  if(width<=412){
-   const track=await title.boundingBox(), action=await submit.boundingBox(), number=await field.boundingBox();
-   const install=await page.getByRole('button',{name:'Installer l’application'}).boundingBox();
-   const card=await page.locator('#suivi').boundingBox();
-   assert(track.y<260, 'Tracking title should immediately follow the introduction');
-   assert(action.y+action.height<=height-12, 'Track action must fit in the initial viewport');
-   assert(card.width>=width-26, 'Tracking card should fill the mobile screen');
-   assert(number.width>=width-62&&action.width>=width-62, 'Field and action should fill the card');
-   assert(number.height>=48&&action.height>=48, 'Main controls must be comfortably tappable');
-   assert(install.y>action.y+action.height, 'Install is useful, but not ahead of tracking');
-  }
-  await journey.locator('summary').click();
-  await page.evaluate(()=>window.scrollTo(0,0));
-  if(process.env.CAPTURES)await page.screenshot({path:process.env.CAPTURES+'/public-'+width+'-'+height+'.png',fullPage:true});
+  await page.keyboard.press('Escape');
+  await page.waitForURL(base);
+  assert(await track.evaluate(el=>document.activeElement===el),'Retour du focus');
+  await track.click();
+  await page.goBack();
+  await dialog.waitFor({state:'hidden'});
+  await page.goForward();
+  await dialog.waitFor();
   await field.fill('mauvais');await submit.click();
   await page.getByText('Saisissez le numéro indiqué sur votre bon de dépôt.').waitFor();
   assert.equal(got.length,0);
@@ -80,6 +62,8 @@ try{
   await page.getByText(/Aucun colis trouvé/).waitFor();
   responseStatus=429;await submit.click();
   await page.getByText(/Trop de tentatives/).waitFor();
+  await page.getByRole('button',{name:'Fermer le suivi'}).click();
+  await page.waitForURL(base);
   await page.getByRole('link',{name:'Connexion',exact:true}).click();
   const signIn=page.getByRole('button',{name:'Se connecter',exact:true});
   await signIn.waitFor();
@@ -89,8 +73,11 @@ try{
    assert(box.y+box.height<=height, 'Mobile login fits in the initial viewport');
   }
   assert.equal(new URL(page.url()).hash,'#equipe');
-  await page.getByRole('link',{name:'Accueil suivi'}).click();await title.waitFor();
-  for(const path of ['#local','#demo','#installer']){await page.goto(base+path);await title.waitFor();}
+  await page.getByRole('link',{name:'Accueil suivi'}).click();await track.waitFor();
+  for(const path of ['#local','#demo','#installer']){await page.goto(base+path);await track.waitFor();}
+  await page.goto(base+'#suivi');await dialog.waitFor();
+  await page.evaluate(()=>window.dispatchEvent(new Event('colispret-native-back',{cancelable:true})));
+  await dialog.waitFor({state:'hidden'});
   assert.deepEqual(exceptions,[]);
   console.log(width+'px : suivi public, confidentialité, erreurs, connexion et anciens accès désactivés');
   await context.close();

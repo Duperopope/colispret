@@ -20,6 +20,8 @@ export function saveLanguage(language){
  if(valid(language))try{localStorage.setItem(LANGUAGE_KEY,language);}catch{}
 }
 const fr={
+ skipContent:'Aller au contenu', closeTracking:'Fermer le suivi', homeLead:'Vos colis dans les deux sens, du dépôt à la remise.',
+ filmEyebrow:'LE SERVICE EN VIDÉO', filmIntro:'Du bon de dépôt au point de retrait, découvrez le trajet de votre colis en 40 secondes.',
  saturday:'Départ tous les samedis', practical:'Infos pratiques', filmLanguage:'Langue de la vidéo',
  skip:'Aller au suivi', home:'TATA GOLDEN, accueil', login:'Connexion', team:'Espace équipe', back:'Accueil suivi',
  route:'France ↔ Maroc', france:'France', morocco:'Maroc', both:'Dans les deux sens', kicker:'TRANSPORT DE COLIS',
@@ -50,8 +52,10 @@ const fr={
   collected:'Pris en charge',sent:'En cours de transport',transit:'En cours de transport',depot:'Arrivé au point de retrait',delivered:'Remis au destinataire',returned:'Retourné'}
 };
 const ary={
+ skipContent:'مشي للمحتوى', closeTracking:'سدّ التتبّع', homeLead:'الكوليات ديالكم فالجوج ديال الاتجاهات، من الإيداع حتى التسليم.',
+ filmEyebrow:'الخدمة فالفيديو', filmIntro:'فـ 40 ثانية، شوف الرحلة ديال الكولي ديالك من وصل الإيداع حتى لنقطة السحب.',
  saturday:'الانطلاق كل نهار السبت',practical:'معلومات مفيدة',filmLanguage:'لغة الفيديو',
- skip:'مشي لتتبّع الكولي',home:'طاطا گولدن، الصفحة الرئيسية',login:'الدخول',team:'فضاء الفريق',back:'رجع للتتبّع',
+ skip:'مشي لتتبّع الكولي',home:'TATA GOLDEN، الصفحة الرئيسية',login:'الدخول',team:'فضاء الفريق',back:'رجع للتتبّع',
  route:'فرنسا ↔ المغرب',france:'فرنسا',morocco:'المغرب',both:'فالجوج ديال الاتجاهات',kicker:'نقل الكوليات',
  lead:'منين تحطّ الكولي حتى يتسلّم، تبّعو بالنمرة اللي فالوصل ديالك.',
  track:'تبّع الكولي ديالي',last:'شوف آخر مرحلة تسجّلات.',number:'نمرة التتبّع',tip:'كاتلقاها فالوصل اللي خديتي ملي حطّيتي الكولي.',

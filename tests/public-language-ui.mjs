@@ -26,7 +26,8 @@ try{
   await french.waitFor();
   assert.equal(await french.getAttribute('aria-pressed'),'true');
   await darija.click();
-  await page.getByRole('heading',{name:'تبّع الكولي ديالي'}).waitFor();
+  await page.getByRole('button',{name:'تبّع الكولي ديالي',exact:true}).click();
+  await page.getByRole('dialog',{name:'تبّع الكولي ديالي'}).waitFor();
   assert.equal(await page.locator('html').getAttribute('lang'),'ary-MA');
   assert.equal(await page.locator('.tg-site').getAttribute('dir'),'rtl');
   const field=page.getByLabel('نمرة التتبّع');
@@ -39,9 +40,11 @@ try{
   await page.getByText('الكولي فالطريق',{exact:true}).waitFor();
   assert.deepEqual(sent,{p_tracking_number:'TG-C002-ABCD-E012-4567-FACE'});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+  await page.getByRole('button',{name:'سدّ التتبّع'}).click();
+  await page.waitForURL(base);
   const route=page.getByRole('heading',{name:'فرنسا ↔ المغرب',exact:true});
   assert(await route.isVisible());
-  assert.equal(await route.locator('.tg-country-flag').count(),2);
+  assert.equal(await page.locator('.tg-art-route .tg-country-flag').count(),2);
   if(process.env.CAPTURES)await page.screenshot({path:process.env.CAPTURES+'/darija-'+width+'.png',fullPage:true});
   await page.getByRole('link',{name:'الدخول',exact:true}).click();
   await page.getByRole('link',{name:'رجع للتتبّع'}).waitFor();

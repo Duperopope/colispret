@@ -1,6 +1,6 @@
 import {KangarooBackdrop} from './KangarooBackdrop';
 import {useEffect,useRef,useState} from 'react';
-import {ArrowLeftRight,ArrowRight,ArrowUpRight,Box,CalendarDays,Check,ChevronDown,Clock3,LockKeyhole,MapPin,Search,Truck} from 'lucide-react';
+import {ArrowLeftRight,ArrowRight,ArrowUpRight,Box,CalendarDays,Check,Clock3,LockKeyhole,MapPin,Search,Truck,X} from 'lucide-react';
 import {trackPublic} from './cloud';
 import {InstallAction} from './WebInstall';
 import {LandingPresentation} from './LandingPresentation';
@@ -8,6 +8,7 @@ import {CountryFlag} from './CountryFlag';
 import {LanguageSwitch,usePublicLanguage} from './PublicLanguage';
 import {dateLocale} from './public-language.js';
 import './landing.css';
+import './landing-vitrine.css';
 
 const base=import.meta.env.BASE_URL;
 const steps=[['deposit',Box],['transit',Truck],['handover',MapPin]];
@@ -40,7 +41,35 @@ function Result({data}){
 export function Landing({installation,openTeam,goHome,teamAvailable=false}){
  const {t,dir}=usePublicLanguage();
  const [number,setNumber]=useState(''),[view,setView]=useState(null),[waiting,setWaiting]=useState(false);
- const serial=useRef(0);
+ const serial=useRef(0), dialog=useRef(null), trigger=useRef(null), openedHere=useRef(false);
+ useEffect(()=>{
+  const sync=()=>{
+   const element=dialog.current;
+   if(!element)return;
+   if(location.hash==='#suivi'&&!element.open)element.showModal();
+   else if(location.hash!=='#suivi'&&element.open)element.close();
+  };
+  sync();window.addEventListener('hashchange',sync);window.addEventListener('popstate',sync);
+  return ()=>{window.removeEventListener('hashchange',sync);window.removeEventListener('popstate',sync);};
+ },[]);
+ function openTracking(){
+  if(dialog.current.open)return;
+  history.pushState({...history.state,cpPublicTracking:true},'',location.pathname+location.search+'#suivi');
+  openedHere.current=true;
+  dialog.current.showModal();
+ }
+ function closeTracking(){
+  if(!dialog.current?.open)return;
+  dialog.current.close();
+  if(location.hash==='#suivi'){
+   if(openedHere.current&&history.state?.cpPublicTracking)history.back();
+   else{
+    const next={...history.state};delete next.cpPublicTracking;
+    history.replaceState(next,'',location.pathname+location.search);
+   }
+  }
+ }
+ function afterTracking(){if(!dialog.current?.open)trigger.current?.focus({preventScroll:true});}
  useEffect(()=>()=>{serial.current++},[]);
  async function submit(event){
   event.preventDefault();
@@ -60,24 +89,43 @@ export function Landing({installation,openTeam,goHome,teamAvailable=false}){
    if(ticket===serial.current)setView({message:error.status===429?'rate':'offline'});
   }finally{if(ticket===serial.current)setWaiting(false);}
  }
- return <div className="tg-site" dir={dir}>
-  <a className="skip" href="#suivi">{t.skip}</a>
+ return <div className="tg-site tg-vitrine" dir={dir}>
+  <a className="skip" href="#contenu">{t.skipContent}</a>
   <header className="tg-header"><div className="tg-inner tg-header-line">
    <PublicBrand onNavigate={goHome}/>
    <div className="tg-header-actions"><LanguageSwitch/>
    <a className="tg-login" href="#equipe" onClick={openTeam}><LockKeyhole size={17} aria-hidden="true"/>{teamAvailable?t.team:t.login}<ArrowUpRight size={16} aria-hidden="true"/></a></div>
   </div></header>
-  <main>
+  <main id="contenu">
    <div className="tg-hero">
-    <KangarooBackdrop/>
     <div className="tg-inner tg-hero-grid">
      <div className="tg-intro">
-      <h1 aria-label={t.route}><span className="tg-title-place"><CountryFlag country="FR"/>{t.france}</span><ArrowLeftRight className="tg-title-arrow" aria-hidden="true"/><span className="tg-title-place"><CountryFlag country="MA"/>{t.morocco}</span></h1>
-      <p className="tg-departure"><CalendarDays size={20} aria-hidden="true"/><strong>{t.saturday}</strong></p>
+      <p className="tg-kicker"><span aria-hidden="true"/>{t.kicker}</p>
+      <h1 aria-label={t.route}><span className="tg-title-place">{t.france}</span><ArrowLeftRight className="tg-title-arrow" aria-hidden="true"/><span className="tg-title-place">{t.morocco}</span></h1>
+      <p className="tg-lead">{t.homeLead}</p>
+      <p className="tg-departure"><CalendarDays size={18} aria-hidden="true"/><strong>{t.saturday}</strong></p>
+      <button ref={trigger} className="tg-track-trigger" type="button" onClick={openTracking} aria-haspopup="dialog"><Search size={16} aria-hidden="true"/>{t.track}</button>
      </div>
-     <section className="tg-card" id="suivi" tabIndex={-1} aria-labelledby="tg-track-title">
+     <div className="tg-route-art">
+      <KangarooBackdrop/>
+      <div className="tg-art-route" aria-hidden="true"><CountryFlag country="FR"/><span>{t.france}</span><ArrowLeftRight size={17} aria-hidden="true"/><CountryFlag country="MA"/><span>{t.morocco}</span></div>
+     </div>
+    </div>
+   </div>
+   <LandingPresentation/>
+   <section className="tg-journey tg-inner" aria-labelledby="tg-journey-title">
+    <div className="tg-journey-title"><p>{t.journey}</p><h2 id="tg-journey-title">{t.journeyTitle}</h2></div>
+    <ol>{steps.map(([key,Icon],index)=><li key={key}>
+     <div><Icon size={20} aria-hidden="true"/><span>0{index+1}</span></div><h3>{t[key]}</h3><p>{t[key+'Text']}</p>
+    </li>)}</ol>
+    <p className="tg-practical-note">{t.lead}</p>
+   </section>
+  </main>
+  <dialog ref={dialog} className="tg-card tg-tracking-dialog" id="suivi" aria-labelledby="tg-track-title"
+   onCancel={event=>{event.preventDefault();closeTracking();}} onClose={afterTracking}>
+      <button className="tg-track-close" type="button" aria-label={t.closeTracking} onClick={closeTracking}><X size={21} aria-hidden="true"/></button>
       <h2 id="tg-track-title">{t.track}</h2>
-      <p className="sr-only">{t.last}</p>
+      <p>{t.last}</p>
       <form onSubmit={submit}>
        <label htmlFor="tg-number">{t.number}</label>
        <input id="tg-number" dir="ltr" value={number} maxLength={64} required readOnly={waiting} placeholder="TG-…" autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-describedby="tg-number-tip" onChange={event=>{setView(null);setNumber(event.target.value);}}/>
@@ -87,23 +135,13 @@ export function Landing({installation,openTeam,goHome,teamAvailable=false}){
       <div className="tg-live" aria-live="polite" aria-atomic="true">{waiting&&<span className="sr-only">{t.waiting}</span>}
        {view?.data?<Result data={view.data}/>:view?.message&&<p className="tg-message">{t[view.message]}</p>}
       </div>
-     </section>
-    </div>
+  </dialog>
+  <footer className="tg-footer"><div className="tg-inner">
+   <span><strong dir="ltr">TATA GOLDEN</strong><small>{t.footer} · {t.route}</small></span>
+   <div className="tg-footer-actions">
+    <InstallAction installation={installation}/>
+    <a href="#equipe" onClick={openTeam}>{t.team}</a>
    </div>
-   <LandingPresentation/>
-   <section className="tg-practical tg-inner" aria-label={t.practical}>
-    <details className="tg-journey">
-     <summary><span>{t.journeyTitle}</span><ChevronDown size={18} aria-hidden="true"/></summary>
-     <p className="tg-practical-note">{t.lead}</p>
-     <ol>{steps.map(([key,Icon],index)=><li key={key}>
-      <div><Icon size={22} aria-hidden="true"/><span>0{index+1}</span></div><h3>{t[key]}</h3><p>{t[key+'Text']}</p>
-     </li>)}</ol>
-    </details>
-    <div className="tg-install-compact" role="group" aria-label={t.installRegion}>
-     <InstallAction installation={installation}/>
-    </div>
-   </section>
-  </main>
-  <footer className="tg-footer"><div className="tg-inner"><strong>TATA GOLDEN</strong><span>{t.footer} · {t.route}</span><a href="#equipe" onClick={openTeam}>{t.team}</a></div></footer>
+  </div></footer>
  </div>;
 }

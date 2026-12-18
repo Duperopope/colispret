@@ -18,7 +18,7 @@ try{
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
   const audio=section.getByRole('group',{name:arabic?'لغة الفيديو':'Langue de la vidéo'});
   const french=audio.getByRole('button',{name:'Vidéo en français',exact:true});
-  const darija=audio.getByRole('button',{name:'الفيديو بالدارجة',exact:true});
+  const darija=audio.getByRole('button',{name:'الدارجة، لغة الفيديو',exact:true});
   assert.equal(await section.getByRole('button').count(),2,'Seul le choix de langue s’ajoute aux contrôles natifs');
   assert.equal(await (arabic?darija:french).getAttribute('aria-pressed'),'true');
   assert.deepEqual(await player.evaluate(v=>[v.controls,v.playsInline,v.preload,v.paused,v.muted,v.autoplay]),[true,true,'none',true,false,false]);

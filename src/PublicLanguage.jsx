@@ -15,7 +15,7 @@ export function LanguageSwitch(){
  const {language,change}=usePublicLanguage();
  return <div className="tg-lang" role="group" aria-label="Langue / اللغة" dir="ltr">
   <button type="button" lang="fr" aria-label="Français" aria-pressed={language==='fr'} onClick={()=>change('fr')}>
-   <CountryFlag country="FR"/><span className="tg-lang-name">FR</span>
+   <CountryFlag country="FR"/><span className="tg-lang-name">Français</span>
   </button>
   <button type="button" lang="ary-MA" aria-label="الدارجة المغربية" aria-pressed={language==='ary'} onClick={()=>change('ary')}>
    <CountryFlag country="MA"/><span className="tg-lang-name">الدارجة</span>

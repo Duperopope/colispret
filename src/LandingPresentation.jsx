@@ -7,11 +7,11 @@ const base=import.meta.env.BASE_URL;
 const version='?v=samedi-20261218';
 const mediaFor=language=>{
  const stem=base+'presentation-colispret'+(language==='ary'?'-ary':'');
- return {film:stem+'.mp4'+version,fallback:stem+'.webm'+version,poster:stem+'.webp'+version};
+ return {film:stem+'.mp4'+version,fallback:stem+'.webm'+version,poster:stem+'-vitrine.webp?v=20261218'};
 };
 const filmOptions=[
  {code:'fr',lang:'fr',country:'FR',label:'Français',name:'Vidéo en français'},
- {code:'ary',lang:'ary-MA',country:'MA',label:'الدارجة',name:'الفيديو بالدارجة'}
+ {code:'ary',lang:'ary-MA',country:'MA',label:'الدارجة',name:'الدارجة، لغة الفيديو'}
 ];
 
 function PresentationPlayer({t,film,fallback,poster,code}){
@@ -33,7 +33,9 @@ export function LandingPresentation(){
  useEffect(()=>{setChosen(language);},[language]);
  return <section className="tg-introfilm tg-inner" aria-labelledby="tg-introfilm-title">
   <div className="tg-introfilm-head">
+   <p className="tg-introfilm-kicker">{t.filmEyebrow}</p>
    <h2 id="tg-introfilm-title">{t.filmTitle}</h2>
+   <p className="tg-introfilm-lead">{t.filmIntro}</p>
    <div className="tg-film-language" role="group" aria-label={t.filmLanguage} dir="ltr">
     {filmOptions.map(({code,lang,country,label,name})=><button key={code} type="button" lang={lang}
      aria-label={name} aria-pressed={chosen===code} onClick={()=>setChosen(code)}><CountryFlag country={country}/>{label}</button>)}

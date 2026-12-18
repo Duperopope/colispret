@@ -44,11 +44,11 @@ function App(){
   if(event&&(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey))return;
   event?.preventDefault();
   const go=()=>{
-   if(location.hash!==(screen==='team'?'#equipe':'#suivi')){
+   if(location.hash!==(screen==='team'?'#equipe':'')){
     syncAppHistory();
     const next={...history.state};
-    delete next.cpTeamInterior;
-    history.pushState(next,'',location.pathname+location.search+(screen==='team'?'#equipe':'#suivi'));
+    delete next.cpTeamInterior;delete next.cpPublicTracking;
+    history.pushState(next,'',location.pathname+location.search+(screen==='team'?'#equipe':''));
    }
    sync();
    if(screen==='public')window.scrollTo(0,0);
@@ -68,8 +68,8 @@ function App(){
     event.preventDefault();
     if(teamNavigation.current?.back())return;
     syncAppHistory();
-    const next={...history.state};delete next.cpTeamInterior;
-    history.pushState(next,'',location.pathname+location.search+'#suivi');sync();
+    const next={...history.state};delete next.cpTeamInterior;delete next.cpPublicTracking;
+    history.pushState(next,'',location.pathname+location.search);sync();
    }
   }
   addEventListener('colispret-native-back',closeDialog);
@@ -77,13 +77,13 @@ function App(){
    navigator.serviceWorker.register(APP+'sw.js',{scope:APP,updateViaCache:'none'}).catch(()=>{});
   return ()=>{removeEventListener('hashchange',sync);removeEventListener('colispret-native-back',closeDialog);};
  },[sync]);
- useEffect(()=>{document.title=(team?t.team:t.track+' · '+t.route)+' · TATA GOLDEN';},[team,t]);
+ useEffect(()=>{document.title=(team?t.team:t.footer+' · '+t.route)+' · TATA GOLDEN';},[team,t]);
  if(!team)return <Landing installation={installation} openTeam={openTeam} goHome={goHome} teamAvailable={teamAvailable}/>;
  return <>
   <header className="tg-header tg-team-header" dir={dir}><div className="tg-inner tg-header-line">
    <PublicBrand onNavigate={goHome}/>
    <div className="tg-header-actions"><LanguageSwitch/>
-   <a className="tg-login" href={APP+'#suivi'} onClick={goHome}><ArrowLeft size={18} aria-hidden="true"/>{t.back}</a></div>
+   <a className="tg-login" href={APP} onClick={goHome}><ArrowLeft size={18} aria-hidden="true"/>{t.back}</a></div>
   </div></header>
   <main className="main tg-team" id="contenu" lang={language==='ary'?'ary-MA':'fr'} dir={dir}><Connected navigationRef={teamNavigation}/></main>
  </>;
