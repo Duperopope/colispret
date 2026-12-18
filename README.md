@@ -1,6 +1,6 @@
 # ColisPrêt · TATA GOLDEN
 
-Plateforme de suivi des colis de TATA GOLDEN, transporteur France–Maroc. Développée par [Samir Medjaher](https://duperopope.github.io/SamirMedjaher/).
+Plateforme de suivi des colis de TATA GOLDEN, transporteur France ↔ Maroc. Développée par [Samir Medjaher](https://duperopope.github.io/SamirMedjaher/).
 
 - [Suivre un colis](https://duperopope.github.io/colispret/#suivi) : saisissez le numéro imprimé sur votre bon de dépôt. Aucun compte n’est nécessaire. Le suivi affiche uniquement les étapes et leurs dates, sans noms, adresses ni pièces justificatives.
 - [Connexion équipe](https://duperopope.github.io/colispret/#equipe) : les administrateurs autorisent les comptes et leurs droits. Les opérateurs habilités créent les colis et impriment les étiquettes et bordereaux. Le carnet d’une agence sert aussi bien pour les expéditeurs que pour les destinataires.

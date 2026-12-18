@@ -75,6 +75,15 @@ try{
  await button('Enregistrer').click();
  await p.getByText('Véhicule enregistré.').waitFor();
  await button('Retour au nouveau colis').click();
+ const direction=p.getByLabel('Sens du trajet');
+ await direction.selectOption('ma-fr');
+ assert.equal(await p.locator('[name="sender.country"]').inputValue(),'Maroc');
+ assert.equal(await p.locator('[name="recipient.country"]').inputValue(),'France');
+ await p.locator('[name="recipient.firstName"]').fill('Nora');
+ await direction.selectOption('fr-ma');
+ assert.equal(await p.locator('[name="sender.country"]').inputValue(),'France');
+ assert.equal(await p.locator('[name="recipient.country"]').inputValue(),'Maroc');
+ assert.equal(await p.locator('[name="recipient.firstName"]').inputValue(),'Nora');
  await p.locator('select[name=depot]').selectOption(depot);
  await p.locator('select[name=profile]').selectOption(profile);
  await p.getByText(/Un compte conducteur devra être associé/).waitFor();

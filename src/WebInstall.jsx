@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import {CheckCircle2,Download} from 'lucide-react';
 import {Dialog} from './common';
+import {usePublicLanguage} from './PublicLanguage';
 
 function installedMode(){
  return navigator.standalone===true||['standalone','minimal-ui','window-controls-overlay'].some(mode=>matchMedia('(display-mode: '+mode+')').matches);
@@ -20,9 +21,27 @@ export function useWebInstall(){
  },[]);
  return {prompt,installed,clearPrompt:()=>setPrompt(null)};
 }
-function guide(){
+function guide(language){
  const ua=navigator.userAgent||'', platform=navigator.userAgentData?.platform||navigator.platform||'';
  const safari=/Safari\//.test(ua)&&!/Chrome\/|Chromium\/|Edg\/|OPR\/|Firefox\/|CriOS\/|FxiOS\/|EdgiOS\//.test(ua);
+ const darija=language==='ary';
+ if(darija){
+  if(/iPad|iPhone|iPod/.test(ua+platform)||(/Mac/.test(ua+platform)&&navigator.maxTouchPoints>1))
+   return {name:'iPhone / iPad',steps:[
+    ...(safari?[]:['حلّ هاد الصفحة فـ Safari.']),
+    'ضغط على زرّ المشاركة فـ Safari. على حساب النسخة، ممكن تلقاه فـ لائحة المزيد.',
+    'اختار « زيد للشاشة الرئيسية ».',
+    'إلا بان « فتح كتطبيق ويب »، فعّلو ومن بعد ضغط على « زيد ».']};
+  if(/Android/i.test(ua+platform))
+   return {name:'Android',steps:['حلّ لائحة ⋮ ديال المتصفّح.','اختار « ثبّت التطبيق » ولا « زيد للشاشة الرئيسية » ومن بعد أكّد. إلا ما بانش الاختيار، حلّ هاد الصفحة فـ Chrome.']};
+  if(/Mac/i.test(ua+platform)&&safari)
+   return {name:'Mac · Safari',steps:['فـ Safari (macOS Sonoma 14 ولا نسخة جدّيدة)، اختار من « ملف » ولا « مشاركة »: « زيد لـ Dock ».','ضغط على « زيد » باش تلقى التطبيق فـ Dock.']};
+  if(/Edg\//.test(ua))
+   return {name:'Microsoft Edge',steps:['ضغط على رمز التثبيت فخانة العنوان إلا بان. وإلا، حلّ لائحة ⋯ ومن « التطبيقات » اختار « ثبّت هاد الموقع كتطبيق ».','ضغط على « ثبّت » باش تأكّد.']};
+  if(/Chrome\/|Chromium\//.test(ua))
+   return {name:'Chrome / Chromium',steps:['استعمل رمز التثبيت فخانة العنوان. وإلا، قلب فلائحة ⋮ على الاختيار ديال تثبيت الصفحة كتطبيق.','أكّد التثبيت.']};
+  return {name:'المتصفّح ديالك',steps:['إلا بان اختيار « ثبّت التطبيق » فاللائحة، اختارو.','إلا ما بانش، حلّ هاد الصفحة فـ Chrome ولا Edge، ولا Safari فـ Mac. تقدر حتى تحفظ الصفحة فالمفضّلة.']};
+ }
  if(/iPad|iPhone|iPod/.test(ua+platform)||(/Mac/.test(ua+platform)&&navigator.maxTouchPoints>1))
   return {name:'iPhone ou iPad',steps:[
    ...(safari?[]:['Ouvrez cette page dans Safari.']),
@@ -41,9 +60,10 @@ function guide(){
  return {name:'Votre navigateur',steps:['Si le menu propose Installer l’application, utilisez cette option.', 'Sinon, ouvrez cette page dans Chrome ou Edge, ou dans Safari sur Mac. Vous pouvez aussi enregistrer la page en favori.']};
 }
 export function InstallAction({installation}){
+ const {t,language}=usePublicLanguage();
  const {prompt,installed,clearPrompt}=installation;
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[accepted,setAccepted]=useState(false);
- const {name,steps}=guide();
+ const {name,steps}=guide(language);
  async function handle(){
   if(!prompt){setOpen(true);return;}
   setBusy(true);
@@ -57,15 +77,15 @@ export function InstallAction({installation}){
   }catch{setOpen(true);}
   finally{clearPrompt();setBusy(false);}
  }
- if(installed)return <p className="tg-install-state"><CheckCircle2 size={17} aria-hidden="true"/>Application déjà installée</p>;
+ if(installed)return <p className="tg-install-state"><CheckCircle2 size={17} aria-hidden="true"/>{t.installed}</p>;
  return <div className="tg-install">
-  <button className="tg-install-action" type="button" onClick={handle} disabled={busy}><Download size={18} aria-hidden="true"/>Installer l’application</button>
-  {accepted&&<p className="tg-install-state" role="status">Demande d’installation acceptée.</p>}
-  {open&&<Dialog title="Installer l’application" close={()=>setOpen(false)}>
+  <button className="tg-install-action" type="button" onClick={handle} disabled={busy}><Download size={18} aria-hidden="true"/>{t.install}</button>
+  {accepted&&<p className="tg-install-state" role="status">{t.accepted}</p>}
+  {open&&<Dialog title={t.install} close={()=>setOpen(false)}>
    <div className="body flow tg-install-guide">
-    <strong>{name}</strong>
+    <strong dir="auto">{name}</strong>
     <ol>{steps.map(step=><li key={step}>{step}</li>)}</ol>
-    <p>Aucun fichier à télécharger. Si l’installation n’est pas proposée, vous pouvez continuer sur ce site.</p>
+    <p>{t.installHint}</p>
    </div>
   </Dialog>}
  </div>;

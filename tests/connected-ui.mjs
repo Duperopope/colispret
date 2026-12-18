@@ -146,7 +146,7 @@ try{
  assert.equal(await btn('Créer un colis').count(),0);
  await p.locator('.record').click();
  await scan('Scanner pour l’enlèvement');
- await click('Confirmer l’enlèvement');await click('Confirmer le départ vers le Maroc');
+ await click('Confirmer l’enlèvement');await click('Confirmer le départ vers la destination');
  await p.getByText('En transit',{exact:true}).waitFor();
  await click('Se déconnecter');await login('depot');
  await p.locator('.record').click();
@@ -171,7 +171,7 @@ try{
  await click('Actualiser');
  await p.getByRole('alert').getByText(/indisponible/).waitFor();
  assert.equal(await p.locator('.record').count(),0);
- assert.equal(await btn('Confirmer le départ vers le Maroc').count(),0);
+ assert.equal(await btn('Confirmer le départ vers la destination').count(),0);
  assert.deepEqual(errors,[]);
  console.log('Espace équipe : rôles, création, aperçu du reçu, QR, preuve chiffrée et erreur réseau testés, sans requête réelle.');
 } catch(e) {console.error(await p.locator('[role=alert]').allTextContents().catch(()=>[]),errors);throw e;} finally {await browser.close();}

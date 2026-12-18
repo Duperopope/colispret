@@ -4,6 +4,7 @@ import {ArrowLeft} from 'lucide-react';
 import {Connected} from './Connected';
 import {Landing,PublicBrand} from './Landing';
 import {useWebInstall} from './WebInstall';
+import {LanguageSwitch,PublicLanguage,usePublicLanguage} from './PublicLanguage';
 import './style.css';
 
 const APP=import.meta.env.BASE_URL;
@@ -13,6 +14,7 @@ if(new URLSearchParams(location.search).has('code')){
  history.replaceState(history.state,'',location.pathname+'#equipe');
 }
 function App(){
+ const {t,dir}=usePublicLanguage();
  const installation=useWebInstall();
  const [team,setTeam]=useState(()=>location.hash==='#equipe');
  useEffect(()=>{
@@ -35,15 +37,16 @@ function App(){
    navigator.serviceWorker.register(APP+'sw.js',{scope:APP,updateViaCache:'none'}).catch(()=>{});
   return ()=>{removeEventListener('hashchange',sync);removeEventListener('colispret-native-back',closeDialog);};
  },[]);
- useEffect(()=>{document.title=team?'Espace équipe · TATA GOLDEN':'Suivre un colis France–Maroc · TATA GOLDEN';},[team]);
+ useEffect(()=>{document.title=(team?t.team:t.track+' · '+t.route)+' · TATA GOLDEN';},[team,t]);
  if(!team)return <Landing installation={installation}/>;
  const close=()=>{location.hash='';};
  return <>
-  <header className="tg-header tg-team-header"><div className="tg-inner tg-header-line">
+  <header className="tg-header tg-team-header" dir={dir}><div className="tg-inner tg-header-line">
    <PublicBrand/>
-   <a className="tg-login" href={APP}><ArrowLeft size={18} aria-hidden="true"/>Accueil suivi</a>
+   <div className="tg-header-actions"><LanguageSwitch/>
+   <a className="tg-login" href={APP}><ArrowLeft size={18} aria-hidden="true"/>{t.back}</a></div>
   </div></header>
-  <main className="main tg-team" id="contenu"><Connected close={close}/></main>
+  <main className="main tg-team" id="contenu" lang="fr" dir="ltr"><Connected close={close}/></main>
  </>;
 }
-createRoot(document.getElementById('root')).render(<App/>);
+createRoot(document.getElementById('root')).render(<PublicLanguage><App/></PublicLanguage>);

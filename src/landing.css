@@ -118,7 +118,7 @@
  .tg-site .tg-hero-grid{gap:3.5vw;padding-block:4.5vw}
  .tg-site .tg-kicker,.tg-site .tg-journey-title p{font-size:.69em}
  .tg-site .tg-intro h1{font-size:clamp(51px,7.8vw,95px);margin-block:2.1vw;line-height:1.04}
- .tg-site .tg-title-break,.tg-site .tg-route,.tg-site .tg-card-icon{display:none}
+ .tg-site .tg-title-break,.tg-site .tg-card-icon{display:none}
  .tg-site .tg-lead{font-size:1em}
  .tg-site .tg-card{padding:4vw;border-radius:4vw;scroll-margin-top:2vw}
  .tg-site .tg-card h2,.tg-site .tg-journey-title h2{font-size:1.36em}
@@ -135,4 +135,70 @@
  .tg-site .tg-journey li h3{font-size:1.05em}
  .tg-site .tg-journey li p,.tg-site .tg-journey li div span,.tg-site .tg-footer .tg-inner{font-size:.8em}
  #root .tg-site .tg-footer a{min-height:var(--tg-wide-touch-tap)}
+}
+
+/* Locale controls stay available above the fold at phone widths. */
+.tg-header-actions,.tg-lang{display:flex;align-items:center;gap:8px;flex:none}
+.tg-lang{gap:3px;padding:2px;border:1px solid #ffffff53;border-radius:12px}
+#root .tg-lang button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:40px;min-height:40px;padding:4px 7px;border-radius:8px;background:transparent;color:#fff;font:inherit;font-size:.81rem}
+#root .tg-lang button[aria-pressed=true]{background:#ffdfad;color:#122c2e}
+#root .tg-lang button:focus-visible{outline:2px solid #ffcf77;outline-offset:2px}
+.tg-intro h1{display:flex;align-items:center;gap:.22em;flex-wrap:wrap;font-size:clamp(2.35rem,5.7vw,5.5rem);line-height:1.04}
+.tg-intro h1 .tg-title-place{color:inherit}
+.tg-title-arrow{width:.56em;height:.56em;flex:none;color:#ffa74b}
+.tg-route{max-width:none;flex-wrap:wrap;margin-top:19px}
+.tg-route small{color:#efdfcf;font-size:.79rem}
+.tg-result ol,.tg-install-guide ol{padding-inline-start:1.4rem;padding-inline-end:0}
+[dir=rtl] .tg-kicker,[dir=rtl] .tg-intro h1,[dir=rtl] .tg-journey-title p,[dir=rtl] .tg-introfilm-kicker{letter-spacing:normal}
+[dir=rtl] .tg-intro h1{line-height:1.22}
+[dir=rtl] .tg-install-action{text-align:start}
+[dir=rtl] .tg-card button svg:last-child,[dir=rtl] .tg-login svg:first-child:only-child{transform:scaleX(-1)}
+@media(max-width:760px){
+ .tg-intro h1{font-size:clamp(1.86rem,8vw,3.35rem)}
+ .tg-route{display:flex;margin-top:8px;gap:7px}
+ .tg-route svg{width:16px;height:16px}
+ .tg-route span,.tg-route small{font-size:.76rem}
+ .tg-header-actions{gap:5px}
+ #root .tg-lang button{padding-inline:3px;min-width:36px}
+ .tg-lang-name{display:none}
+}
+@media(max-width:360px){
+ .tg-brand img{width:31px;height:31px}
+ .tg-brand strong{letter-spacing:0;font-size:.78rem}
+ #root .tg-login{padding-inline:7px;font-size:.78rem}
+ .tg-login svg:first-child{width:14px}
+}
+@media (min-width:761px) and (max-width:1200px) and (orientation:portrait) and (hover:none) and (any-pointer:coarse){
+ #root .tg-site .tg-lang button{min-width:9.5vw;min-height:var(--tg-wide-touch-tap);font-size:.77em;padding-inline:.6vw}
+ .tg-site .tg-lang-name{display:none}
+}
+@media(max-width:480px){
+ .tg-route{margin-top:5px}
+ .tg-team .cp-team-head{margin-block:0}
+ .tg-team .cp-team-head h1{font-size:clamp(1.25rem,6.1vw,1.8rem)}
+}
+#root svg.tg-country-flag{width:21px;height:14px;flex:none;border-radius:2px;box-shadow:0 0 0 1px #ffffff46}
+#root .tg-lang button{min-height:44px}
+@media (min-width:761px) and (max-width:1200px) and (orientation:portrait) and (hover:none) and (any-pointer:coarse){
+ #root .tg-site .tg-lang button{min-height:var(--tg-wide-touch-tap)}
+ #root .tg-site svg.tg-country-flag{width:5vw;height:3.33vw}
+}
+.tg-title-place{display:inline-flex;align-items:center;gap:.22em;white-space:nowrap}
+#root .tg-intro h1 .tg-country-flag{display:none}
+@media(max-width:760px),(min-width:761px) and (max-width:1200px) and (orientation:portrait) and (hover:none) and (any-pointer:coarse){
+ .tg-site .tg-hero .tg-route{display:none}
+ #root .tg-intro h1 .tg-country-flag{display:inline;width:.7em;height:.47em}
+ .tg-site .tg-hero .tg-intro h1{font-size:clamp(1.46rem,6.65vw,3rem)}
+}
+@media(min-width:761px) and (max-width:1200px) and (orientation:portrait) and (hover:none) and (any-pointer:coarse){
+ .tg-site .tg-hero .tg-intro h1{font-size:6.4vw}
+}
+@media(max-width:760px){
+ #root .tg-brand small{white-space:nowrap;font-size:.69rem}
+ [dir=rtl] .tg-scene video,[dir=rtl] .tg-scene:before{left:17%;transform:translate(-56%,-62%);mask-image:linear-gradient(to left,transparent 12%,#0004 27%,black 38%)}
+ [dir=rtl] .tg-site .tg-scene-toggle,.tg-site[dir=rtl] .tg-scene-toggle{left:auto;right:176px}
+}
+@media(max-width:760px){
+ #root .tg-lang button{flex-direction:column;justify-content:center;gap:2px;line-height:1}
+ .tg-lang-name{display:inline;font-size:.62rem}
 }

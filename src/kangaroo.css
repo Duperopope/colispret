@@ -7,7 +7,6 @@
 .tg-scene-toggle:hover:before{background:#092c2b}
 #root .tg-site .tg-scene-toggle:focus-visible{outline:2px solid #ffcf77;outline-offset:-2px;border-radius:50%}
 .tg-site .tg-hero .tg-intro{margin-bottom:min(10vw,148px)}
-.tg-site .tg-hero .tg-route{display:none}
 @media(min-width:1450px){
  .tg-site .tg-hero .tg-intro h1{font-size:6.25rem}
  .tg-scene video,.tg-scene:before{width:1540px;mask-image:linear-gradient(to right,transparent,black 10%,black 90%,transparent),linear-gradient(to top,black 66%,transparent);mask-composite:intersect}

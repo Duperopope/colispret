@@ -7,11 +7,11 @@ import {statuses,statusLabel} from './common.jsx';
 
 const action = {
   received:'Confirmer la réception', labelled:'Étiquette apposée', stored:'Confirmer le stockage',
-  collected:'Confirmer l’enlèvement', transit:'En route vers le Maroc',
+  collected:'Confirmer l’enlèvement', transit:'En route vers la destination',
   depot:'Confirmer l’arrivée au dépôt', delivered:'Confirmer la remise au destinataire'
 };
 const team = {agency:'Tata Golden',carrier:'Transporteur',depot:'Agent du dépôt'};
-const places = {stored:'Zone de stockage',depot:'Point de dépôt au Maroc'};
+const places = {stored:'Zone de stockage',depot:'Point de dépôt à destination'};
 const dateFormat = new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'medium'});
 
 function Step({parcel,status,save,state,open,scannedId}) {

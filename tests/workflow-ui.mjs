@@ -52,8 +52,8 @@ try{
   await click('Scanner pour l’enlèvement'); // Manual UUID did not authorize pickup.
   await p.locator('.cp-scan input[type=file]').setInputFiles(qr);
   await step('TR-0021','Confirmer l’enlèvement');
-  await step('TR-0021','En route vers le Maroc');
-  await p.getByLabel('Point de dépôt au Maroc').fill('Rabat');
+  await step('TR-0021','En route vers la destination');
+  await p.getByLabel('Point de dépôt à destination').fill('Rabat');
   await step('DP-0004','Confirmer l’arrivée au dépôt');
   const proof=p.locator('.cp-proof');
   await proof.getByRole('checkbox').check();

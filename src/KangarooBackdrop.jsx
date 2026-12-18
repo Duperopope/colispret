@@ -1,9 +1,11 @@
 import {useEffect,useRef,useState} from 'react';
 import {Pause,Play} from 'lucide-react';
+import {usePublicLanguage} from './PublicLanguage';
 import './kangaroo.css';
 
 const media=import.meta.env.BASE_URL+'traversee.';
 export function KangarooBackdrop(){
+ const {t}=usePublicLanguage();
  const video=useRef(null);
  const [active,setActive]=useState(false),[available,setAvailable]=useState(true);
  const [paused,setPaused]=useState(false), [playing,setPlaying]=useState(false);
@@ -51,7 +53,7 @@ export function KangarooBackdrop(){
    </video>
   </div>
   {active&&available&&<button type="button" className="tg-scene-toggle"
-   aria-label={playing?'Mettre en pause l’animation':'Lire l’animation'}
+   aria-label={playing?t.scenePause:t.scenePlay}
    onClick={()=>{if(playing){video.current.pause();setPaused(true);}else{setPaused(false);video.current.play().catch(()=>setPaused(true));}}}>
    {playing?<Pause size={15} aria-hidden="true"/>:<Play size={15} aria-hidden="true"/>}
   </button>}

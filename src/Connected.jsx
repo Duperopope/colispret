@@ -16,12 +16,13 @@ import {AdminMfa} from './AdminMfa.jsx';
 import {TeamNavigation} from './TeamNavigation.jsx';
 import {TransportProfiles} from './TransportProfiles.jsx';
 import {ClientNameFields} from './ClientNameFields.jsx';
+import {usePublicLanguage} from './PublicLanguage.jsx';
 import './connected.css';
 
 const names={agency:'Agence',carrier:'Transporteur',depot:'Point de dépôt'};
 const panelTitles={contacts:'Carnet clients',cities:'Couleurs de tri',offices:'Coordonnées des bureaux',admin:'Comptes d’accès',transport:'Transport et véhicules', 'proof-demo':'Preuve de remise fictive'};
 const roleHeadings={agency:'Suivi des expéditions',carrier:'Colis à transporter',depot:'Réception des colis'};
-const actions={received:'Confirmer la réception',labelled:'Confirmer l’étiquetage',stored:'Confirmer le stockage',collected:'Confirmer l’enlèvement',transit:'Confirmer le départ vers le Maroc',depot:'Confirmer l’arrivée au dépôt',delivered:'Confirmer la remise'};
+const actions={received:'Confirmer la réception',labelled:'Confirmer l’étiquetage',stored:'Confirmer le stockage',collected:'Confirmer l’enlèvement',transit:'Confirmer le départ vers la destination',depot:'Confirmer l’arrivée au dépôt',delivered:'Confirmer la remise'};
 const scanActions={stored:'Scanner pour le stockage',collected:'Scanner pour l’enlèvement',depot:'Scanner pour la réception au dépôt'};
 const scanStages={labelled:'stored',stored:'collected',transit:'depot'};
 const places={stored:'Zone de stockage',depot:'Nom du point de dépôt'};
@@ -47,27 +48,29 @@ function allowedPanel(view,actor,admin){
 
 function ConnectForm({submit,activate,busy}) {
  const [newAccount,setNewAccount]=useState(false);
- return <form className="flow cp-auth-form" onSubmit={e=>{e.preventDefault();const fields=new FormData(e.currentTarget);(newAccount?activate:submit)(fields.get('email'),fields.get('password'));}}>
-  <p>{newAccount?'Utilisez l’adresse indiquée par votre responsable et un mot de passe de 12 caractères minimum. Confirmez votre adresse avant de vous connecter.':'Déjà inscrit ? Utilisez l’adresse invitée, sans attendre de code.'}</p>
-  <label className="field">Courriel<input type="email" name="email" autoComplete="username" required/></label>
-  <label className="field">Mot de passe<input type="password" name="password" autoComplete={newAccount?'new-password':'current-password'} minLength={newAccount?12:undefined} required/></label>
-  <button className="btn primary" disabled={busy}>{newAccount?'Créer mon compte':'Se connecter'}</button>
-  <button type="button" className="btn secondary" disabled={busy} onClick={()=>setNewAccount(x=>!x)}>{newAccount?'Retour à la connexion':'Première connexion'}</button>
+ const {language,dir,t}=usePublicLanguage();
+ return <form className="flow cp-auth-form" lang={language==='ary'?'ary-MA':'fr'} dir={dir} onSubmit={e=>{e.preventDefault();const fields=new FormData(e.currentTarget);(newAccount?activate:submit)(fields.get('email'),fields.get('password'));}}>
+  <p>{newAccount?t.authNewHelp:t.authHelp}</p>
+  <label className="field">{t.email}<input dir="ltr" type="email" name="email" autoComplete="username" required/></label>
+  <label className="field">{t.password}<input dir="auto" type="password" name="password" autoComplete={newAccount?'new-password':'current-password'} minLength={newAccount?12:undefined} required/></label>
+  <button className="btn primary" disabled={busy}>{newAccount?t.createAccount:t.signIn}</button>
+  <button type="button" className="btn secondary" disabled={busy} onClick={()=>setNewAccount(x=>!x)}>{newAccount?t.backSignIn:t.firstSignIn}</button>
  </form>;
 }
 function AddressFields({prefix,label,country,onDirty}) {
- const [address,setAddress]=useState({country});
- return <fieldset className="flow cp-connected-address"><legend>{label}</legend><SelectContact kind={prefix} onSelect={value=>{setAddress({country,...value});onDirty?.();}}/>
+ const [address,setAddress]=useState({});
+ return <fieldset className="flow cp-connected-address"><legend>{label}</legend><SelectContact kind={prefix} onSelect={value=>{setAddress(value);onDirty?.();}}/>
   <ClientNameFields prefix={prefix} value={address} onChange={setAddress}/>
   {Object.entries(streetFields).filter(([field])=>field!=='name').map(([field,text])=><label key={field} className="field">{text}<input
     name={prefix+'.'+field} required={['name','address','city','country'].includes(field)}
     maxLength={{address:64,name:64,city:40,postalCode:16,country:40,phone:32}[field]}
-    value={address[field]??''} onChange={e=>setAddress(previous=>({...previous,[field]:e.target.value}))} type={field==='phone'?'tel':'text'}/></label>)}
+    value={address[field]??(field==='country'?country:'')} onChange={e=>setAddress(previous=>({...previous,[field]:e.target.value}))} type={field==='phone'?'tel':'text'}/></label>)}
  </fieldset>;
 }
 function Create({options,create,busy,cancel,configure,recheck,onDirty}) {
  const {depots=[],profiles=[],carriers=[]}=options||{};
  const [profileId,chooseProfile]=useState(''),[vehicleId,chooseVehicle]=useState('');
+ const [direction,setDirection]=useState('fr-ma');
  const profile=profiles.find(p=>p.id===profileId);
  const canCreate=depots.length>0&&profiles.length>0;
  return <form className="flow cp-parcel-create" onChange={onDirty} onSubmit={e=>{
@@ -91,17 +94,19 @@ function Create({options,create,busy,cancel,configure,recheck,onDirty}) {
   </section>:<>
    <section className="cp-create-section flow" aria-labelledby="create-route"><h3 id="create-route"><span>1</span> Trajet</h3>
     <div className="cp-connected-grid">
+     <label className="field">Sens du trajet<select aria-describedby="cp-route-direction-hint" value={direction} onChange={event=>setDirection(event.target.value)}><option value="fr-ma">🇫🇷 France → 🇲🇦 Maroc</option><option value="ma-fr">🇲🇦 Maroc → 🇫🇷 France</option></select></label>
      <label className="field">Bureau d’arrivée<select required name="depot"><option value="">Choisir un bureau…</option>{depots.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
      <label className="field">Fiche transporteur<select required name="profile" value={profileId} onChange={e=>{chooseProfile(e.target.value);chooseVehicle('');}}><option value="">Choisir une fiche…</option>{profiles.map(p=><option key={p.id} value={p.id}>{transportName(p)}</option>)}</select></label>
      {profile&&<label className="field">Véhicule (peut être choisi plus tard)<select name="vehicle" value={vehicleId} onChange={e=>chooseVehicle(e.target.value)}>
       <option value="">Pas encore choisi</option>{(profile.vehicles??[]).map(v=><option key={v.id} value={v.id}>{v.identifier}{v.label?' · '+v.label:''}</option>)}
      </select></label>}
     </div>
+    <p className="hint" id="cp-route-direction-hint">Le sens choisi préremplit les pays non renseignés. Vérifiez le bureau d’arrivée.</p>
     {profile&&!carriers.some(c=>c.user_id===profile.carrier_user_id)&&<p className="cp-route-hint">Le colis peut être créé et préparé. Un compte conducteur devra être associé avant l’enlèvement.</p>}
     {profile&&!vehicleId&&<p className="hint">Vous pouvez enregistrer le colis maintenant. Il faudra indiquer le véhicule avant l’enlèvement.</p>}
    </section>
    <section className="cp-create-section flow" aria-labelledby="create-clients"><h3 id="create-clients"><span>2</span> Clients</h3>
-    <div className="cp-connected-grid"><AddressFields prefix="sender" label="Expéditeur" country="France" onDirty={onDirty}/><AddressFields prefix="recipient" label="Destinataire" country="Maroc" onDirty={onDirty}/></div>
+    <div className="cp-connected-grid"><AddressFields prefix="sender" label="Expéditeur" country={direction==='ma-fr'?'Maroc':'France'} onDirty={onDirty}/><AddressFields prefix="recipient" label="Destinataire" country={direction==='ma-fr'?'France':'Maroc'} onDirty={onDirty}/></div>
    </section>
    <section className="cp-create-section flow" aria-labelledby="create-parcel"><h3 id="create-parcel"><span>3</span> Colis</h3>
     <div className="cp-connected-grid">
@@ -345,7 +350,7 @@ export function Connected({close}) {
   }catch(e){if(e.status===401){setSession(null);setActor(null);setAdmin(null);setRows([]);setExtraParcel(null);setScan(false);}setScanError(showError(e));setError(showError(e));setScanAttempt(k=>k+1);}
  }
  if(awaitingCode)return <section className="cp-connected body flow" aria-label="Connexion à l’espace équipe">
-  <header className="cp-team-head"><div><p className="cp-team-kicker">TATA GOLDEN · TRANSPORT FRANCE–MAROC</p><h1>Vérifier la connexion</h1></div></header>
+  <header className="cp-team-head"><div><p className="cp-team-kicker">TATA GOLDEN · TRANSPORT FRANCE ↔ MAROC</p><h1>Vérifier la connexion</h1></div></header>
   <AdminMfa loginFactors={session.mfaFactors} onVerified={()=>perform(async()=>{
    await refresh();setSession(getCloudSession());
   },{clearRows:true})}/>
@@ -370,7 +375,7 @@ export function Connected({close}) {
  return <section className="cp-connected body flow" aria-label="Suivi partagé">
   {teamNav?<TeamNavigation actor={actor} admin={admin} elevated={elevated} panel={panel} busy={busy} onPanel={onPanel} onScan={onScan}
    onRefresh={()=>perform(refresh,{clearRows:true})} onSignOut={onSignOut}/>:<header className="cp-team-head">
-    <div><p className="cp-team-kicker">TATA GOLDEN · TRANSPORT FRANCE–MAROC</p><h1>{heading}</h1>
+    <div><p className="cp-team-kicker">TATA GOLDEN · TRANSPORT FRANCE ↔ MAROC</p><h1>{heading}</h1>
      {session&&!busy&&!error&&<p>Aucun accès actif pour ce compte.</p>}</div>
     {session&&<button className="btn secondary" disabled={busy} onClick={onSignOut}>Se déconnecter</button>}
    </header>}
@@ -439,7 +444,7 @@ export function Connected({close}) {
      },{clearRows:true})}/>
    </>:<>
     <div className="cp-team-action-header">
-     <div><h2>{actor.role==='agency'?'Colis du bureau':'Colis affectés'}</h2><p>{actor.role==='agency'?'Créez un envoi, éditez son étiquette et enregistrez son passage en réserve.':actor.role==='carrier'?'Scannez à l’enlèvement, puis signalez le départ vers le Maroc.':'Scannez à l’arrivée au bureau, puis enregistrez la remise.'}</p></div>
+     <div><h2>{actor.role==='agency'?'Colis du bureau':'Colis affectés'}</h2><p>{actor.role==='agency'?'Créez un envoi, éditez son étiquette et enregistrez son passage en réserve.':actor.role==='carrier'?'Scannez à l’enlèvement, puis signalez le départ vers la destination.':'Scannez à l’arrivée au bureau, puis enregistrez la remise.'}</p></div>
      <div className="row cp-connected-top">
      {actor.role==='agency'&&<button className="btn primary" disabled={busy} onClick={()=>perform(startParcel)}>Créer un colis</button>}
      </div>

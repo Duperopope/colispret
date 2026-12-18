@@ -61,6 +61,8 @@ try{
  await page.getByText('Coordonnées du bureau enregistrées.').waitFor();
  assert.equal(saves,1);
  await page.goto(url);
+ // A module with top-level await can finish signing in after window.load.
+ await page.getByRole('heading',{name:'Coordonnées de votre bureau'}).waitFor();
  await page.reload();
  await page.getByRole('heading',{name:'Coordonnées de votre bureau'}).waitFor();
  await page.getByText('contact@example.invalid').waitFor();

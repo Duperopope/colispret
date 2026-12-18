@@ -7,8 +7,8 @@ try{
   const context=await browser.newContext({...profile,reducedMotion:'reduce'});
   const page=await context.newPage();
   const requests=[];
-  page.on('request',req=>{if(/\/presentation-colispret\.(mp4|webm)$/.test(req.url()))requests.push(req.url());});
-  if(fallback)await page.route('**/presentation-colispret.mp4',route=>route.abort());
+  page.on('request',req=>{if(/\/presentation-colispret\.(mp4|webm)(?:\?|$)/.test(req.url()))requests.push(req.url());});
+  if(fallback)await page.route(/\/presentation-colispret\.mp4(?:\?|$)/,route=>route.abort());
   await page.goto(base);
   const section=page.getByRole('region',{name:'Du premier scan à la remise.'});
   await section.scrollIntoViewIfNeeded();
@@ -27,7 +27,7 @@ try{
   }
   await page.waitForFunction(()=>document.querySelector('.tg-introfilm video')?.currentTime>.2);
   assert(requests.length>0);
-  if(fallback)assert.match(await player.evaluate(v=>v.currentSrc),/\.webm$/);
+  if(fallback)assert.match(await player.evaluate(v=>v.currentSrc),/\.webm(?:\?|$)/);
   assert(await player.evaluate(v=>v.webkitAudioDecodedByteCount>0));
   if(!profile.isMobile)await page.screenshot({path:'/tmp/colispret-presentation-desktop.png'});
   await context.close();
