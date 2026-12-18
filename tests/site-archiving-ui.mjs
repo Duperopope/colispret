@@ -7,7 +7,7 @@ const origin='15000000-0000-4000-8000-000000000001', office='15000000-0000-4000-
 const session={access_token:'fixture.'+Buffer.from(JSON.stringify({aal:'aal2'})).toString('base64url')+'.fixture',refresh_token:'fixture',user:{id:'fixture'}};
 let sites=[{id:origin,kind:'agency',name:'Bureau test départ',active:true}];
 const p=await browser.newPage({viewport:{width:360,height:720},isMobile:true,hasTouch:true,locale:'fr-FR'});
-let blocker='CP_SITE_HAS_OPEN_PARCELS',writes=0,admin={role:'dev_admin'};
+let blocker='CP_SITE_HAS_OPEN_PARCELS',previewBlocked=true,writes=0,admin={role:'dev_admin'};
 const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(7500);
 try{
  await p.route('https://*.supabase.co/**',async route=>{
@@ -26,9 +26,13 @@ try{
     json={id:office,kind:'both',name:args.p_name,active:true};sites.push(json);break;
    case 'cp_admin_enable_dual_site':
     assert.deepEqual(args,{p_site_id:origin});sites=sites.map(s=>s.id===origin?{...s,kind:'both'}:s);json=true;break;
+   case 'cp_admin_site_retirement_preview':
+    assert.equal(args.p_site_id,office);
+    json={active:true,parcels:previewBlocked?[{stage:2,status:'labelled',total:1,arrival:1,departure:0,both:0}]:[],accounts:0,pending_invites:0,linked_transport:0};
+    break;
    case 'cp_admin_set_site_active':
     writes++;assert.equal(args.p_site_id,office);
-    if(blocker)return route.fulfill({status:400,json:{code:'55000',message:blocker}});
+    if(blocker){previewBlocked=true;return route.fulfill({status:400,json:{code:'55000',message:blocker}});}
     sites=sites.map(s=>s.id===office?{...s,active:args.p_active}:s);
     json=true;break;
    default:throw Error('RPC inattendue: '+name);
@@ -58,14 +62,20 @@ try{
  const bureau=p.getByRole('listitem').filter({hasText:'Bureau fictif Casablanca'});
  await bureau.getByRole('button',{name:'Retirer le bureau'}).click();
  const confirmation=p.getByRole('region',{name:'Confirmer le retrait du bureau',exact:true});
+ await confirmation.getByText('1 colis · Étiqueté · Arrivée',{exact:true}).waitFor();
+ await confirmation.getByText('Ce bureau reste actif.',{exact:true}).waitFor();
+ assert.equal(await confirmation.getByRole('button',{name:'Confirmer le retrait du bureau',exact:true}).isEnabled(),false);
  assert.equal(writes,0,'Aucune écriture avant confirmation');
  await confirmation.getByRole('button',{name:'Annuler',exact:true}).click();
  assert.equal(writes,0);
  await bureau.getByRole('button',{name:'Retirer le bureau'}).click();
+ previewBlocked=false;
+ await confirmation.getByRole('button',{name:'Vérifier à nouveau',exact:true}).click();
  await confirmation.getByRole('button',{name:'Confirmer le retrait du bureau',exact:true}).click();
  await confirmation.getByRole('alert').getByText(/Ce bureau a des colis en cours/).waitFor();
  assert(await bureau.isVisible());
- blocker=null;
+ blocker=null;previewBlocked=false;
+ await confirmation.getByRole('button',{name:'Vérifier à nouveau',exact:true}).click();
  await confirmation.getByRole('button',{name:'Confirmer le retrait du bureau',exact:true}).click();
  await p.getByText('Bureau retiré. L’historique est conservé.').waitFor();
  assert.equal(await p.getByRole('listitem').filter({hasText:'Bureau fictif Casablanca'}).count(),0);

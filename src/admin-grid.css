@@ -52,3 +52,7 @@
 }
 #root [data-team-admin] .cp-admin-nav-grid .btn>svg,
 #root [data-team-admin] .cp-admin-shortcuts .btn>svg{flex:none}
+
+.cp-office-blockers{display:grid;gap:.45rem;padding:.75rem;border-radius:.75rem;background:#fff2e4;color:#603a14;overflow-wrap:anywhere}
+.cp-office-blockers ul{padding-inline-start:1.25rem}
+.cp-office-blockers button{justify-self:start}

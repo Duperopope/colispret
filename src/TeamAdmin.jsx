@@ -1,6 +1,7 @@
 import {useTeamText} from './TeamLanguage';
 import {useEffect,useState} from 'react';
 import {cloudRPC} from './cloud.js';
+import {statuses} from './common.jsx';
 import {TeamTutorial} from './TeamTutorial';
 import './admin-grid.css';
 import {Archive,ArchiveRestore,ArrowLeft,ArrowLeftRight,Building2,LayoutGrid,PackageCheck,PackagePlus,Pencil,ScanLine,ShieldCheck,Truck,UserPlus,UserRound,UserX,Users} from 'lucide-react';
@@ -123,6 +124,20 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
  const [adminInviteTarget,setAdminInviteTarget]=useState('');
  const [showInvite,setShowInvite]=useState(false);
  const [officeAction,setOfficeAction]=useState(null),[officeError,setOfficeError]=useState('');
+ const [officePreview,setOfficePreview]=useState(null),[previewRetry,setPreviewRetry]=useState(0);
+ useEffect(()=>{
+  if(!officeAction?.active)return;
+  let alive=true;
+  setOfficePreview({loading:true});
+  cloudRPC('cp_admin_site_retirement_preview',{p_site_id:officeAction.id}).then(result=>{
+   if(!Array.isArray(result?.parcels)||result.active!==true)throw Error();
+   if(alive)setOfficePreview({result});
+  }).catch(()=>{if(alive)setOfficePreview({failed:true});});
+  return()=>{alive=false};
+ },[officeAction,previewRetry]);
+ const officeBlockers=officePreview?.result;
+ const officeBlocked=Boolean(officeBlockers?.parcels.length||officeBlockers?.accounts||officeBlockers?.pending_invites||officeBlockers?.linked_transport);
+ function chooseOfficeAction(site){setDual(null);setOfficeError('');setOfficePreview(null);setOfficeAction(site);}
  const [secret,setSecret]=useState(null),[confirm,setConfirm]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const tata=admin?.role==='tata_admin', technical=admin?.role==='dev_admin';
  const allowed=tata||technical;
@@ -223,7 +238,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
  }
 
  async function setOfficeActive(){
-  if(!officeAction||busy)return;
+  if(!officeAction||busy||(officeAction.active&&(!officeBlockers||officeBlocked)))return;
   const {id,active}=officeAction;
   const nextActive=!active;
   setBusy(true);setError('');setOfficeError('');setNotice('');
@@ -234,7 +249,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    setOfficeAction(null);
    setNotice(nextActive?'Bureau réactivé.':'Bureau retiré. L’historique est conservé.');
    try{setTeam(await cloudRPC('cp_admin_team'));}catch{/* Confirmation reçue ; conserver le résultat affiché. */}
-  }catch(e){setOfficeError(siteError(e));}
+  }catch(e){setOfficeError(siteError(e));if(active){setOfficePreview(null);setPreviewRetry(n=>n+1);}}
   finally{setBusy(false);}
  }
  async function revoke(){
@@ -312,7 +327,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
      <span><strong>{s.name}</strong><br/><small>{tx(s.kind==='both'?'Départ et arrivée activés':kinds[s.kind])??s.kind}</small></span>
      <div className="cp-account-actions">
       {s.kind!=='both'&&<ActionIcon icon={ArrowLeftRight} label={tx("Activer départ et arrivée")} disabled={busy} onClick={()=>{setOfficeAction(null);setOfficeError('');setDual(s);}}>{tx('Activer départ et arrivée')}</ActionIcon>}
-      <ActionIcon icon={Archive} label={tx("Retirer le bureau")} disabled={busy} onClick={()=>{setDual(null);setOfficeError('');setOfficeAction(s);}}>{tx('Retirer le bureau')}</ActionIcon>
+      <ActionIcon icon={Archive} label={tx("Retirer le bureau")} disabled={busy} onClick={()=>chooseOfficeAction(s)}>{tx('Retirer le bureau')}</ActionIcon>
      </div>
     </li>)}
    </ul>}
@@ -321,17 +336,33 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
     <ul className="records">{sites.filter(s=>!s.active).map(s=><li className="record cp-account-record" key={s.id}>
      <span><strong>{s.name}</strong> · {tx(kinds[s.kind])??s.kind}</span>
      <div className="cp-account-actions">
-      <ActionIcon icon={ArchiveRestore} label={tx("Réactiver le bureau")} disabled={busy} onClick={()=>{setDual(null);setOfficeError('');setOfficeAction(s);}}/>
+      <ActionIcon icon={ArchiveRestore} label={tx("Réactiver le bureau")} disabled={busy} onClick={()=>chooseOfficeAction(s)}/>
      </div>
     </li>)}</ul>
    </details>}
    {officeAction&&<section className="cp-setup flow" aria-label={tx(officeAction.active?"Confirmer le retrait du bureau":"Confirmer la réactivation du bureau")}>
     <h3 tabIndex={-1} ref={focusAccountHeading}>{officeAction.name}</h3>
     <p>{tx(officeAction.active?"Le bureau ne sera plus proposé pour les nouveaux colis ou comptes. L’historique reste consultable.":"Le bureau sera de nouveau disponible dans les sélections.")}</p>
+    {officeAction.active&&(!officePreview||officePreview.loading)&&<p role="status">{tx("Vérification des rattachements…")}</p>}
+    {officeAction.active&&officePreview?.failed&&<p role="alert">{tx("Impossible de vérifier les rattachements. Le bureau n’a pas été modifié.")}</p>}
+    {officeAction.active&&officeBlockers&&officeBlocked&&<div className="cp-office-blockers" role="status">
+     <strong>{tx("Ce bureau reste actif.")}</strong>
+     {!!officeBlockers.parcels.length&&<>
+      <p>{tx("Colis encore rattachés au bureau")}</p>
+      <ul>{officeBlockers.parcels.flatMap(row=>[['departure','Départ'],['arrival','Arrivée'],['both','Départ et arrivée']].filter(([key])=>row[key]>0).map(([key,label])=>
+       <li key={row.stage+'-'+key}>{row[key]} {tx("colis")} · {tx(statuses[row.status]||"Colis")} · {tx(label)}</li>))}</ul>
+      <p>{tx("Terminez leur parcours. Si la destination est erronée, vérifiez quel autre dépôt actif peut réellement recevoir le colis avant de changer son affectation. Aucun transfert automatique.")}</p>
+     </>}
+     {!!officeBlockers.accounts&&<p>{officeBlockers.accounts} · {tx(siteBlockers.CP_SITE_HAS_ACTIVE_ACCOUNTS)}</p>}
+     {!!officeBlockers.pending_invites&&<p>{officeBlockers.pending_invites} · {tx(siteBlockers.CP_SITE_HAS_PENDING_INVITES)}</p>}
+     {!!officeBlockers.linked_transport&&<p>{officeBlockers.linked_transport} · {tx(siteBlockers.CP_SITE_HAS_LINKED_TRANSPORT)}</p>}
+     <button type="button" className="btn secondary" onClick={()=>{setOfficePreview(null);setPreviewRetry(n=>n+1);}}>{tx("Vérifier à nouveau")}</button>
+    </div>}
+    {officeAction.active&&officePreview?.failed&&<button type="button" className="btn secondary" onClick={()=>{setOfficePreview(null);setPreviewRetry(n=>n+1);}}>{tx("Vérifier à nouveau")}</button>}
     {officeError&&<p role="alert">{tx(officeError)}</p>}
     <div className="cp-account-actions">
      <button type="button" className="btn secondary" disabled={busy} onClick={()=>{setOfficeAction(null);setOfficeError('');}}>{tx("Annuler")}</button>
-     <button type="button" className={officeAction.active?"btn danger":"btn primary"} disabled={busy} onClick={setOfficeActive}>{tx(officeAction.active?"Confirmer le retrait du bureau":"Confirmer la réactivation du bureau")}</button>
+     <button type="button" className={officeAction.active?"btn danger":"btn primary"} disabled={busy||(officeAction.active&&(!officeBlockers||officeBlocked))} onClick={setOfficeActive}>{tx(officeAction.active?"Confirmer le retrait du bureau":"Confirmer la réactivation du bureau")}</button>
     </div>
    </section>}
    {dual&&<div className="cp-setup flow" role="group" aria-label={tx("Confirmer les fonctions du bureau")}>

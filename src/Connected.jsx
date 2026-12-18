@@ -1,12 +1,15 @@
 import {DeclarationRegister,ParcelDeclaration} from './Declarations.jsx';
-import {ArrowLeft,ChevronRight,FileText,Link2,PackagePlus,QrCode,Tag,Truck} from 'lucide-react';
+import {ArrowLeft,ChevronRight,FileText,Link2,PackagePlus,QrCode,ShieldCheck,Tag,Truck} from 'lucide-react';
 import {useTeamText} from './TeamLanguage';
-import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import {cloudConfigured,cloudRPC,getCloudSession,restoreCloudSession,register,signIn,signOut} from './cloud.js';
 import {markActivity,idleRemaining,readTabView,saveTabView,syncAppHistory} from './tab-session.js';
 import {Dialog,statusLabel,statuses} from './common.jsx';
 import {DeliveryProof,ProofReader,IdentityProofDemo} from './DeliveryProof.jsx';
 import {Preview} from './Preview.jsx';
+import {ParcelDestination} from './ParcelDestination.jsx';
+import {AdminParcelOperations} from './AdminParcelOperations.jsx';
+import {HeldParcels} from './HeldParcels.jsx';
 import {BatchParcelRow,ParcelListTools,StorageSpot,batchLimit,visibleParcels} from './ParcelListTools.jsx';
 import {Scanner} from './Scanner.jsx';
 import {stages} from './workflow.js';
@@ -23,6 +26,7 @@ import {TransportProfiles} from './TransportProfiles.jsx';
 import {ClientNameFields} from './ClientNameFields.jsx';
 import {usePublicLanguage} from './PublicLanguage.jsx';
 import './connected.css';
+import './ParcelDetail.css';
 
 const names={agency:'Agence',carrier:'Transporteur',depot:'Point de dépôt'};
 const panelTitles={declarations:'Registre des objets à signaler',contacts:'Carnet clients',cities:'Couleurs de tri',offices:'Coordonnées des bureaux',admin:'Comptes d’accès',transport:'Transport et véhicules', 'proof-demo':'Preuve de remise fictive'};
@@ -163,10 +167,10 @@ function Create({options,create,busy,cancel,configure,recheck,onDirty}) {
 function Stage({parcel,next,busy,advance,scannedId,startScan}) {
  const tx=useTeamText();
  const [location,locate]=useState(''),[receiptGiven,confirm]=useState(false),[proof,prove]=useState(null);
- if(scanActions[next]&&scannedId!==parcel.id)return <div className="flow">
-  <p>{tx("Scannez le QR de ce colis pour confirmer le passage.")}</p><button className="btn primary" onClick={startScan} disabled={busy}>{tx(scanActions[next])}</button></div>;
- return <fieldset className="flow" disabled={busy}>
-  <legend>{tx("Prochaine étape")}</legend>
+ if(scanActions[next]&&scannedId!==parcel.id)return <div className="flow cp-detail-stage-content">
+  <p className="cp-detail-instruction">{tx("Scannez le QR de ce colis pour confirmer le passage.")}</p><button className="btn primary cp-detail-step-button" onClick={startScan} disabled={busy}><QrCode size={18} aria-hidden="true"/>{tx(scanActions[next])}</button></div>;
+ return <fieldset className="flow cp-detail-stage-content" disabled={busy}>
+  <legend className="sr-only">{tx("Prochaine étape")}</legend>
   {places[next]&&<label className="field">{tx(places[next])}<input maxLength={80} placeholder={next==='stored'?tx('Ex. A-02'):undefined} value={location} onChange={e=>locate(e.target.value)}/></label>}
   {next==='received'&&<>
    <p className="hint">{tx("Les conditions générales du bon sont en projet. Ne pas utiliser pour des envois réels.")}</p>
@@ -174,39 +178,84 @@ function Stage({parcel,next,busy,advance,scannedId,startScan}) {
   </>}
   {scanActions[next]&&<p role="status">{tx("QR reconnu. Vérifiez le colis avant de continuer.")}</p>}
   {next==='delivered'&&<DeliveryProof shipmentId={parcel.id} onChange={prove}/>}
-  <button className="btn primary" type="button"
+  <button className="btn primary cp-detail-step-button" type="button"
     disabled={(places[next]&&!location.trim())||(next==='received'&&!receiptGiven)||(next==='delivered'&&!proof)}
     onClick={()=>advance({p_id:parcel.id,p_expected_status:parcel.status,
       p_location:places[next]?location.trim():null,p_receipt_given:receiptGiven,
       p_scanned_id:scanActions[next]?scannedId:null,p_proof:next==='delivered'?proof:null})}>{tx(actions[next])}</button>
  </fieldset>;
 }
-function ParcelDetail({parcel,actor,busy,deleteDraft,advance,scannedId,startScan,print,attachCarrier,manageTransport,chooseVehicle,openReceipt}) {
- const tx=useTeamText();
+function ParcelDetail({parcel,actor,busy,deleteDraft,advance,scannedId,startScan,print,attachCarrier,manageTransport,chooseVehicle,openReceipt,goList,scanAgain,adminOperations}) {
+ const tx=useTeamText(), id=useId();
  const [confirmDelete,setConfirmDelete]=useState(false);
  const next=parcel.status==='draft'?stages[0]:stages[stages.indexOf(parcel.status)+1];
  const authorized=next&&roleForStage(next)===actor.role;
+ const held=parcel.operational_hold===true;
  const events=parcel.events||[];
  const proof=events.at(-1)?.proof;
- return <section className="flow" aria-label={tx("Colis partagé")}>
-  <h2><bdi>{labelOf(parcel)}</bdi></h2>{statusLabel(parcel.status,tx)}
-  {authorized?<Stage key={parcel.id+':'+parcel.status} {...{parcel,next,busy,advance,scannedId,startScan}}/>:
-   <p className="hint">{next?tx('L’étape suivante est réservée au rôle')+' '+tx(names[roleForStage(next)]).toLowerCase()+'.':tx("Parcours terminé.")}</p>}
-  <div className="cp-connected-grid">{[['Expéditeur',parcel.data.sender],['Destinataire',parcel.data.recipient]].map(([label,address])=>
-   <address key={label}><div>{tx(label)}</div><div dir="auto">{address?.name}</div><div dir="auto">{address?.address}</div>
-    <div>{[address?.postalCode,address?.city,address?.country].filter(Boolean).join(' · ')}</div>{address?.phone&&<div dir="ltr">{address?.phone}</div>}</address>)}</div>
-  {parcel.transport&&<div className="cp-transport-summary">
-   {actor.role==='agency'&&<div><small>{tx("Fiche transporteur")}</small><strong>{transportName(parcel.transport)}</strong></div>}
-   <div><small>{tx("Véhicule")}</small><strong>{parcel.transport.vehicle_identifier||tx("Non renseigné")}</strong></div>
-   {actor.role==='agency'&&<div><small>{tx("Accès au scan d’enlèvement")}</small><strong>{parcel.carrier_user_id?tx("Compte conducteur associé"):tx("Aucun compte associé à ce colis")}</strong></div>}
-   {actor.role==='agency'&&!['collected','transit','depot','delivered'].includes(parcel.status)&&
-    <div className="row">{chooseVehicle&&<button type="button" className="btn secondary" disabled={busy} onClick={chooseVehicle}><Truck size={17} aria-hidden="true"/>{parcel.transport.vehicle_identifier?tx("Modifier le véhicule"):tx("Renseigner le véhicule")}</button>}{attachCarrier&&<button type="button" className="btn secondary" disabled={busy} onClick={attachCarrier}><Link2 size={17} aria-hidden="true"/>{parcel.carrier_user_id?tx("Mettre à jour le compte de scan"):tx("Associer le compte pour le scan")}</button>}
-    {manageTransport&&<button type="button" className="btn secondary" disabled={busy} onClick={manageTransport}>{tx("Ouvrir les fiches transporteurs")}</button>}</div>}
+ const agency=actor.role==='agency', reference=parcel.data.ref, tracking=parcel.tracking_number;
+ const showTracking=tracking&&reference&&tracking!==reference;
+ const canManageTransport=agency&&parcel.transport&&!['collected','transit','depot','delivered'].includes(parcel.status);
+ const changeScanAccount=canManageTransport&&attachCarrier;
+ const hasAdminActions=Boolean(deleteDraft||changeScanAccount||adminOperations), adminSection=useRef(null);
+ return <section className="flow cp-parcel-detail" aria-label={tx("Colis partagé")}>
+  <div className="row cp-detail-nav">
+   <button type="button" className="btn secondary" disabled={busy} onClick={goList}><ArrowLeft size={17} aria-hidden="true" className="cp-op-back"/>{tx("Tous les colis")}</button>
+   {scanAgain&&<button type="button" className="btn secondary" disabled={busy} onClick={scanAgain}><QrCode size={17} aria-hidden="true"/>{tx("Scanner un autre colis")}</button>}
+   {hasAdminActions&&<button type="button" className="btn secondary cp-detail-admin-jump" disabled={busy} onClick={()=>{
+    adminSection.current?.focus({preventScroll:true});adminSection.current?.scrollIntoView({block:'start'});
+   }}><ShieldCheck size={17} aria-hidden="true"/>{tx("Administration")}</button>}
+  </div>
+  <header className="cp-detail-identity">
+   <div className="cp-detail-id-copy">
+    <p>{tx(reference?"Référence du colis":tracking?"Numéro de suivi":"Colis")}</p>
+    <h2><bdi className={reference||tracking?'cp-detail-code':''}>{labelOf(parcel)}</bdi></h2>
+   </div>
+   {statusLabel(parcel.status,tx)}
+   {showTracking&&<div className="cp-detail-tracking">
+    <span>{tx("Numéro de suivi")}</span><bdi className="cp-detail-code" dir="ltr">{tracking}</bdi>
+   </div>}
+  </header>
+  <section className="cp-detail-section cp-detail-next" aria-labelledby={id+'-next'}>
+   <h3 id={id+'-next'}>{tx("Prochaine étape")}</h3>
+   {held?<p role="status">{tx("Ce colis est mis de côté. L’enlèvement est bloqué.")}</p>:authorized?<Stage key={parcel.id+':'+parcel.status} {...{parcel,next,busy,advance,scannedId,startScan}}/>:
+    <p className="cp-detail-instruction">{next?tx('L’étape suivante est réservée au rôle')+' '+tx(names[roleForStage(next)]).toLowerCase()+'.':tx("Parcours terminé.")}</p>}
+  </section>
+  {(agency||hasAdminActions)&&<div className="cp-detail-support">
+   {agency&&<section className="cp-detail-section cp-detail-documents" aria-labelledby={id+'-docs'}>
+    <h3 id={id+'-docs'}>{tx("Documents du colis")}</h3>
+    <div className="row cp-detail-actions">
+     <button type="button" className="btn secondary" disabled={busy} onClick={openReceipt||(()=>print('receipt'))}><FileText size={17} aria-hidden="true"/>{tx(openReceipt?"Bon de dépôt groupé":"Bon de dépôt")}</button>
+     <button type="button" className="btn secondary" disabled={busy} onClick={()=>print('thermal')}><Tag size={17} aria-hidden="true"/>{tx("Étiquette QR")}</button>
+    </div>
+   </section>}
+   {hasAdminActions&&<section ref={adminSection} tabIndex={-1} className="cp-detail-section cp-detail-admin" aria-labelledby={id+'-admin'}>
+    <h3 id={id+'-admin'}><ShieldCheck size={17} aria-hidden="true"/>{tx("Administration du colis")}</h3>
+    <div className="row cp-detail-actions">
+     {changeScanAccount&&<button type="button" className="btn secondary" disabled={busy} onClick={attachCarrier}><Link2 size={17} aria-hidden="true"/>{parcel.carrier_user_id?tx("Mettre à jour le compte de scan"):tx("Associer le compte pour le scan")}</button>}
+     {deleteDraft&&<button type="button" className="btn danger" disabled={busy} onClick={()=>setConfirmDelete(true)}>{tx("Supprimer le brouillon")}</button>}
+    </div>
+    {adminOperations}
+   </section>}
   </div>}
-  {actor.role==='agency'&&<div className="row"><button className="btn secondary" disabled={busy} onClick={openReceipt||(()=>print('receipt'))}><FileText size={17} aria-hidden="true"/>{tx(openReceipt?"Bon de dépôt groupé":"Bon de dépôt")}</button>
-   <button className="btn secondary" disabled={busy} onClick={()=>print('thermal')}><Tag size={17} aria-hidden="true"/>{tx("Étiquette QR")}</button>
-   {deleteDraft&&<button type="button" className="btn danger" disabled={busy} onClick={()=>setConfirmDelete(true)}>{tx("Supprimer le brouillon")}</button>}
-  </div>}
+  <div className="cp-connected-grid cp-detail-contacts">{[['Expéditeur',parcel.data.sender],['Destinataire',parcel.data.recipient]].map(([label,address])=>
+   <address key={label} className="cp-detail-address">
+    <strong>{tx(label)}</strong><div dir="auto">{address?.name}</div><div dir="auto">{address?.address}</div>
+    <div>{[address?.postalCode,address?.city,address?.country].filter(Boolean).join(' · ')}</div>{address?.phone&&<div dir="ltr">{address?.phone}</div>}
+   </address>)}</div>
+  {parcel.transport&&<section className="cp-detail-section cp-detail-transport" aria-labelledby={id+'-transport'}>
+   <h3 id={id+'-transport'}>{tx("Transport")}</h3>
+   <div className="cp-detail-transport-data">
+    {agency&&<div><small>{tx("Fiche transporteur")}</small><strong>{transportName(parcel.transport)}</strong></div>}
+    <div><small>{tx("Véhicule")}</small><strong>{parcel.transport.vehicle_identifier||tx("Non renseigné")}</strong></div>
+    {agency&&<div><small>{tx("Accès au scan d’enlèvement")}</small><strong>{parcel.carrier_user_id?tx("Compte conducteur associé"):tx("Aucun compte associé à ce colis")}</strong></div>}
+   </div>
+   {agency&&<StorageSpot parcel={parcel}/>}
+   {canManageTransport&&(chooseVehicle||manageTransport)&&<div className="row cp-detail-actions">
+    {chooseVehicle&&<button type="button" className="btn secondary" disabled={busy} onClick={chooseVehicle}><Truck size={17} aria-hidden="true"/>{parcel.transport.vehicle_identifier?tx("Modifier le véhicule"):tx("Renseigner le véhicule")}</button>}
+    {manageTransport&&<button type="button" className="btn secondary" disabled={busy} onClick={manageTransport}>{tx("Ouvrir les fiches transporteurs")}</button>}
+   </div>}
+  </section>}
   {deleteDraft&&confirmDelete&&<Dialog title={tx("Supprimer ce brouillon ?")} close={()=>{if(!busy)setConfirmDelete(false);}}>
    <div className="body flow">
     <p>{tx("Le colis")+' '}<strong>{labelOf(parcel)}</strong>{' '+tx("sera définitivement supprimé. Les fiches clients et la fiche transporteur seront conservées.")}</p>
@@ -219,7 +268,7 @@ function ParcelDetail({parcel,actor,busy,deleteDraft,advance,scannedId,startScan
   </Dialog>}
 
   {actor.role==='agency'&&['received','labelled','stored'].includes(parcel.status)&&<ParcelDeclaration key={parcel.id} parcelId={parcel.id}/>}
-  {!!events.length&&<details><summary>{tx("Historique des passages")}</summary><ol>{events.map(e=><li key={e.status}>
+  {!!events.length&&<details className="cp-detail-history"><summary>{tx("Historique des passages")}</summary><ol>{events.map(e=><li key={e.status}>
    {tx(statuses[e.status])} · <bdi dir="ltr">{e.actorId}</bdi> · <time dateTime={e.at}>{dateFormat.format(new Date(e.at))}</time>{e.scannedId&&' '+tx('· QR lu')}
    {e.location&&' · '+e.location}</li>)}</ol></details>}
   {actor.role==='depot'&&proof&&<ProofReader key={proof.archiveSha256} proof={proof}/>}
@@ -244,12 +293,13 @@ export function Connected({navigationRef,mobileDock}) {
  const [batch,setBatch]=useState(null),[batchPrint,setBatchPrint]=useState(null),batchEpoch=useRef(0);
  const [listFilter,setListFilter]=useState({opened:false,query:'',order:'recent'});
  useEffect(()=>()=>{batchEpoch.current++;},[]);
- const displayRows=visibleParcels(rows,listFilter.query,listFilter.order,language);
+ const activeRows=rows.filter(row=>!row.operational_hold);
+ const displayRows=visibleParcels(activeRows,listFilter.query,listFilter.order,language);
  const selectedIds=new Set(batch??[]);
- const batchRows=batch?visibleParcels(rows.filter(p=>selectedIds.has(p.id)&&batchScope(p,actor)),'',listFilter.order,language):[];
+ const batchRows=batch?visibleParcels(activeRows.filter(p=>selectedIds.has(p.id)&&batchScope(p,actor)),'',listFilter.order,language):[];
  const displayedIds=new Set(displayRows.map(p=>p.id));
  const batchHidden=batchRows.filter(p=>!displayedIds.has(p.id)).length;
- const canBatch=rows.some(p=>batchScope(p,actor));
+ const canBatch=activeRows.some(p=>batchScope(p,actor));
  const [adminStart,setAdminStart]=useState(null),[createDirty,setCreateDirty]=useState(false);
  const [assignment,setAssignment]=useState(null),[parcelVehicle,setParcelVehicle]=useState(null),[returnTransportProfile,setReturnTransportProfile]=useState(null),[leave,setLeave]=useState(null),[returnParcel,setReturnParcel]=useState(null),[transportCarry,setTransportCarry]=useState(null),[adminSite,setAdminSite]=useState(null);
  const wasInterior=useRef(false), droppingInterior=useRef(false), rail=useRef(null);
@@ -617,11 +667,21 @@ export function Connected({navigationRef,mobileDock}) {
     try{await refresh(undefined,created.id);}catch(e){if(e?.status===401)throw e;setNotice('Enregistrement confirmé. Actualisez pour recharger la liste.');}
 
    },{clearRows:true})}/>:parcel?<>
-    <div className="row">
-     <button className="btn secondary" disabled={busy} onClick={()=>{select(null);setLastScannedId(null);setScanProof(null);setError('')}}><ArrowLeft size={17} aria-hidden="true" className="cp-op-back"/>{tx("Tous les colis")}</button>
-     {lastScannedId===parcel.id&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>beginScan(null,parcel.id)}><QrCode size={17} aria-hidden="true"/>{tx("Scanner un autre colis")}</button>}
-    </div>
     <ParcelDetail {...{actor,parcel,busy,scannedId:scanProof?.status===parcel.status?scanProof.id:null,print:setPrint}}
+     goList={()=>{select(null);setLastScannedId(null);setScanProof(null);setError('')}}
+     scanAgain={lastScannedId===parcel.id?()=>beginScan(null,parcel.id):undefined}
+     adminOperations={admin&&elevated&&actor.role==='agency'&&parcel.source_site_id===actor.site_id&&
+      ['draft','received','labelled','stored','collected','transit','depot','delivered'].includes(parcel.status)?
+      <div key={parcel.id} className="flow">{!['draft','received'].includes(parcel.status)&&<AdminParcelOperations parcelId={parcel.id} editable={['labelled','stored'].includes(parcel.status)} operationalHold={parcel.operational_hold}
+       onChanged={result=>{
+        const update=p=>p?.id===parcel.id?{...p,operational_hold:result.held}:p;
+        setRows(list=>list.map(update));setExtraParcel(current=>update(current));setScanProof(null);
+       }}/>}
+       {!parcel.deposit_receipt_id&&['draft','received','labelled','stored'].includes(parcel.status)&&<ParcelDestination parcelId={parcel.id} onChanged={next=>{
+        const update=p=>p?.id===parcel.id?{...p,depot_site_id:next.id}:p;
+        setRows(list=>list.map(update));setExtraParcel(current=>update(current));setScanProof(null);
+       }}/>}
+      </div>:null}
      openReceipt={actor.role==='agency'&&parcel.deposit_receipt_id?()=>perform(async()=>{
       const result=await cloudRPC('cp_get_deposit_receipt',{p_parcel_id:parcel.id});
       if(!result?.parcels?.length)throw Error(tx("Le bon de dépôt est indisponible."));
@@ -659,7 +719,10 @@ export function Connected({navigationRef,mobileDock}) {
      {actor.role==='agency'&&<button type="button" className="btn secondary" disabled={busy} aria-label={tx('Registre des objets à signaler')} onClick={()=>openPanel('declarations')}><FileText size={17} aria-hidden="true"/>{tx('Objets à signaler')}</button>}
      </div>
     </div>
-    {!!rows.length&&<ParcelListTools {...listFilter} partial={Boolean(cursor)} canBatch={canBatch} batch={batch?batchRows:null} hiddenCount={batchHidden} busy={busy}
+    {admin&&elevated&&actor.role==='agency'&&<HeldParcels onOpen={p=>{
+     resetBatch();setExtraParcel(p);select(p.id);setLastScannedId(null);setScanProof(null);setError('');
+    }}/>}
+    {!!activeRows.length&&<ParcelListTools {...listFilter} partial={Boolean(cursor)} canBatch={canBatch} batch={batch?batchRows:null} hiddenCount={batchHidden} busy={busy}
      onToggle={()=>setListFilter(current=>({...current,opened:!current.opened}))}
      onQuery={query=>setListFilter(current=>({...current,query}))}
      onOrder={order=>setListFilter(current=>({...current,order}))}
@@ -670,7 +733,7 @@ export function Connected({navigationRef,mobileDock}) {
      <button className="record cp-parcel-row" disabled={busy} onClick={()=>{setExtraParcel(null);select(p.id);setLastScannedId(null);setScanProof(null);setError('')}}>
       <span className="cp-parcel-copy"><strong dir="auto">{p.data.recipient?.city||tx('Colis')}</strong><bdi className="cp-parcel-reference">{labelOf(p)}</bdi><StorageSpot parcel={p}/></span>
       {statusLabel(p.status,tx)}<ChevronRight size={18} aria-hidden="true" className="cp-op-chevron"/></button>}</li>)}</ul>:
-     !busy&&!error&&(rows.length?<p role="status">{tx('Aucun colis affiché ne correspond à la recherche.')}</p>:
+     !busy&&!error&&(activeRows.length?<p role="status">{tx('Aucun colis affiché ne correspond à la recherche.')}</p>:
      <div className="cp-team-empty"><strong>{actor.role==='agency'?tx("Aucun envoi dans ce bureau"):tx("Aucun colis affecté")}</strong><p>{actor.role==='agency'?tx("Les envois apparaîtront ici au fur et à mesure."):tx("Actualisez la liste après un passage à l’étape précédente.")}</p></div>)}
     {cursor&&<button className="btn secondary" disabled={busy} onClick={()=>perform(loadMore)}>{tx("Charger les colis suivants")}</button>}
    </>)}

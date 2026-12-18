@@ -1,0 +1,7 @@
+.cp-admin-parcel-ops{border:1px solid #d5e0dc;border-radius:14px;padding:.7rem;display:grid;gap:.55rem;background:#fff}
+.cp-admin-parcel-ops-toggle{justify-self:start}
+.cp-admin-parcel-ops-body{display:grid;gap:.65rem;overflow-wrap:anywhere;min-width:0}
+.cp-admin-parcel-ops-actions{display:flex;flex-wrap:wrap;gap:.45rem}
+.cp-admin-parcel-ops-body :is(input,textarea){max-width:100%;min-width:0}
+.cp-admin-parcel-ops-body summary{display:flex;align-items:center;gap:.4rem;font-weight:650;cursor:pointer}
+.cp-admin-parcel-ops-body li{margin-block:.3rem}

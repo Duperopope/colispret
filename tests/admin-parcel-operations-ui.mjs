@@ -1,0 +1,70 @@
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {resolve,join,basename} from 'node:path';
+import assert from 'node:assert/strict';
+import {createServer} from 'vite';
+import {chromium} from 'playwright';
+const temp=await mkdtemp(resolve('operations-test-'));
+let browser,server;
+try{
+ await writeFile(join(temp,'index.html'),'<meta name="viewport" content="width=device-width, initial-scale=1"><main id="root"></main><script type="module" src="./fixture.jsx"></script>');
+ await writeFile(join(temp,'fixture.jsx'),`
+  import React from 'react'; import {createRoot} from 'react-dom/client';
+  import {AdminParcelOperations} from '../src/AdminParcelOperations.jsx';
+  import {HeldParcels} from '../src/HeldParcels.jsx';
+  import '../src/style.css';
+  window.calls=[];let data={revision:0,held:false,note:'',history:[]};
+  const rpc=async(name,args)=>{
+   window.calls.push({name,args});
+   if(name==='cp_admin_parcel_operations')return data;
+   if(name==='cp_admin_held_parcels')return {parcels:[{id:'p',tracking_number:'TG-1111-2222-3333-4444-5555',data:{ref:'Boîte de test'}}],next_cursor:null};
+   if(window.rejectRevision)throw {code:'40001',reason:'CP_PARCEL_OPERATIONS_STALE'};
+   if(args.p_expected_revision!==data.revision)throw Error('wrong revision');
+   const revision=data.revision+1;
+   data={revision,held:args.p_held,note:args.p_note,history:[{revision,held:args.p_held,note:args.p_note,reason:args.p_reason,operator_id:'TG-9901'}]};
+   return data;
+  };
+  createRoot(document.querySelector('#root')).render(location.search==='?held'?
+   <HeldParcels onOpen={p=>window.openedParcel=p.id} rpc={rpc}/>:
+   <AdminParcelOperations parcelId="fake-parcel" editable={!location.search} rpc={rpc}/>);
+ `);
+ server=await createServer({cacheDir:join(temp,'vite'),server:{host:'127.0.0.1',port:0}});await server.listen();
+ browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+ const url=`http://127.0.0.1:${server.httpServer.address().port}/colispret/${basename(temp)}/`,page=await browser.newPage({viewport:{width:320,height:670}});
+ const btn=name=>page.getByRole('button',{name,exact:true});
+ await page.goto(url);await btn('Interventions administrateur').click();
+ await btn('Mettre de côté').click();
+ assert.equal(await btn('Confirmer la mise de côté').isEnabled(),false);
+ await page.getByLabel('Motif de l’intervention').fill('Colis à contrôler');
+ await btn('Confirmer la mise de côté').click();
+ await page.getByRole('status').getByText(/L’enlèvement est bloqué/).waitFor();
+ await btn('Modifier la consigne').click();
+ await page.getByLabel('Consigne interne').fill('Contrôler le contenu');
+ await page.getByLabel('Motif de l’intervention').fill('Vérification');
+ await btn('Enregistrer la consigne').click();
+ await page.getByText('Contrôler le contenu',{exact:true}).waitFor();
+ await btn('Remettre dans le circuit').click();
+ await page.getByLabel('Motif de l’intervention').fill('Vérification terminée');
+ await page.evaluate(()=>window.rejectRevision=true);
+ await btn('Confirmer la remise en circuit').click();
+ await page.getByRole('alert').getByText(/Cette fiche a changé/).waitFor();
+ await btn('Recharger les interventions').click();
+ await btn('Remettre dans le circuit').waitFor();
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth===document.documentElement.clientWidth));
+ await page.goto(url+'?read');await btn('Interventions administrateur').click();
+ await page.waitForFunction(()=>window.calls.length===1);
+ assert.equal(await btn('Mettre de côté').count(),0);
+ assert.equal(await btn('Modifier la consigne').count(),0);
+ await page.goto(url+'?held');
+ assert.equal(await page.evaluate(()=>window.calls.length),0);
+ await btn('Colis mis de côté').click();
+ await page.getByRole('button',{name:/Boîte de test/}).waitFor();
+ await page.getByLabel('Recherche par numéro de suivi').fill('TG1111');
+ await btn('Rechercher').click();
+ await page.getByRole('alert').getByText(/numéro de suivi complet/).waitFor();
+ await page.getByLabel('Recherche par numéro de suivi').fill('tg 1111 2222 3333 4444 5555');
+ await btn('Rechercher').click();
+ await page.waitForFunction(()=>window.calls.at(-1)?.args?.p_tracking_number==='TG-1111-2222-3333-4444-5555');
+ await page.getByRole('button',{name:/Boîte de test/}).click();
+ assert.equal(await page.evaluate(()=>window.openedParcel),'p');
+ console.log('Interventions admin : motif requis, mise de côté, consigne, relecture après conflit et écran 320 px vérifiés.');
+}finally{await browser?.close();await server?.close();await rm(temp,{recursive:true,force:true});}

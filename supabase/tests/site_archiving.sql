@@ -31,23 +31,31 @@ declare
  p constant uuid:='c3000000-0000-4000-8000-000000000001';
  before_audit bigint;
  duplicate_id uuid;
+ preview jsonb;
 begin
  if has_function_privilege('anon','public.cp_admin_set_site_active(uuid,boolean)','execute') then
    raise exception 'anonymous archive allowed';
  end if;
+ if has_function_privilege('anon','public.cp_admin_site_retirement_preview(uuid)','execute') then raise exception 'anonymous preview allowed'; end if;
  select count(*) into before_audit from cp_private.admin_audit where resource='sites' and target_id=a;
  perform set_config('request.jwt.claim.sub','c1000000-0000-4000-8000-000000000002',true);
  perform set_config('request.jwt.claims','{"aal":"aal2"}',true);
+ begin perform public.cp_admin_site_retirement_preview(a); raise exception 'operator preview allowed'; exception when insufficient_privilege then null; end;
  begin perform public.cp_admin_set_site_active(a,false); raise exception 'operator archive allowed';
  exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub',aid,true);
  perform set_config('request.jwt.claims','{"aal":"aal1"}',true);
+ begin perform public.cp_admin_site_retirement_preview(a); raise exception 'AAL1 preview allowed'; exception when insufficient_privilege then null; end;
  begin perform public.cp_admin_set_site_active(a,false); raise exception 'AAL1 archive allowed';
  exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claims','{"aal":"aal2"}',true);
  begin perform public.cp_admin_set_site_active(a,false); raise exception 'open parcel not protected';
  exception when sqlstate '55000' then if sqlerrm<>'CP_SITE_HAS_OPEN_PARCELS' then raise; end if; end;
 
+ preview:=public.cp_admin_site_retirement_preview(a);
+ if preview->>'active'<>'true' or preview->'parcels'<> '[{"stage":0,"status":"draft","total":1,"departure":0,"arrival":1,"both":0}]'::jsonb
+  or preview->>'accounts'<>'2' or preview->>'pending_invites'<>'2' or preview->>'linked_transport'<>'1'
+  or preview::text like '%example.invalid%' then raise exception 'bad preview: %',preview; end if;
  update cp_private.parcels set stage=7 where id=p;
  begin perform public.cp_admin_set_site_active(a,false); raise exception 'active actor not protected';
  exception when sqlstate '55000' then if sqlerrm<>'CP_SITE_HAS_ACTIVE_ACCOUNTS' then raise; end if; end;
@@ -63,6 +71,8 @@ begin
  update cp_private.transport_profiles set carrier_user_id=null where site_id=a;
  if (select count(*) from cp_private.admin_audit where resource='sites' and target_id=a)<>before_audit then raise exception 'blocked archive mutated audit'; end if;
 
+ preview:=public.cp_admin_site_retirement_preview(a);
+ if preview <> '{"active":true,"parcels":[],"accounts":0,"pending_invites":0,"linked_transport":0}'::jsonb then raise exception 'dependencies remained'; end if;
  if not public.cp_admin_set_site_active(a,false) then raise exception 'archive did not confirm'; end if;
  if not public.cp_admin_set_site_active(a,false) then raise exception 'archive not idempotent'; end if;
  if exists(select from cp_private.sites where id=a and active) then raise exception 'office still active'; end if;
