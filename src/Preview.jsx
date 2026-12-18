@@ -8,7 +8,7 @@ import {native} from './common.jsx';
 import './Preview.css';
 
 const formats=[['counter','Bons et étiquettes ensemble · A4'],['a4','Étiquettes A4 · 4 par page'],['thermal','Étiquettes thermiques · 100 × 150 mm'],['receipt','Bons de dépôt · A4'],['slip','Bons de livraison · A4'],['manifest','Liste de remise groupée · A4']];
-export function Preview({parcels,sender,cityColors,close,initialFormat='a4',initialOffset=0,demo=false,connected=false}){
+export function Preview({parcels,sender,cityColors,close,initialFormat='a4',initialOffset=0,demo=false,connected=false,depositReceipt=null,depositGroups=null}){
  const tx=useTeamText();
  const darija=tx("Format")!=="Format";
  const [format,setFormat]=useState(initialFormat),[offset,setOffset]=useState(initialOffset),[attempt,setAttempt]=useState(0);
@@ -39,7 +39,7 @@ export function Preview({parcels,sender,cityColors,close,initialFormat='a4',init
   (async()=>{
    try{
     const makePages=format==='counter'?prepareCounterPrint:preparePrint;
-    const pages=await makePages({parcels,sender,cityColors:demo?undefined:cityColors,connected,format,offset:format==='a4'?offset:0});
+    const pages=await makePages({parcels,sender,cityColors:demo?undefined:cityColors,connected,depositReceipt,depositGroups,format,offset:format==='a4'?offset:0});
     if(cancelled)return;
     await Promise.all([...pages.querySelectorAll('img')].map(img=>img.decode()));
     await document.fonts?.ready;
@@ -50,7 +50,7 @@ export function Preview({parcels,sender,cityColors,close,initialFormat='a4',init
    }catch(error){if(!cancelled)setState({loading:false,pages:0,error:error?.name==='EncodingError'?'Le logo ou un QR n’a pas pu être chargé. Réessayez avant d’imprimer.':error?.message||'Impossible de préparer les documents. Réessayez.'});}
   })();
   return ()=>{cancelled=true;cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',layout);owned?.remove();if(documentRoot.current===owned)documentRoot.current=null;};
- },[parcels,sender,cityColors,demo,connected,format,offset,attempt]);
+ },[parcels,sender,cityColors,demo,connected,depositReceipt,depositGroups,format,offset,attempt]);
  async function print(){
   if(state.loading||state.error||!documentRoot.current?.isConnected)return;
   try{

@@ -152,8 +152,29 @@ function receipt(p,sender,url,events){
   }
   return pages;
 }
+function groupedReceipt(shipments,inputs,group){
+ const page=sheet('receipt');page.classList.add('cp-shared-receipt');
+ const head=shipments[0],parts=inputs.map(p=>receiptDetails(p.events));
+ const {terms,version}=parts[0];
+ const allReceived=shipments.every(p=>!p.draft);
+ const id=typeof group.id==='string'&&/^[0-9a-f-]{36}$/i.test(group.id)?group.id.replaceAll('-','').toUpperCase():'';
+ if(!id)throw new TypeError('Bon de dépôt groupé invalide.');
+ page.append(header('Bon de dépôt groupé',`BD-${id} · ${shipments.length} colis`));
+ page.append(el('p',null,allReceived?'Suivi en ligne : '+publicTrackingPage:'Bon préparé · les colis doivent être réceptionnés et suivis séparément.'));
+ page.append(append(el('div','cp-addresses'),addressBlock(head.sender||address(),'Client expéditeur',true),addressBlock(head.recipient,'Client destinataire',true)));
+ page.append(table(['Colis / Référence','Numéro de suivi','Poids','Dépôt'],shipments.map((p,i)=>[
+  String(i+1)+(p.ref?' · '+p.ref:''),p.trackingNumber||'Non disponible',
+  p.weight==null?'—':p.weight.toLocaleString('fr-FR')+' kg',p.draft?'À réceptionner':parts[i].received
+ ]),['26%','35%','12%','27%']));
+ const conditions=el('section','cp-receipt-terms');
+ conditions.append(el('h2',null,'Conditions générales de dépôt · Projet à valider par TATA GOLDEN'));
+ for(const [title,description] of terms)conditions.append(append(el('p'),el('strong',null,title+' : '),el('span',null,description)));
+ page.append(conditions,append(el('div','cp-signatures'),el('section',null,'Client expéditeur · Nom, date et signature'),el('section',null,'Agent de dépôt · Identifiant, date et signature')));
+ page.append(footer(`Projet non contractuel · ${version} · Page 1/1`));
+ return page;
+}
 /** Creates detached printable pages. The caller owns preview, insertion and print(). */
-export async function preparePrint({parcels,sender,format,offset=0,cityColors,connected=false}){
+export async function preparePrint({parcels,sender,format,offset=0,cityColors,connected=false,depositReceipt=null,depositGroups=null}){
   if(!['a4','thermal','slip','receipt','manifest'].includes(format))throw new TypeError('Format d’impression inconnu.');
   if(!Number.isInteger(offset)||offset<0||offset>3)throw new TypeError('Le décalage A4 doit être compris entre 0 et 3.');
   if(!Array.isArray(parcels)||!parcels.length||parcels.length>500)throw new TypeError('Sélectionnez de 1 à 500 colis.');
@@ -171,7 +192,20 @@ export async function preparePrint({parcels,sender,format,offset=0,cityColors,co
   }else{
     const urls=connected&&['receipt','slip'].includes(format)?[]:await Promise.all(shipments.map(p=>qrDataUrl('CP1:'+p.id)));
     if(format==='receipt'){
-      shipments.forEach((p,i)=>root.append(...receipt(p,p.sender||address(),urls[i],parcels[i].events)));
+      if(connected&&depositReceipt)root.append(groupedReceipt(shipments,parcels,depositReceipt));
+      else {
+       const groups=new Map((depositGroups??[]).map(group=>[group.id,group]));
+       const seen=new Set();
+       shipments.forEach((p,i)=>{
+        const id=connected?parcels[i].depositReceiptId:null;
+        if(!id){root.append(...receipt(p,p.sender||address(),urls[i],parcels[i].events));return;}
+        if(seen.has(id))return;
+        const group=groups.get(id);
+        if(!group||!Array.isArray(group.parcels)||group.parcels.length<2||group.parcels.length>6)throw new TypeError('Bon de dépôt groupé invalide.');
+        root.append(groupedReceipt(group.parcels.map(child=>parcel(child,colors,true)),group.parcels,group));
+        seen.add(id);
+       });
+      }
     }else if(format==='a4'){
       let page;
       for(let index=0;index<offset+shipments.length;index++){

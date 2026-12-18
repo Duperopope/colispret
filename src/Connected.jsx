@@ -33,7 +33,7 @@ const scanStages={labelled:'stored',stored:'collected',transit:'depot'};
 const places={stored:'Zone de stockage',depot:'Nom du point de dépôt'};
 const dateFormat=new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short'});
 const labelOf=p=>p.data.ref||p.tracking_number||'Colis';
-const printParcel=p=>({...p.data,ref:p.data.ref||'',trackingNumber:p.tracking_number,status:p.status,id:p.id,date:p.created_at.slice(0,10),items:[],notes:'',events:p.events});
+const printParcel=p=>({...p.data,ref:p.data.ref||'',trackingNumber:p.tracking_number,status:p.status,id:p.id,date:p.created_at.slice(0,10),items:[],notes:'',events:p.events,depositReceiptId:p.deposit_receipt_id||null});
 const batchScope=(p,actor)=>actor?.role==='agency'&&actor.site_id&&p?.source_site_id===actor.site_id;
 function sameBatchOperator(expected,current){
  return Boolean(expected&&current&&expected.role==='agency'&&current.role==='agency'&&
@@ -85,15 +85,25 @@ function Create({options,create,busy,cancel,configure,recheck,onDirty}) {
  const tx=useTeamText();
  const {depots=[],profiles=[],carriers=[]}=options||{};
  const [profileId,chooseProfile]=useState(''),[vehicleId,chooseVehicle]=useState('');
+ const [count,setCount]=useState(1),[lockedRequest,setLockedRequest]=useState(null);
+ const request=useRef(null);
  const [direction,setDirection]=useState('fr-ma');
  const profile=profiles.find(p=>p.id===profileId);
  const canCreate=depots.length>0&&profiles.length>0;
  return <form className="flow cp-parcel-create" onChange={onDirty} onSubmit={e=>{
-  e.preventDefault();if(!canCreate||!profile)return;
+  e.preventDefault();if(lockedRequest){create(lockedRequest,true);return;}
+  if(!canCreate||!profile)return;
   const fields=new FormData(e.currentTarget);
   const address=prefix=>Object.fromEntries([...Object.keys(streetFields),'firstName','lastName'].map(k=>[k,String(fields.get(prefix+'.'+k)??'').trim()]).filter(([k,v])=>v||['name','address','city','country'].includes(k)));
-  const ref=fields.get('ref').trim(), weight=fields.get('weight');
-  create({p_data:{sender:address('sender'),recipient:address('recipient'),...(ref?{ref}:{}),...(weight?{weight:Number(weight)}:{}),handling:fields.getAll('handling')},p_depot_site_id:fields.get('depot'),p_profile_id:profileId,p_vehicle_id:vehicleId||null});
+  const contacts={sender:address('sender'),recipient:address('recipient')};
+  const items=Array.from({length:count},(_,i)=>{
+   const key=i?'-'+i:'',ref=String(fields.get('ref'+key)||'').trim(),weight=fields.get('weight'+key);
+   return {...(ref?{ref}:{}),...(weight?{weight:Number(weight)}:{}),handling:fields.getAll('handling'+key)};
+  });
+  const shared={p_depot_site_id:fields.get('depot'),p_profile_id:profileId,p_vehicle_id:vehicleId||null};
+  if(count===1&&!lockedRequest){create({...shared,p_data:{...contacts,...items[0]}});return;}
+  request.current={...shared,p_contacts:contacts,p_items:items,p_request_id:crypto.randomUUID()};
+  create(request.current,true,()=>setLockedRequest(request.current));
  }}>
   <h2>{tx("Nouveau colis")}</h2>
   {!canCreate?<section className="cp-setup flow" aria-label={tx("Préparer le premier envoi")}>
@@ -106,7 +116,7 @@ function Create({options,create,busy,cancel,configure,recheck,onDirty}) {
      {!profiles.length&&configure&&<button type="button" className="btn primary" onClick={()=>configure('transport')}>{tx("Ajouter une fiche transporteur")}</button>}</li>
    </ul>
    {configure?<button type="button" className="btn secondary" onClick={recheck} disabled={busy}>{tx("Actualiser la liste")}</button>:<p>{tx("Votre responsable peut configurer ces informations dans l’espace équipe.")}</p>}
-  </section>:<>
+  </section>:<fieldset disabled={busy||!!lockedRequest} style={{display:'contents'}}>
    <section className="cp-create-section flow" aria-labelledby="create-route"><h3 id="create-route"><span>1</span>{' '+tx("Trajet")}</h3>
     <div className="cp-connected-grid">
      <label className="field">{tx("Sens du trajet")}<select aria-describedby="cp-route-direction-hint" value={direction} onChange={event=>setDirection(event.target.value)}><option value="fr-ma">{tx("🇫🇷 France → 🇲🇦 Maroc")}</option><option value="ma-fr">{tx("🇲🇦 Maroc → 🇫🇷 France")}</option></select></label>
@@ -124,18 +134,29 @@ function Create({options,create,busy,cancel,configure,recheck,onDirty}) {
     <div className="cp-connected-grid"><AddressFields prefix="sender" label={tx("Expéditeur")} country={direction==='ma-fr'?'Maroc':'France'} onDirty={onDirty}/><AddressFields prefix="recipient" label={tx("Destinataire")} country={direction==='ma-fr'?'France':'Maroc'} onDirty={onDirty}/></div>
    </section>
    <section className="cp-create-section flow" aria-labelledby="create-parcel"><h3 id="create-parcel"><span>3</span>{' '+tx("Colis")}</h3>
-    <div className="cp-connected-grid">
-     <label className="field">{tx("Référence")}<input name="ref" maxLength={64}/></label>
-     <label className="field">{tx("Poids (kg)")}<input name="weight" type="number" step=".001" min=".001" max="100000"/></label>
-    </div>
-    <fieldset><legend>{tx("Mentions de manutention")}</legend>
-     {Object.entries(handlingLabels).map(([code,text])=><label className="check" key={code}><input type="checkbox" name="handling" value={code}/>{tx(text)}</label>)}
-    </fieldset>
+    <label className="field">{tx("Nombre de colis sur ce bon")}<select name="parcelCount" value={count} disabled={busy||!!lockedRequest} onChange={e=>setCount(Number(e.target.value))}>
+     {[1,2,3,4,5,6].map(n=><option key={n} value={n}>{n}</option>)}
+    </select></label>
+    {count>1&&<p className="hint">{tx("Un seul bon de dépôt. Chaque colis garde son étiquette, son suivi et ses scans.")}</p>}
+    {Array.from({length:count},(_,i)=>{
+     const key=i?'-'+i:'';
+     return <div key={i} className="cp-setup flow">
+      {count>1&&<h4>{tx('Colis')} {i+1}/{count}</h4>}
+      <div className="cp-connected-grid">
+       <label className="field">{tx("Référence")}<input name={'ref'+key} maxLength={64}/></label>
+       <label className="field">{tx("Poids (kg)")}<input name={'weight'+key} type="number" step=".001" min=".001" max="100000"/></label>
+      </div>
+      <fieldset><legend>{tx("Mentions de manutention")}</legend>
+       {Object.entries(handlingLabels).map(([code,text])=><label className="check" key={code}><input type="checkbox" name={'handling'+key} value={code}/>{tx(text)}</label>)}
+      </fieldset>
+     </div>;
+    })}
    </section>
-  </>}
+  </fieldset>}
+  {lockedRequest&&<p role="status">{tx("Enregistrement non confirmé. Réessayez le même bon pour éviter les doublons.")}</p>}
   <div className="cp-create-actions">
    <button className="btn secondary" type="button" onClick={cancel} disabled={busy}>{tx("Annuler")}</button>
-   {canCreate&&<button className="btn primary" disabled={busy}>{tx("Enregistrer le colis")}</button>}
+   {canCreate&&<button className="btn primary" disabled={busy}>{tx(lockedRequest?"Réessayer le même bon":count>1?"Créer le bon et les colis":"Enregistrer le colis")}</button>}
   </div>
  </form>;
 }
@@ -160,7 +181,7 @@ function Stage({parcel,next,busy,advance,scannedId,startScan}) {
       p_scanned_id:scanActions[next]?scannedId:null,p_proof:next==='delivered'?proof:null})}>{tx(actions[next])}</button>
  </fieldset>;
 }
-function ParcelDetail({parcel,actor,busy,deleteDraft,advance,scannedId,startScan,print,attachCarrier,manageTransport,chooseVehicle}) {
+function ParcelDetail({parcel,actor,busy,deleteDraft,advance,scannedId,startScan,print,attachCarrier,manageTransport,chooseVehicle,openReceipt}) {
  const tx=useTeamText();
  const [confirmDelete,setConfirmDelete]=useState(false);
  const next=parcel.status==='draft'?stages[0]:stages[stages.indexOf(parcel.status)+1];
@@ -182,7 +203,7 @@ function ParcelDetail({parcel,actor,busy,deleteDraft,advance,scannedId,startScan
     <div className="row">{chooseVehicle&&<button type="button" className="btn secondary" disabled={busy} onClick={chooseVehicle}><Truck size={17} aria-hidden="true"/>{parcel.transport.vehicle_identifier?tx("Modifier le véhicule"):tx("Renseigner le véhicule")}</button>}{attachCarrier&&<button type="button" className="btn secondary" disabled={busy} onClick={attachCarrier}><Link2 size={17} aria-hidden="true"/>{parcel.carrier_user_id?tx("Mettre à jour le compte de scan"):tx("Associer le compte pour le scan")}</button>}
     {manageTransport&&<button type="button" className="btn secondary" disabled={busy} onClick={manageTransport}>{tx("Ouvrir les fiches transporteurs")}</button>}</div>}
   </div>}
-  {actor.role==='agency'&&<div className="row"><button className="btn secondary" disabled={busy} onClick={()=>print('receipt')}><FileText size={17} aria-hidden="true"/>{tx("Bon de dépôt")}</button>
+  {actor.role==='agency'&&<div className="row"><button className="btn secondary" disabled={busy} onClick={openReceipt||(()=>print('receipt'))}><FileText size={17} aria-hidden="true"/>{tx(openReceipt?"Bon de dépôt groupé":"Bon de dépôt")}</button>
    <button className="btn secondary" disabled={busy} onClick={()=>print('thermal')}><Tag size={17} aria-hidden="true"/>{tx("Étiquette QR")}</button>
    {deleteDraft&&<button type="button" className="btn danger" disabled={busy} onClick={()=>setConfirmDelete(true)}>{tx("Supprimer le brouillon")}</button>}
   </div>}
@@ -219,7 +240,7 @@ export function Connected({navigationRef,mobileDock}) {
  const scanRequest=useRef(0);
  useEffect(()=>()=>{scanRequest.current++;},[]);
  const [scan,setScan]=useState(false),[scanError,setScanError]=useState(''),[scanAttempt,setScanAttempt]=useState(0),[scanProof,setScanProof]=useState(null);
- const [options,setOptions]=useState(null),[print,setPrint]=useState(null);
+ const [options,setOptions]=useState(null),[print,setPrint]=useState(null),[receipt,setReceipt]=useState(null);
  const [batch,setBatch]=useState(null),[batchPrint,setBatchPrint]=useState(null),batchEpoch=useRef(0);
  const [listFilter,setListFilter]=useState({opened:false,query:'',order:'recent'});
  useEffect(()=>()=>{batchEpoch.current++;},[]);
@@ -243,7 +264,7 @@ export function Connected({navigationRef,mobileDock}) {
  function goBack(){
   if(batchPrint){setBatchPrint(null);return true;}
   if(batch){resetBatch();return true;}
-  if(print){setPrint(null);return true;}
+  if(print){setPrint(null);setReceipt(null);return true;}
   if(assignment){setAssignment(null);return true;}
   if(parcelVehicle){setParcelVehicle(null);return true;}
   if(scan){closeScan();return true;}
@@ -327,12 +348,22 @@ export function Connected({navigationRef,mobileDock}) {
      throw new Error('Un colis de ce lot n’est plus disponible. Actualisez la liste avant de réessayer.');
     parcels.push(...items.map(printParcel));
    }
-   if(request===batchEpoch.current)setBatchPrint(parcels);
+   const groupOrigins=new Map();
+   for(const p of parcels)if(p.depositReceiptId&&!groupOrigins.has(p.depositReceiptId))groupOrigins.set(p.depositReceiptId,p.id);
+   const groups=[];
+   for(const [groupId,memberId] of groupOrigins){
+    const group=await cloudRPC('cp_get_deposit_receipt',{p_parcel_id:memberId});
+    if(request!==batchEpoch.current)return;
+    if(group?.id!==groupId||!group.parcels?.some(p=>p.id===memberId)||!group.parcels.every(p=>batchScope(p,fresh)))
+     throw new Error('Un colis de ce lot n’est plus disponible. Actualisez la liste avant de réessayer.');
+    groups.push({...group,parcels:group.parcels.map(printParcel)});
+   }
+   if(request===batchEpoch.current)setBatchPrint({parcels,groups});
   });
  }
  async function logOut(){
   resetBatch();setListFilter({opened:false,query:'',order:'recent'});
-  setRows([]);setExtraParcel(null);setCursor(null);setActor(null);setAdmin(null);setColors({});setPanel(null);closeScan();setLastScannedId(null);clearCreate();setPrint(null);select(null);setScanProof(null);setSession(null);await signOut();
+  setRows([]);setExtraParcel(null);setCursor(null);setActor(null);setAdmin(null);setColors({});setPanel(null);closeScan();setLastScannedId(null);clearCreate();setPrint(null);setReceipt(null);select(null);setScanProof(null);setSession(null);await signOut();
  }
  async function startParcel(){
   resetBatch();setOptions(await cloudRPC('cp_dispatch_options'));setCreateDirty(false);setPanel(null);setAdminStart(null);setReturnParcel(null);
@@ -378,7 +409,7 @@ export function Connected({navigationRef,mobileDock}) {
  async function perform(task,{clearRows=false}={}) {
   setBusy(true);setError('');
   try{await task();}catch(e){
-   if(e?.status===401){resetBatch();setSession(null);setActor(null);setRows([]);setExtraParcel(null);setCursor(null);setOptions(null);closeScan();setLastScannedId(null);select(null);setScanProof(null);setAdmin(null);setColors({});setPanel(null);}
+   if(e?.status===401){resetBatch();setPrint(null);setReceipt(null);setSession(null);setActor(null);setRows([]);setExtraParcel(null);setCursor(null);setOptions(null);closeScan();setLastScannedId(null);select(null);setScanProof(null);setAdmin(null);setColors({});setPanel(null);}
    else if(clearRows)setRows([]);setError(showError(e));
   }
   finally{setBusy(false);}
@@ -510,9 +541,9 @@ export function Connected({navigationRef,mobileDock}) {
   })}>{tx("Annuler la connexion")}</button>
  </section>;
  if(batchPrint&&session&&actor?.role==='agency')
-  return <Preview connected parcels={batchPrint} cityColors={colors} initialFormat="a4" close={()=>setBatchPrint(null)}/>;
- if(print&&parcel){
-  return <Preview connected parcels={[printParcel(parcel)]} cityColors={colors} initialFormat={print} close={()=>setPrint(null)}/>;
+  return <Preview connected parcels={batchPrint.parcels} depositGroups={batchPrint.groups} cityColors={colors} initialFormat="a4" close={()=>setBatchPrint(null)}/>;
+ if(session&&print&&(parcel||receipt)){
+  return <Preview connected parcels={receipt?receipt.parcels.map(printParcel):[printParcel(parcel)]} depositReceipt={receipt} cityColors={colors} initialFormat={print} close={()=>{setPrint(null);setReceipt(null);}}/>;
  }
  const heading=panelTitles[panel]||(session?(roleHeadings[actor?.role]||(admin?'Espace d’administration':'Mon accès')):'Connexion à l’espace équipe');
  const teamNav=Boolean(session&&(actor||admin));
@@ -574,16 +605,29 @@ export function Connected({navigationRef,mobileDock}) {
       try{setColors(await cloudRPC('cp_set_city_color',{p_city:city,p_color:color,p_expected_color:expectedColor}));}
       catch(e){if(e.code==='40001')setColors(await cloudRPC('cp_city_colors'));throw e;}
      }}/>}
-   {!panel&&actor&&(options?<Create options={options} busy={busy} configure={admin?openSetup:undefined} recheck={()=>perform(startParcel)} onDirty={()=>setCreateDirty(true)} cancel={()=>guard(clearCreate)} create={args=>perform(async()=>{
-    const created=await cloudRPC('cp_create_profile_parcel',args);clearCreate();
-    await refresh();if(created?.id){select(created.id);setExtraParcel(created);}
+   {!panel&&actor&&(options?<Create options={options} busy={busy} configure={admin?openSetup:undefined} recheck={()=>perform(startParcel)} onDirty={()=>setCreateDirty(true)} cancel={()=>guard(clearCreate)} create={(args,grouped,onUncertain)=>perform(async()=>{
+    let result;
+    try{result=await cloudRPC(grouped?'cp_create_deposit_receipt':'cp_create_profile_parcel',args);}
+    catch(e){if(grouped&&(e?.status===0||e?.status>=500))onUncertain?.();throw e;}
+    const created=grouped?result?.parcels?.[0]:result;
+    if(!created?.id){if(grouped)onUncertain?.();throw Error(tx("Enregistrement non confirmé. Réessayez le même bon pour éviter les doublons."));}
+    clearCreate();
+    select(created.id);setExtraParcel(created);
+    if(grouped){setReceipt(result);setPrint('receipt');}
+    try{await refresh(undefined,created.id);}catch(e){if(e?.status===401)throw e;setNotice('Enregistrement confirmé. Actualisez pour recharger la liste.');}
+
    },{clearRows:true})}/>:parcel?<>
     <div className="row">
      <button className="btn secondary" disabled={busy} onClick={()=>{select(null);setLastScannedId(null);setScanProof(null);setError('')}}><ArrowLeft size={17} aria-hidden="true" className="cp-op-back"/>{tx("Tous les colis")}</button>
      {lastScannedId===parcel.id&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>beginScan(null,parcel.id)}><QrCode size={17} aria-hidden="true"/>{tx("Scanner un autre colis")}</button>}
     </div>
     <ParcelDetail {...{actor,parcel,busy,scannedId:scanProof?.status===parcel.status?scanProof.id:null,print:setPrint}}
-     deleteDraft={admin&&elevated&&actor.role==='agency'&&parcel.status==='draft'&&parcel.tracking_number&&!parcel.events?.length?()=>perform(async()=>{
+     openReceipt={actor.role==='agency'&&parcel.deposit_receipt_id?()=>perform(async()=>{
+      const result=await cloudRPC('cp_get_deposit_receipt',{p_parcel_id:parcel.id});
+      if(!result?.parcels?.length)throw Error(tx("Le bon de dépôt est indisponible."));
+      setReceipt(result);setPrint('receipt');
+     }):undefined}
+     deleteDraft={!parcel.deposit_receipt_id&&admin&&elevated&&actor.role==='agency'&&parcel.status==='draft'&&parcel.tracking_number&&!parcel.events?.length?()=>perform(async()=>{
       setNotice('');
       let removed;
       try{removed=await cloudRPC('cp_delete_parcel_draft',{p_id:parcel.id,p_tracking_number:parcel.tracking_number});}
