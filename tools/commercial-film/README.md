@@ -25,3 +25,24 @@ instrumentale originale, synthétisée localement, avec les deux narrations. Les
 sous-titres sont incrustés afin de rester lisibles avec chaque lecteur. Le
 retrait ne décrit que la présentation d’une pièce d’identité ; aucune capture
 ni conservation de document n’est annoncée.
+
+## Retouche de la mascotte sans nouvelle narration
+
+La variante `presentation-trajet-mascotte` ne réenregistre rien. Elle réutilise
+les pistes AAC et Opus des fichiers `presentation-trajet` publiés, sans
+réencodage sonore, ainsi que l’ouverture vidéo MP4 d’origine. Les positions des
+coupures et des sous-titres ont été relevées sur le film publié (24 i/s).
+Le marquage du camion est intact. L’illustration du kangourou utilise une
+transparence de fond dans l’en-tête, sur le téléphone et au carton final, où
+elle fait un seul petit saut. Générer après installation des outils graphiques :
+
+```sh
+WORK_DIR="$(mktemp -d)"
+python3 tools/commercial-film/extract-vehicle.py "$WORK_DIR"
+node tools/commercial-film/render-plates.mjs "$WORK_DIR" --mascot
+python3 tools/commercial-film/remaster-mascot.py --work "$WORK_DIR" --output "$WORK_DIR/livraison"
+```
+
+Le script compare les pistes audio copiées, les images de l’introduction MP4
+et le minutage avant de valider les fichiers. Ne pas supprimer les fichiers
+`presentation-trajet` : ils restent les sources de ce montage.

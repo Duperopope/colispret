@@ -16,7 +16,7 @@ try{
    got.push({body:route.request().postDataJSON(),headers:route.request().headers()});
    await route.fulfill({status:responseStatus,headers:{'Access-Control-Allow-Origin':'*'},json:response});
   });
-  const filmRequests=[];page.on('request',req=>{if(/presentation-(?:raccord|maison|trajet)(?:-ary)?\.(mp4|webm)/.test(req.url()))filmRequests.push(req.url());});
+  const filmRequests=[];page.on('request',req=>{if(/presentation-(?:raccord|maison|trajet(?:-mascotte)?)(?:-ary)?\.(mp4|webm)/.test(req.url()))filmRequests.push(req.url());});
   await page.goto(base);
   const track=page.getByRole('button',{name:'Suivre mon colis',exact:true});
   const field=page.getByLabel('Numéro de suivi'), submit=page.getByRole('button',{name:'Rechercher mon colis'});
@@ -29,6 +29,15 @@ try{
   assert(await page.locator('.tg-hero .tg-introfilm').isVisible(),'Présentation intégrée à la scène du haut');
   assert(await page.locator('.tg-fondu-ambient img').isVisible(),'Visuel du kangourou visible');
   assert.deepEqual(filmRequests,[],'Lecture de la présentation à la demande');
+  assert.equal(await page.locator('#tg-route-title svg.tg-country-flag').count(),2);
+  assert(await page.locator('.tg-mascot-mark').evaluate(async image=>{
+   await image.decode();
+   const c=document.createElement('canvas');c.width=c.height=64;
+   const pixels=c.getContext('2d',{willReadFrequently:true});
+   pixels.drawImage(image,0,0,64,64);
+   const a=pixels.getImageData(0,0,64,64).data;
+   return a[3]===0&&Array.from(a).some((value,i)=>i%4===3&&value===255);
+  }),'Mascotte visible sans fond opaque');
   assert.equal(await field.isVisible(),false,'Aucun formulaire de suivi sur la vitrine');
   const box=await track.boundingBox(), departure=await page.getByText('Départ tous les samedis',{exact:true}).boundingBox();
   assert(box.width<250||width===980&&mobile,'Le suivi reste un petit bouton');

@@ -5,10 +5,10 @@ import './landing-presentation.css';
 
 const base=import.meta.env.BASE_URL;
 const version='?v=raccord-20261218';
-const filmVersion='?v=trajet-v1-20261218';
+const filmVersion='?v=trajet-mascotte-v1-20261218';
 const poster=base+'kangourou-entree.webp'+version;
 const mediaFor=language=>{
- const stem=base+'presentation-trajet'+(language==='ary'?'-ary':'');
+ const stem=base+'presentation-trajet-mascotte'+(language==='ary'?'-ary':'');
  return {film:stem+'.mp4'+filmVersion,fallback:stem+'.webm'+filmVersion};
 };
 

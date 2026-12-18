@@ -1,6 +1,7 @@
 /* Reflected flag colors, not blocks: blue/ivory and red/green meet in the
    existing Tata Golden night palette. The movie and its controls stay intact. */
 .tg-visual .tg-visual-hero{
+ isolation:isolate;
  background:
   radial-gradient(ellipse at 2% 28%, #4268ab49 0%, #33558228 30%, transparent 58%),
   radial-gradient(ellipse at 42% 46%, #f6e8cb14 0%, transparent 43%),
@@ -8,7 +9,26 @@
   radial-gradient(ellipse at 100% 100%, #2d7a544d 0%, transparent 49%),
   #102d2c;
 }
+.tg-visual .tg-visual-hero::before{
+ content:"";position:absolute;z-index:-1;pointer-events:none;
+ inset:10% 0 0 44%;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4l8 13 15-2-2 15 13 8-13 8 2 15-15-2-8 13-8-13-15 2 2-15-13-8 13-8-2-15 15 2zM0 0l32 32L64 0M0 64l32-32 32 32' fill='none' stroke='%23e4c48d' stroke-width='1'/%3E%3C/svg%3E") repeat 0 0/54px 54px;
+ opacity:.105;
+ mask-image:radial-gradient(ellipse at 98% 43%,#000 0%,transparent 73%);
+}
+#root .tg-visual .tg-hero h1 .tg-title-place{gap:clamp(.24rem,.8vw,.58rem)}
+#root .tg-visual .tg-hero .tg-intro h1 .tg-title-place>.tg-country-flag{
+ width:clamp(15px,4.2vw,28px);height:auto;aspect-ratio:3/2;flex:none;
+ border-radius:2px;box-shadow:0 0 0 1px #fff3d138
+}
 #root .tg-visual .tg-hero .tg-fondu{background:transparent}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+ .tg-brand:is(:hover,:focus-visible) .tg-mascot-mark{animation:tg-mascot-hop .57s ease-out}
+}
+@keyframes tg-mascot-hop{
+ 0%,100%{transform:translateY(0)}40%{transform:translateY(-3px) rotate(-5deg)}
+ 67%{transform:translateY(0)}
+}
 @media(min-width:761px){
  .tg-visual .tg-fondu-ambient{
   mask-image:
@@ -18,6 +38,10 @@
  }
 }
 @media(max-width:760px){
+ .tg-visual .tg-visual-hero::before{
+  inset:16% 0 3% 29%;background-size:42px 42px;opacity:.10;
+  mask-image:radial-gradient(ellipse at 98% 30%,#000 0%,transparent 75%)
+ }
  .tg-visual .tg-visual-hero{
   background:
    radial-gradient(ellipse at 0% 26%,#4369ab55 0%,#34588b28 34%,transparent 65%),

@@ -16,7 +16,7 @@ async function assets(dir){
   }
   return files;
 }
-const files=[...new Set(['index.html','manifest.webmanifest','logo.svg','icon-192.png','icon-512.png','parcel.svg','install-ready.js',...await assets(join(out,'assets'))])].sort();
+const files=[...new Set(['index.html','manifest.webmanifest','logo.svg','logo-mascotte.svg','icon-192.png','icon-512.png','parcel.svg','install-ready.js',...await assets(join(out,'assets'))])].sort();
 const manifest=JSON.parse(await readFile(join(out,'manifest.webmanifest'),'utf8'));
 if(manifest.id!==base||manifest.scope!==base||manifest.start_url!==base)throw Error('Unexpected ColisPrêt manifest scope or identity');
 const hash=createHash('sha256').update(await readFile(new URL(import.meta.url)));
