@@ -1,4 +1,4 @@
-import {clearTabSession,markActivity,idleRemaining,readTabSession,saveTabSession} from './tab-session.js';
+import {clearTabSession,markActivity,idleRemaining,readTabSession,saveTabSession,syncAppHistory} from './tab-session.js';
 const url='https://npduxphuhsalmkmlhebs.supabase.co';
 // Supabase publishable key, intended for browsers. Authorization is enforced by Postgres.
 const publicKey='sb_publishable_Mm-hU9FxjTFjnX5C52C2SA_BVaWzvBx';
@@ -49,7 +49,7 @@ const saveCurrent=()=>{const saved=current;return saveTabSession(saved,()=>saved
 let restoring=null;
 export function restoreCloudSession(){
  if(restoring)return restoring;
- if(current&&idleRemaining())return Promise.resolve(getCloudSession());
+ if(current&&idleRemaining()){syncAppHistory();return Promise.resolve(getCloudSession());}
  if(current)void signOut();
  const turn=++epoch;
  restoring=(async()=>{

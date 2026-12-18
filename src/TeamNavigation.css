@@ -39,3 +39,13 @@
 [dir=rtl] .cp-work .cp-work-bar h1{letter-spacing:normal}
 [dir=rtl] .cp-work button{line-height:1.4}
 [dir=rtl] .cp-work-bar button:last-child svg{transform:scaleX(-1)}
+.cp-work-bar h1:focus{outline:none}
+.cp-work-account-actions{display:flex;justify-content:flex-end;margin-top:.25rem}
+.cp-work .cp-explicit-logout{color:#405f60;font-size:.81rem;min-height:44px;padding-inline:.5rem;text-decoration:underline;text-underline-offset:.2em}
+.cp-work .cp-account-link[aria-pressed=true]{background:#e2eeed;color:#153a3b}
+[dir=rtl] .cp-work-bar button:last-child svg{transform:none}
+[dir=rtl] .cp-work .cp-explicit-logout svg{transform:scaleX(-1)}
+@container(max-width:50rem){
+ .cp-work-bar .cp-account-link{width:auto;padding-inline:.35rem}
+ .cp-work-bar .cp-account-link span{display:inline;font-size:.73rem}
+}

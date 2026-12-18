@@ -1,15 +1,15 @@
 import {useTeamText} from './TeamLanguage';
-import {Package, ScanLine, ContactRound, Truck, KeyRound, Settings, LogOut, RefreshCw, ShieldCheck, ShieldAlert} from 'lucide-react';
+import {Package, ScanLine, ContactRound, Truck, KeyRound, Settings, LogOut, RefreshCw, ShieldCheck, ShieldAlert, UserRound} from 'lucide-react';
 import './TeamNavigation.css';
 
 const roleTitles = {agency:'Expéditions',carrier:'Colis à transporter',depot:'Réception des colis'};
 const roles = {agency:'Agence',carrier:'Conducteur',depot:'Point de dépôt'};
 const titles = {
   contacts:'Carnet clients', transport:'Transporteurs et véhicules', admin:'Comptes et accès',
-  offices:'Bureaux', cities:'Villes et couleurs', 'proof-demo':'Essai de remise'
+  offices:'Bureaux', cities:'Villes et couleurs', 'proof-demo':'Essai de remise', 'my-access':'Mon compte d’équipe'
 };
 
-export function TeamNavigation({actor,admin,elevated,panel,busy,onPanel,onScan,onRefresh,onSignOut}) {
+export function TeamNavigation({actor,admin,elevated,panel,busy,onPanel,onScan,onRefresh,onSignOut,onAccount}) {
  const tx=useTeamText();
   const role = actor?.role;
   const settings = ['offices'];
@@ -31,7 +31,7 @@ export function TeamNavigation({actor,admin,elevated,panel,busy,onPanel,onScan,o
   return <div className="cp-work">
     <div className="cp-work-bar">
       <div>
-        <h1>{tx(title)}</h1>
+        <h1 tabIndex={-1}>{tx(title)}</h1>
         <div className="cp-work-user" aria-label={tx("Compte connecté")}>
           <span>{tx(identity)}</span>
           {admin && <span className={elevated?'is-secure':'is-pending'} role="img" aria-label={tx(security)} title={tx(security)}><Shield aria-hidden size={16}/></span>}
@@ -41,9 +41,9 @@ export function TeamNavigation({actor,admin,elevated,panel,busy,onPanel,onScan,o
       <button type="button" aria-label={tx("Actualiser")} title={tx("Actualiser")} disabled={busy} onClick={onRefresh}>
         <RefreshCw aria-hidden size={18}/><span>{tx("Actualiser")}</span>
       </button>
-      <button type="button" aria-label={tx("Se déconnecter")} title={tx("Se déconnecter")} disabled={busy} onClick={onSignOut}>
-        <LogOut aria-hidden size={18}/><span>{tx("Se déconnecter")}</span>
-      </button>
+      {onAccount&&<button type="button" className="cp-account-link" aria-label={tx('Mon compte d’équipe')} title={tx('Mon compte d’équipe')} aria-pressed={panel==='my-access'} disabled={busy} onClick={onAccount}>
+       <UserRound aria-hidden size={18}/><span>{tx('Mon compte')}</span>
+      </button>}
     </div>
     <div role="navigation" aria-label={tx("Espace équipe")} className={'cp-work-links count-'+actions.length}>
       {actions.map(({key,label,name,icon:Icon,action})=>
@@ -58,5 +58,8 @@ export function TeamNavigation({actor,admin,elevated,panel,busy,onPanel,onScan,o
       {settings.map(key=><button type="button" key={key} disabled={busy} aria-pressed={key===panel}
         onClick={()=>onPanel(key)}>{tx(titles[key])}</button>)}
     </div>}
+    <div className="cp-work-account-actions">
+     <button type="button" className="cp-explicit-logout" disabled={busy} onClick={onSignOut}><LogOut aria-hidden size={16}/>{tx("Se déconnecter")}</button>
+    </div>
   </div>;
 }

@@ -1,7 +1,7 @@
 import {useTeamText} from './TeamLanguage';
-import {useEffect,useLayoutEffect,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {cloudConfigured,cloudRPC,getCloudSession,restoreCloudSession,register,signIn,signOut} from './cloud.js';
-import {markActivity,idleRemaining,readTabView,saveTabView} from './tab-session.js';
+import {markActivity,idleRemaining,readTabView,saveTabView,syncAppHistory} from './tab-session.js';
 import {Dialog,statusLabel,statuses} from './common.jsx';
 import {DeliveryProof,ProofReader,IdentityProofDemo} from './DeliveryProof.jsx';
 import {Preview} from './Preview.jsx';
@@ -39,6 +39,7 @@ const parcelId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 function allowedPanel(view,actor,admin){
  switch(view){
   case 'contacts':return actor?.role==='agency';
+  case 'my-access':return Boolean(actor&&!admin);
   case 'cities':case 'transport':return Boolean(admin)||actor?.role==='agency';
   case 'admin':return Boolean(admin);
   case 'offices':return Boolean(admin||actor);
@@ -190,7 +191,7 @@ function ParcelDetail({parcel,actor,busy,deleteDraft,advance,scannedId,startScan
   {actor.role==='depot'&&proof&&<ProofReader key={proof.archiveSha256} proof={proof}/>}
  </section>;
 }
-export function Connected({close}) {
+export function Connected({navigationRef}) {
  const tx=useTeamText();
  const [session,setSession]=useState(null), [actor,setActor]=useState(null), [rows,setRows]=useState([]);
  const [notice,setNotice]=useState('');
@@ -204,6 +205,65 @@ export function Connected({close}) {
  const [options,setOptions]=useState(null),[print,setPrint]=useState(null);
  const [adminStart,setAdminStart]=useState(null),[createDirty,setCreateDirty]=useState(false);
  const [assignment,setAssignment]=useState(null),[parcelVehicle,setParcelVehicle]=useState(null),[returnTransportProfile,setReturnTransportProfile]=useState(null),[leave,setLeave]=useState(null),[returnParcel,setReturnParcel]=useState(null),[transportCarry,setTransportCarry]=useState(null),[adminSite,setAdminSite]=useState(null);
+ const wasInterior=useRef(false), droppingInterior=useRef(false), rail=useRef(null);
+ const subpage=Boolean(panel||selected||options||scan||print||assignment||parcelVehicle);
+ const routeKey=panel||(options?'create':selected||'list');
+ function pinInterior(){
+  if(location.hash!=='#equipe')return;
+  if(!history.state?.cpTeamInterior)history.pushState({...history.state,cpTeamInterior:true},'');
+  syncAppHistory();
+  wasInterior.current=true;
+ }
+ function goBack(){
+  if(print){setPrint(null);return true;}
+  if(assignment){setAssignment(null);return true;}
+  if(parcelVehicle){setParcelVehicle(null);return true;}
+  if(scan){setScan(false);setScanError('');return true;}
+  if(leave){setLeave(null);return true;}
+  if(!subpage)return false;
+  guard(()=>{
+   if(panel==='transport'&&(returnParcel||adminStart==='transport')){void perform(backFromTransport);return;}
+   if(panel==='admin'&&adminStart){
+    if(adminStart==='carrier'){setPanel('transport');setAdminStart(transportCarry);}
+    else void perform(startParcel);
+    return;
+   }
+   openPanel(null);
+  });
+  return true;
+ }
+ useLayoutEffect(()=>{
+  if(location.hash!=='#equipe'||awaitingCode)return;
+  if(subpage){if(session)pinInterior();return;}
+  if(!busy&&history.state?.cpTeamInterior&&wasInterior.current){
+   wasInterior.current=false;
+   droppingInterior.current=true;
+   history.back();
+  }else if(!busy&&history.state?.cpTeamInterior){
+   const next={...history.state};delete next.cpTeamInterior;history.replaceState(next,'');
+  }
+ },[subpage,session,busy,awaitingCode]);
+ useLayoutEffect(()=>{
+  if(!navigationRef)return;
+  const callbacks={leave:next=>guard(next),back:goBack};
+  navigationRef.current=callbacks;
+  function onPop(){
+   if(droppingInterior.current){droppingInterior.current=false;syncAppHistory();return;}
+   if(!wasInterior.current||!subpage||location.hash!=='#equipe'||history.state?.cpTeamInterior)return;
+   // Restore the guard while closing an overlay or letting someone keep editing.
+   pinInterior();goBack();
+  }
+  addEventListener('popstate',onPop);
+  return ()=>{
+   removeEventListener('popstate',onPop);
+   if(navigationRef.current===callbacks)navigationRef.current=null;
+  };
+ });
+ useEffect(()=>{
+  if(!session||awaitingCode||!rail.current)return;
+  const heading=rail.current.querySelector('.cp-work-bar h1');
+  if(heading){heading.focus({preventScroll:true});window.scrollTo(0,0);}
+ },[routeKey,session,awaitingCode]);
  useEffect(()=>{
   if(!options||!createDirty)return;
   const protect=e=>{e.preventDefault();e.returnValue='';};
@@ -378,9 +438,9 @@ export function Connected({close}) {
  const onPanel=name=>guard(()=>openPanel(name));
  const onSignOut=()=>guard(()=>perform(logOut));
  const onScan=()=>guard(()=>{if(options||panel)openPanel(null);beginScan();});
- return <section className="cp-connected body flow" aria-label={tx("Suivi partagé")}>
+ return <section ref={rail} className="cp-connected body flow" aria-label={tx("Suivi partagé")}>
   {teamNav?<TeamNavigation actor={actor} admin={admin} elevated={elevated} panel={panel} busy={busy} onPanel={onPanel} onScan={onScan}
-   onRefresh={()=>perform(refresh,{clearRows:true})} onSignOut={onSignOut}/>:<header className="cp-team-head">
+   onRefresh={()=>perform(refresh,{clearRows:true})} onSignOut={onSignOut} onAccount={actor&&!admin?()=>onPanel('my-access'):undefined}/>:<header className="cp-team-head">
     <div><p className="cp-team-kicker">{tx("TATA GOLDEN · TRANSPORT FRANCE ↔ MAROC")}</p><h1>{tx(heading)}</h1>
      {session&&!busy&&!error&&<p>{tx("Aucun accès actif pour ce compte.")}</p>}</div>
     {session&&<button className="btn secondary" disabled={busy} onClick={onSignOut}>{tx("Se déconnecter")}</button>}
@@ -399,6 +459,16 @@ export function Connected({close}) {
   {busy&&<p role="status">{tx("Communication avec le serveur…")}</p>}
   {error&&<p role="alert">{tx(error)}</p>}
   {session&&<>
+   {panel==='my-access'&&actor&&!admin&&<section className="cp-setup flow" aria-label={tx('Mon compte d’équipe')}>
+    <h2>{tx('Mon compte d’équipe')}</h2>
+    <p>{tx('Matricule')} : <bdi dir="ltr">{actor.operator_id}</bdi></p>
+    <details><summary>{tx("J’ai un code d’invitation")}</summary><ClaimTeamInvite onClaim={()=>perform(async()=>{
+     await refresh();
+     setPanel(null);
+     setNotice('Invitation activée. Retrouvez vos droits dans le menu.');
+    },{clearRows:true})}/></details>
+    <button className="btn secondary" type="button" onClick={()=>openPanel(null)}>{tx('Retour aux colis')}</button>
+   </section>}
    {admin&&!elevated&&!panel&&!options&&!parcel&&!busy&&<div className="cp-team-callout">
     <div><h2>{tx("Sécuriser ton accès administrateur")}</h2><p>{tx("Ton compte est reconnu. Configure la double authentification pour gérer les bureaux, les opérateurs et les invitations.")}</p></div>
     <button type="button" className="btn primary" onClick={()=>openPanel('admin')}>{tx("Sécuriser mon accès")}</button>
@@ -452,7 +522,9 @@ export function Connected({close}) {
     <div className="cp-team-action-header">
      <div><h2>{actor.role==='agency'?tx("Colis du bureau"):tx("Colis affectés")}</h2><p>{actor.role==='agency'?tx("Créez un envoi, éditez son étiquette et enregistrez son passage en réserve."):actor.role==='carrier'?tx("Scannez à l’enlèvement, puis signalez le départ vers la destination."):tx("Scannez à l’arrivée au bureau, puis enregistrez la remise.")}</p></div>
      <div className="row cp-connected-top">
-     {actor.role==='agency'&&<button className="btn primary cp-new-parcel" disabled={busy} onClick={()=>perform(startParcel)}>{tx("Créer un colis")}</button>}
+     {actor.role==='agency'?
+      <button className="btn primary cp-new-parcel" disabled={busy} onClick={()=>perform(startParcel)}>{tx("Créer un colis")}</button>:
+      <button className="btn primary cp-new-parcel" disabled={busy} onClick={onScan}>{tx('Scanner un colis')}</button>}
      </div>
     </div>
     {rows.length?<ul className="records cp-parcel-list">{rows.map(p=><li key={p.id}><button className="record cp-parcel-row" disabled={busy} onClick={()=>{setExtraParcel(null);select(p.id);setScanProof(null);setError('')}}>

@@ -554,5 +554,20 @@ export const darija = Object.freeze({
  "Consulter la preuve chiffrée": "شوف الإثبات المشفّر",
  "Fichier de remise": "ملف التسليم",
  "Mot de passe de la preuve": "كلمة سرّ الإثبات",
- "Afficher la preuve": "بيّن الإثبات"
+ "Afficher la preuve": "بيّن الإثبات",
+ "Mon compte d’équipe": "الحساب ديالي فالفريق",
+ "Mon compte": "الحساب ديالي",
+ "Matricule": "الرقم المهني",
+ "Invitation activée. Retrouvez vos droits dans le menu.": "تفعّلات الدعوة. غادي تلقى الصلاحيات ديالك فاللائحة.",
+ "Scanner un colis": "قرا QR ديال كولي",
+ "Donner les droits admin à un compte existant": "عطي صلاحيات التسيير لحساب موجود",
+ "Compte d’équipe existant": "حساب فريق موجود",
+ "Choisir le compte à inviter": "اختار الحساب اللي غادي تدعي",
+ "Les droits ne changent pas avant que la personne utilise son code d’invitation. Son poste et son matricule restent les mêmes.": "الصلاحيات ما كتبدّلش حتى يستعمل الشخص كود الدعوة. الخدمة ديالو والرقم المهني كيبقاو كيف ما هما.",
+ "Préparer l’invitation": "وجّد الدعوة",
+ "Confirmer l’invitation administrateur": "أكّد دعوة التسيير",
+ "Inviter sans compte d’équipe": "دعي شخص بلا حساب ديال الفريق",
+ "Aucun compte actif disponible à inviter.": "ما كاين حتى حساب خدام متاح للدعوة.",
+ "Le compte choisi n’est plus disponible. Actualisez la liste.": "الحساب اللي ختاريتي ما بقاش متاح. حدّث اللائحة.",
+ "La personne garde son compte actuel et ouvre « J’ai un code d’invitation » depuis Mon compte.": "الشخص كيبقى بنفس الحساب. من « الحساب ديالي » يفتح « عندي كود الدعوة »."
 });

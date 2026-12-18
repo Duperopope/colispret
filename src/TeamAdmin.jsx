@@ -42,6 +42,31 @@ export function ClaimTeamInvite({onClaim}){
  </form>;
 }
 
+function ExistingAdminInvite({operators,invites,busy,onInvite}){
+ const tx=useTeamText();
+ const [selected,setSelected]=useState(''),[review,setReview]=useState(false);
+ const pending=new Set(invites.filter(i=>!i.revoked_at&&!i.claimed_at&&Number(new Date(i.expires_at))>Date.now()).map(i=>String(i.email).trim().toLowerCase()));
+ const choices=operators.filter(o=>o.active&&!o.protected&&typeof o.email==='string'&&o.email.trim()&&!pending.has(o.email.trim().toLowerCase()));
+ const account=choices.find(o=>o.user_id===selected);
+ return <section className="cp-setup flow" aria-label={tx('Donner les droits admin à un compte existant')}>
+  <h3>{tx('Donner les droits admin à un compte existant')}</h3>
+  <p>{tx('Les droits ne changent pas avant que la personne utilise son code d’invitation. Son poste et son matricule restent les mêmes.')}</p>
+  {!choices.length?<p>{tx('Aucun compte actif disponible à inviter.')}</p>:<>
+   <label className="field">{tx('Compte d’équipe existant')}<select value={selected} disabled={busy} onChange={event=>{setSelected(event.target.value);setReview(false);}}>
+    <option value="">{tx('Choisir le compte à inviter')}</option>
+    {choices.map(o=><option key={o.user_id} value={o.user_id}>{fullName(o)}{o.operator_id} · {o.email}</option>)}
+   </select></label>
+   {review&&account?<div className="flow">
+    <strong><bdi>{account.operator_id} · {account.email}</bdi></strong>
+    <div className="row">
+     <button type="button" className="btn primary" disabled={busy} onClick={()=>{setReview(false);void onInvite(account.user_id);}}>{tx('Confirmer l’invitation administrateur')}</button>
+     <button type="button" className="btn secondary" disabled={busy} onClick={()=>setReview(false)}>{tx('Annuler')}</button>
+    </div>
+   </div>:<button type="button" className="btn secondary" disabled={!account||busy} onClick={()=>setReview(true)}>{tx('Préparer l’invitation')}</button>}
+  </>}
+ </section>;
+}
+
 export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
  const tx=useTeamText();
  const [person,setPerson]=useState({}),[ownerName,setOwnerName]=useState({});
@@ -103,6 +128,19 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    setTeam(await cloudRPC('cp_admin_team'));
   });
  }
+ async function inviteExistingAdmin(userId){
+  if(!technical)return;
+  setSecret(null);
+  await perform(async()=>{
+   const account=team?.operators?.find(o=>o.user_id===userId&&o.active&&!o.protected&&typeof o.email==='string'&&o.email.trim());
+   if(!account)throw new Error('Le compte choisi n’est plus disponible. Actualisez la liste.');
+   const email=account.email.trim();
+   const named=typeof account.first_name==='string'&&account.first_name.trim()&&typeof account.last_name==='string'&&account.last_name.trim();
+   const result=named?await cloudRPC('cp_admin_invite_owner_named',{p_email:email,...nameArgs(account)}):await cloudRPC('cp_admin_invite_owner',{p_email:email});
+   setSecret({...result,email});
+   setTeam(await cloudRPC('cp_admin_team'));
+  });
+ }
  async function saveOperator(e){
   e.preventDefault();
   await perform(async()=>{
@@ -157,6 +195,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
      <p>{tx("La personne doit se connecter avec cette adresse confirmée avant le")+' '}{dateTime(secret.expires_at)}{tx(". Si elle est déjà connectée, elle peut choisir « Vérifier mon accès ». Aucun code à transmettre ni e-mail d’invitation à attendre.")}</p>
     </>:<>
      <strong>{tx("Code à transmettre uniquement à")+' '}<bdi dir='ltr'>{secret.email}</bdi></strong>
+     <p>{tx('La personne garde son compte actuel et ouvre « J’ai un code d’invitation » depuis Mon compte.')}</p>
      <p>{tx("Valable jusqu’au")+' '}{dateTime(secret.expires_at)}{tx(". Aucun e-mail n’a été envoyé. Le code ne sera plus visible après avoir quitté cet écran.")}</p>
     </>}
     <details key={secret.id} open={!secret.staff}>
@@ -212,8 +251,9 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    </form>
    </>}
    {view==='security'&&technical&&<>
+    <ExistingAdminInvite operators={team.operators??[]} invites={team.admin_invites??[]} busy={busy} onInvite={inviteExistingAdmin}/>
     <form className="flow" onSubmit={inviteAdmin}>
-     <h3>{tx("Nommer un administrateur TATA GOLDEN")}</h3>
+     <h3>{tx("Inviter sans compte d’équipe")}</h3>
      <p>{tx("Cette personne pourra gérer les bureaux et les opérateurs, mais ne pourra pas nommer de propriétaire ni vous retirer l’accès. Aucun e-mail n’est envoyé automatiquement.")}</p>
      <AccountName value={ownerName} onChange={setOwnerName}/>
      <label className="field"><span>{tx("Adresse e-mail du futur administrateur")}</span><input type="email" autoComplete="off" required maxLength={254} value={adminEmail} onChange={e=>setAdminEmail(e.target.value)}/></label>

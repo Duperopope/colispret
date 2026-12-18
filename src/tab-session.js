@@ -1,14 +1,15 @@
-// One entry in this tab, not a persistent "remember me" cookie. A different
+// Entries for this app in the same tab, not a persistent "remember me" cookie. A different
 // page sharing the GitHub Pages origin should not find plain credentials in
 // sessionStorage. This cannot protect against scripts running inside this page.
 const keyName='cpTeamKey', viewName='cpTeamView', record='colispret:team:1';
 export const idleLimit=15*60*1000;
 let deadline=0;
+let appEntry=null;
 export const idleRemaining=()=>Math.max(0,deadline-Date.now());
 const keyFor=bytes=>crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt']);
 
 export function clearTabSession(){
- deadline=0;
+ deadline=0;appEntry=null;
  try{sessionStorage.removeItem(record);}catch{}
  try{
   if(history.state?.[keyName]){
@@ -35,6 +36,7 @@ export async function saveTabSession(session,isCurrent){
   const sealed=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,data);
   if(!isCurrent()||!idleRemaining()||location.hash!=='#equipe')return;
   if(!history.state?.[keyName])history.replaceState({...history.state,[keyName]:raw},'');
+  appEntry={[keyName]:raw,...(history.state?.[viewName]?{[viewName]:history.state[viewName]}:{})};
   sessionStorage.setItem(record,JSON.stringify({iv:[...iv],body:btoa(String.fromCharCode(...new Uint8Array(sealed))),deadline}));
  }catch{
   if(isCurrent())try{sessionStorage.removeItem(record);}catch{}
@@ -52,6 +54,7 @@ export async function readTabSession(){
   const value=JSON.parse(new TextDecoder().decode(plaintext));
   if(![value.id,value.token,value.refresh].every(s=>typeof s==='string'&&s.length)||!Number.isFinite(value.until))throw Error();
   deadline=expires;
+  appEntry={[keyName]:raw,...(history.state?.[viewName]?{[viewName]:history.state[viewName]}:{})};
   return {token:value.token,refresh:value.refresh,until:value.until,user:{id:value.id}};
  }catch{clearTabSession();return null;}
 }
@@ -72,5 +75,17 @@ export function saveTabView(view){
   const next={...state};
   if(view)next[viewName]=view;else delete next[viewName];
   history.replaceState(next,'');
+  appEntry={[keyName]:state[keyName],...(view?{[viewName]:view}:{})};
  }catch{} // No history access: normal navigation still works.
+}
+
+// Called only by the ColisPrêt shell on same-document navigation. Never copy
+// the key from a different URL path or extend the idle deadline.
+export function syncAppHistory(){
+ try{
+  if(!appEntry||!idleRemaining())return;
+  const state={...history.state,...appEntry};
+  if(!Object.hasOwn(appEntry,viewName))delete state[viewName];
+  history.replaceState(state,'');
+ }catch{}
 }

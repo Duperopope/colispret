@@ -18,9 +18,9 @@ function time(value,language){
  const date=new Date(value+'T12:00:00Z');
  return Number.isNaN(date.valueOf())?'':new Intl.DateTimeFormat(dateLocale(language),{dateStyle:'long',timeZone:'Europe/Paris'}).format(date);
 }
-export function PublicBrand(){
+export function PublicBrand({onNavigate}={}){
  const {t}=usePublicLanguage();
- return <a className="tg-brand" href={base} aria-label={t.home}>
+ return <a className="tg-brand" href={base} onClick={onNavigate} aria-label={t.home}>
   <img src={base+'logo.svg'} width="48" height="48" alt=""/>
   <span><strong dir="ltr">TATA GOLDEN</strong><small>{t.route}</small></span>
  </a>;
@@ -37,7 +37,7 @@ function Result({data}){
   </ol></details>}
  </div>;
 }
-export function Landing({installation}){
+export function Landing({installation,openTeam,goHome,teamAvailable=false}){
  const {t,dir}=usePublicLanguage();
  const [number,setNumber]=useState(''),[view,setView]=useState(null),[waiting,setWaiting]=useState(false);
  const serial=useRef(0);
@@ -63,9 +63,9 @@ export function Landing({installation}){
  return <div className="tg-site" dir={dir}>
   <a className="skip" href="#suivi">{t.skip}</a>
   <header className="tg-header"><div className="tg-inner tg-header-line">
-   <PublicBrand/>
+   <PublicBrand onNavigate={goHome}/>
    <div className="tg-header-actions"><LanguageSwitch/>
-   <a className="tg-login" href="#equipe"><LockKeyhole size={17} aria-hidden="true"/>{t.login}<ArrowUpRight size={16} aria-hidden="true"/></a></div>
+   <a className="tg-login" href="#equipe" onClick={openTeam}><LockKeyhole size={17} aria-hidden="true"/>{teamAvailable?t.team:t.login}<ArrowUpRight size={16} aria-hidden="true"/></a></div>
   </div></header>
   <main>
    <div className="tg-hero">
@@ -107,6 +107,6 @@ export function Landing({installation}){
     </li>)}</ol>
    </section>
   </main>
-  <footer className="tg-footer"><div className="tg-inner"><strong>TATA GOLDEN</strong><span>{t.footer} · {t.route}</span><a href="#equipe">{t.team}</a></div></footer>
+  <footer className="tg-footer"><div className="tg-inner"><strong>TATA GOLDEN</strong><span>{t.footer} · {t.route}</span><a href="#equipe" onClick={openTeam}>{t.team}</a></div></footer>
  </div>;
 }
