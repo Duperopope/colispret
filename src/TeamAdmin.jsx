@@ -1,7 +1,7 @@
 import {useTeamText} from './TeamLanguage';
 import {useEffect,useState} from 'react';
 import {cloudRPC} from './cloud.js';
-import {Archive,ArchiveRestore,ArrowLeft,ArrowLeftRight,Building2,LayoutGrid,Pencil,ShieldCheck,Truck,UserPlus,UserX,Users} from 'lucide-react';
+import {Archive,ArchiveRestore,ArrowLeft,ArrowLeftRight,Building2,LayoutGrid,PackageCheck,PackagePlus,Pencil,ScanLine,ShieldCheck,Truck,UserPlus,UserRound,UserX,Users} from 'lucide-react';
 
 const teamLink='https://duperopope.github.io/colispret/#equipe';
 const roles={agency:'Employé au départ',carrier:'Conducteur (compte de scan)',depot:'Employé à l’arrivée'};
@@ -43,13 +43,17 @@ const fullName=v=>v.first_name&&v.last_name?v.first_name+' '+v.last_name+' · ':
 const focusAccountHeading=node=>node?.focus();
 function AccountRole({value,onChange}){
  const tx=useTeamText();
+ const tones={agency:{short:'Départ',icon:PackagePlus},carrier:{short:'Scan',icon:ScanLine},depot:{short:'Arrivée',icon:PackageCheck}};
  return <fieldset className="cp-account-roles">
   <legend>{tx('Fonction opérationnelle')}</legend>
-  <div className="cp-account-role-list">
-   {Object.entries(roles).map(([id,label])=><label key={id} className="cp-account-role">
-    <input type="radio" name="operator-role" value={id} checked={value===id} onChange={()=>onChange(id)}/>
-    <span>{tx(label)}</span>
-   </label>)}
+  <div className="cp-account-role-list cp-role-segments">
+   {Object.entries(roles).map(([id,label])=>{
+    const {icon:Icon,short}=tones[id];
+    return <label key={id} className="cp-account-role">
+     <input className="sr-only" type="radio" name="operator-role" value={id} aria-label={tx(label)} checked={value===id} onChange={()=>onChange(id)}/>
+     <Icon size={20} aria-hidden="true"/><span aria-hidden="true">{tx(short)}</span>
+    </label>;
+   })}
   </div>
  </fieldset>;
 }
@@ -75,11 +79,17 @@ export function ClaimTeamInvite({onClaim}){
  </form>;
 }
 
-function ExistingAdminInvite({operators,invites,busy,onInvite}){
+const normalizedEmail=value=>typeof value==='string'?value.trim().toLowerCase():'';
+function canInviteExistingAdmin(account,invites=[],now=Date.now()){
+ const email=normalizedEmail(account?.email);
+ return Boolean(account?.active&&!account.protected&&email&&!invites.some(item=>
+  !item.claimed_at&&!item.revoked_at&&new Date(item.expires_at).getTime()>now&&normalizedEmail(item.email)===email));
+}
+
+function ExistingAdminInvite({operators,invites,busy,onInvite,initialAccountId=''}){
  const tx=useTeamText();
- const [selected,setSelected]=useState(''),[review,setReview]=useState(false);
- const pending=new Set(invites.filter(i=>!i.revoked_at&&!i.claimed_at&&Number(new Date(i.expires_at))>Date.now()).map(i=>String(i.email).trim().toLowerCase()));
- const choices=operators.filter(o=>o.active&&!o.protected&&typeof o.email==='string'&&o.email.trim()&&!pending.has(o.email.trim().toLowerCase()));
+ const [selected,setSelected]=useState(initialAccountId),[review,setReview]=useState(Boolean(initialAccountId));
+ const choices=operators.filter(o=>canInviteExistingAdmin(o,invites));
  const account=choices.find(o=>o.user_id===selected);
  return <section className="cp-setup flow" aria-label={tx('Donner les droits admin à un compte existant')}>
   <h3>{tx('Donner les droits admin à un compte existant')}</h3>
@@ -90,7 +100,7 @@ function ExistingAdminInvite({operators,invites,busy,onInvite}){
     {choices.map(o=><option key={o.user_id} value={o.user_id}>{fullName(o)}{o.operator_id} · {o.email}</option>)}
    </select></label>
    {review&&account?<div className="flow">
-    <strong><bdi>{account.operator_id} · {account.email}</bdi></strong>
+    <strong tabIndex={-1} ref={focusAccountHeading}><bdi>{account.operator_id} · {account.email}</bdi></strong>
     <div className="row">
      <button type="button" className="btn primary" disabled={busy} onClick={()=>{setReview(false);void onInvite(account.user_id);}}>{tx('Confirmer l’invitation administrateur')}</button>
      <button type="button" className="btn secondary" disabled={busy} onClick={()=>setReview(false)}>{tx('Annuler')}</button>
@@ -108,6 +118,8 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
  const [email,setEmail]=useState(''),[role,setRole]=useState(initialView==='carrier'?'carrier':'agency'),[site,setSite]=useState(initialView==='carrier'?(originSiteId||''):''),[number,setNumber]=useState('');
  const [siteLabel,setSiteLabel]=useState(''),[siteKind,setSiteKind]=useState(initialView==='sites'?'depot':'both');
  const [adminEmail,setAdminEmail]=useState(''),[edit,setEdit]=useState(null),[dual,setDual]=useState(null);
+ const [adminInviteTarget,setAdminInviteTarget]=useState('');
+ const [showInvite,setShowInvite]=useState(false);
  const [officeAction,setOfficeAction]=useState(null),[officeError,setOfficeError]=useState('');
  const [secret,setSecret]=useState(null),[confirm,setConfirm]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const tata=admin?.role==='tata_admin', technical=admin?.role==='dev_admin';
@@ -118,8 +130,18 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
  let nextNumber=1;
  while(used.has(prefixes[role]+'-'+String(nextNumber).padStart(4,'0')))nextNumber++;
  const suggested=String(nextNumber).padStart(4,'0');
+ function operatorEditChanged(account){
+  return edit?.id===account.user_id&&(
+   (edit.first_name??'')!==(account.first_name??'')||(edit.last_name??'')!==(account.last_name??'')||
+   edit.role!==account.role||edit.site!==account.site_id||edit.active!==account.active||edit.number!==account.operator_id.split('-')[1]
+  );
+ }
+ function openAdminInvite(account){
+  if(!technical||busy||operatorEditChanged(account)||!canInviteExistingAdmin(account,team?.admin_invites))return;
+  setSecret(null);choose('security');setAdminInviteTarget(account.user_id);
+ }
  function choose(next){
-  setView(next);setNotice('');setPerson({});setEmail('');setAdminEmail('');setOwnerName({});setError('');setConfirm(null);setEdit(null);setDual(null);setOfficeAction(null);setOfficeError('');
+  setView(next);setAdminInviteTarget('');setShowInvite(false);setNotice('');setPerson({});setEmail('');setAdminEmail('');setOwnerName({});setError('');setConfirm(null);setEdit(null);setDual(null);setOfficeAction(null);setOfficeError('');
   if(next==='carrier'||next==='people'){
    setRole(next==='carrier'?'carrier':'agency');
    setSite(next==='carrier'?(originSiteId||''):'');setNumber('');
@@ -166,7 +188,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
   if(!technical)return;
   setSecret(null);
   await perform(async()=>{
-   const account=team?.operators?.find(o=>o.user_id===userId&&o.active&&!o.protected&&typeof o.email==='string'&&o.email.trim());
+   const account=team?.operators?.find(o=>o.user_id===userId&&canInviteExistingAdmin(o,team?.admin_invites));
    if(!account)throw new Error('Le compte choisi n’est plus disponible. Actualisez la liste.');
    const email=account.email.trim();
    const named=typeof account.first_name==='string'&&account.first_name.trim()&&typeof account.last_name==='string'&&account.last_name.trim();
@@ -311,11 +333,10 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    </>}
    {(view==='carrier'||view==='people')&&<>
    <div className="cp-account-actions">
-    <button className="btn primary cp-gest-action" type="button" onClick={()=>document.getElementById('cp-create-account')?.focus()}><UserPlus size={18} aria-hidden="true"/>{tx('Ajouter un compte')}</button>
-    {technical&&<ActionIcon icon={ShieldCheck} label={tx('Droits administrateur')} onClick={()=>choose('security')}>{tx('Droits administrateur')}</ActionIcon>}
+    <button className="btn primary cp-gest-action" type="button" aria-expanded={showInvite} aria-controls="cp-invite-form" onClick={()=>{if(showInvite)document.getElementById('cp-create-account')?.focus();else setShowInvite(true);}}><UserPlus size={18} aria-hidden="true"/>{tx('Ajouter un compte')}</button>
    </div>
-   <form className="flow cp-account-form" onSubmit={invite}>
-    <h3 id="cp-create-account" tabIndex={-1}>{view==='carrier'?tx("Inviter un conducteur"):tx("Créer un accès utilisateur")}</h3>
+   {showInvite&&<form id="cp-invite-form" className="flow cp-account-form" onSubmit={invite}>
+    <h3 id="cp-create-account" tabIndex={-1} ref={focusAccountHeading}>{view==='carrier'?tx("Inviter un conducteur"):tx("Créer un accès utilisateur")}</h3>
     <details className="cp-gest-help"><summary>{tx("Comment activer un accès ?")}</summary><p>{tx("Après avoir créé l’invitation, partagez le lien ci-dessous. La personne se connecte avec l’adresse renseignée. Si elle n’a pas encore de compte, elle s’inscrit et confirme son adresse. Aucun e-mail d’invitation n’est envoyé.")}</p></details>
     <label className="field">{tx("Lien commun à toute l’équipe")}<input readOnly dir="ltr" value={teamLink} onFocus={e=>e.target.select()}/></label>
     <AccountName value={person} onChange={setPerson}/>
@@ -329,10 +350,10 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
      <label className="field"><span>{tx("Numéro de matricule")+' '}{prefixes[role]}-</span><input value={number} onChange={e=>setNumber(e.target.value)} inputMode="numeric" pattern="[0-9]{4,8}" maxLength={8} placeholder={suggested}/></label>
     </details>
     <button className="btn primary" disabled={busy||!activeSites.length}>{tx("Créer l’invitation")}</button>
-   </form>
+   </form>}
    </>}
    {view==='security'&&technical&&<>
-    <ExistingAdminInvite operators={team.operators??[]} invites={team.admin_invites??[]} busy={busy} onInvite={inviteExistingAdmin}/>
+    <ExistingAdminInvite key={adminInviteTarget||'manual'} initialAccountId={adminInviteTarget} operators={team.operators??[]} invites={team.admin_invites??[]} busy={busy} onInvite={inviteExistingAdmin}/>
     <form className="flow" onSubmit={inviteAdmin}>
      <h3>{tx("Inviter sans compte d’équipe")}</h3>
      <p>{tx("Cette personne pourra gérer les bureaux et les opérateurs, mais ne pourra pas nommer de propriétaire ni vous retirer l’accès. Aucun e-mail n’est envoyé automatiquement.")}</p>
@@ -353,14 +374,26 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    <h3>{view==='carrier'?tx("Comptes conducteurs enregistrés"):tx("Comptes opérateurs")}</h3>
    {view==='carrier'&&activeInvites.some(i=>i.role==='carrier')&&<p>{tx("Invitation en attente : le conducteur doit se connecter avec son adresse confirmée avant de pouvoir être associé à une fiche pour les scans.")}</p>}
    {!(team.operators??[]).some(a=>view!=='carrier'||a.role==='carrier')?<p>{view==='carrier'?tx("Aucun compte conducteur enregistré."):tx("Aucun compte opérateur.")}</p>:<ul className="records">
-    {team.operators.filter(a=>view!=='carrier'||a.role==='carrier').map(a=><li className="record cp-account-record" key={a.user_id}><span>{fullName(a)}{a.operator_id} · {tx(roles[a.role])} · {siteName(a.site_id)} · {tx(a.active?'Actif':'Inactif')}{a.email?' · '+a.email:''}</span>
+    {team.operators.filter(a=>view!=='carrier'||a.role==='carrier').map(a=><li className="record cp-account-record cp-person-card" key={a.user_id}>
+     <div className="cp-person-line">
+      <span className="cp-person-avatar" aria-hidden="true"><UserRound size={20}/></span>
+      <span className="cp-person-copy"><strong dir="auto">{[a.first_name,a.last_name].filter(Boolean).join(' ')||a.operator_id}</strong>
+       <small><bdi>{a.operator_id}</bdi> · {tx(roles[a.role])} · {siteName(a.site_id)}</small>
+       {a.email&&<small dir="ltr">{a.email}</small>}
+      </span>
+      <span className={'cp-person-state'+(a.active?' is-active':'')}>{tx(a.active?'Actif':'Inactif')}</span>
+     </div>
       {!a.protected&&<div className="cp-account-actions">
       <ActionIcon icon={Pencil} label={tx("Modifier l’affectation")} disabled={busy} onClick={()=>setEdit({id:a.user_id,first_name:a.first_name,last_name:a.last_name,role:a.role,site:a.site_id,active:a.active,number:a.operator_id.split('-')[1]})}/>
       {a.active&&<ActionIcon icon={UserX} label={tx("Retirer l’accès")} disabled={busy} onClick={()=>setConfirm({type:'account',id:a.user_id,label:a.operator_id})}/>}
+      {edit?.id!==a.user_id&&technical&&canInviteExistingAdmin(a,team?.admin_invites)&&<ActionIcon icon={ShieldCheck} label={tx('Préparer l’invitation administrateur')} disabled={busy} onClick={()=>openAdminInvite(a)}>{tx('Droits administrateur')}</ActionIcon>}
       </div>}
    {edit?.id===a.user_id&&<form className="flow cp-account-form" onSubmit={saveOperator}>
     <h4 tabIndex={-1} ref={focusAccountHeading}>{tx("Modifier l’affectation")}</h4>
-    <p>{tx("Cette fonction concerne le travail au bureau ou le scan. Elle ne donne pas de droits administrateur.")}</p>
+    {technical&&canInviteExistingAdmin(a,team?.admin_invites)&&<div className="cp-person-permissions">
+     <ActionIcon icon={ShieldCheck} label={tx('Préparer l’invitation administrateur')} disabled={busy||operatorEditChanged(a)} onClick={()=>openAdminInvite(a)}>{tx('Droits administrateur')}</ActionIcon>
+     {operatorEditChanged(a)&&<small>{tx('Enregistrez ou annulez vos modifications pour ouvrir les droits admin.')}</small>}
+    </div>}
     <AccountName value={edit} onChange={setEdit}/>
     <AccountRole value={edit.role} onChange={next=>setEdit({...edit,role:next,site:''})}/>
     <label className="field"><span>{tx("Bureau")}</span><select value={edit.site} required onChange={e=>setEdit({...edit,site:e.target.value})}>

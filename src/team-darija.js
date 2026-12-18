@@ -600,5 +600,8 @@ export const darija = Object.freeze({
  "La gestion du retrait des bureaux n’est pas encore disponible.": "تحييد المكاتب باقي ما متاحش.",
  "Le changement du bureau n’a pas été confirmé.": "التبديل ديال المكتب ما تأكّدش.",
  "À propos du carnet": "على دفتر الزبناء",
- "Fiche et compte": "البطاقة والحساب"
+ "Fiche et compte": "البطاقة والحساب",
+ "Préparer l’invitation administrateur": "وجّد دعوة التسيير",
+ "Scan": "السكان",
+ "Enregistrez ou annulez vos modifications pour ouvrir les droits admin.": "سجّل ولا لغي التغييرات باش تفتح صلاحيات التسيير."
 });

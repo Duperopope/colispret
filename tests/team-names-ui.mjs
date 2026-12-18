@@ -42,7 +42,7 @@ try{
  assert.equal(await p.locator('#cp-create-account').evaluate(el=>el===document.activeElement),true);
  await field('Nom').fill('El Exemple');await field('Prénom').fill('Ali');await field('Adresse e-mail').fill('ali@example.invalid');
  await p.getByRole('combobox',{name:'Agence de rattachement'}).selectOption('site');await btn('Créer l’invitation').click();
- await p.getByText(/Ali El Exemple · TR-0001/).waitFor();
+ await p.locator('.cp-person-card').filter({hasText:'TR-0001'}).getByText('Ali El Exemple',{exact:true}).waitFor();
  await p.getByText(/Accès préparé pour ali@example.invalid/).waitFor();
  assert(await p.getByRole('link',{name:'Ouvrir le lien à partager'}).isVisible());
  assert.equal(await field("Lien commun à toute l’équipe").inputValue(),"https://duperopope.github.io/colispret/#equipe");
@@ -60,7 +60,7 @@ try{
 
  assert.equal(await edit.getByLabel('Nom',{exact:true}).inputValue(),'El Exemple');
  await edit.getByLabel('Prénom',{exact:true}).fill('Amir');await btn('Enregistrer').click();
- await p.getByText(/Amir El Exemple · TR-0001/).waitFor();
+ await p.locator('.cp-person-card').filter({hasText:'TR-0001'}).getByText('Amir El Exemple',{exact:true}).waitFor();
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.deepEqual(errors,[]);
  console.log('Comptes : invitation nominative et modification sur mobile vérifiées.');

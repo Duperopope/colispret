@@ -39,10 +39,29 @@ try{
   await button('Se connecter').click();await button('Comptes et accès').waitFor();
  }
  await page.goto(base+'#equipe');await signIn();
- await button('Comptes et accès').click();await button('Droits admin').click();
+ await button('Comptes et accès').click();await button('Équipe').click();
+ const operatorCard=page.locator('.cp-person-card').filter({hasText:'TG-9902'});
+ assert.equal(await page.locator('.cp-person-card').filter({hasText:'TG-9903'}).getByRole('button',{name:'Préparer l’invitation administrateur'}).count(),0);
+ await operatorCard.getByRole('button',{name:'Modifier l’affectation'}).click();
+ const form=operatorCard.locator('form');
+ const shortcut=form.getByRole('button',{name:'Préparer l’invitation administrateur'});
+ assert.equal(await form.getByRole('radio',{name:'Employé au départ'}).count(),1);
+ assert.equal(await form.getByRole('radio',{name:'Conducteur (compte de scan)'}).count(),1);
+ assert.equal(await form.getByRole('radio',{name:'Employé à l’arrivée'}).count(),1);
+ const roleBoxes=await form.locator('.cp-account-role').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return [r.y,r.width,r.height]}));
+ assert(roleBoxes.every(([y,w,h])=>y===roleBoxes[0][0]&&w>=44&&h>=44));
+ if(process.env.CP_ADMIN_PREVIEW){await shortcut.scrollIntoViewIfNeeded();await page.screenshot({path:process.env.CP_ADMIN_PREVIEW,scale:'css'});}
+
+ await form.getByLabel('Prénom',{exact:true}).fill('Modification non enregistrée');
+ assert(await shortcut.isDisabled(),'Ne pas perdre une saisie pour ouvrir les droits');
+ await form.getByLabel('Prénom',{exact:true}).fill(operator.first_name);
+ await shortcut.click();
  const option=page.getByLabel('Compte d’équipe existant');
- await option.selectOption(operator.user_id);
+ assert.equal(await option.inputValue(),operator.user_id);
  assert.equal(await option.locator('option[value=inactive]').count(),0);
+ await button('Confirmer l’invitation administrateur').waitFor();
+ assert.deepEqual(calls,[],'Le raccourci ne fait aucune écriture');
+ await button('Annuler').click();assert.deepEqual(calls,[]);
  await button('Préparer l’invitation').click();
  assert.deepEqual(calls,[]);
  await button('Annuler').click();assert.deepEqual(calls,[]);
@@ -56,6 +75,8 @@ try{
  await page.getByRole('heading',{name:'Administration',exact:true}).waitFor();
  assert.equal(await button('Droits admin').count(),0);
  assert.equal(await page.getByLabel('Compte d’équipe existant').count(),0);
+ await button('Équipe').click();
+ assert.equal(await button('Préparer l’invitation administrateur').count(),0);
  assert.deepEqual(errors,[]);
  console.log('Attribution admin depuis un compte actif : aperçu sans écriture, code seulement après confirmation, propriétaire seul.');
 }finally{await browser.close();}

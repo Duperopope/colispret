@@ -1,3 +1,4 @@
+import './team-polish.css';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ArrowLeft} from 'lucide-react';
@@ -85,7 +86,7 @@ function App(){
   <header className="tg-header tg-team-header" dir={dir}><div className="tg-inner tg-header-line">
    <PublicBrand onNavigate={goHome}/>
    <div className="tg-header-actions"><LanguageSwitch/>
-   <a className="tg-login" href={APP} onClick={goHome}><ArrowLeft size={18} aria-hidden="true"/>{t.back}</a></div>
+   <a className="tg-login" href={APP} onClick={goHome} aria-label={t.back} title={t.back}><ArrowLeft size={18} aria-hidden="true"/><span>{t.back}</span></a></div>
   </div></header>
   <main className="main tg-team" id="contenu" lang={language==='ary'?'ary-MA':'fr'} dir={dir}><Connected navigationRef={teamNavigation} mobileDock={mobileDock}/></main>
   <div ref={setMobileDock} className="cp-mobile-dock" dir={dir} lang={language==='ary'?'ary-MA':'fr'}/>
