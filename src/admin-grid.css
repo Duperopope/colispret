@@ -1,0 +1,54 @@
+/* Administration only: all destinations are visible, with or without a mouse. */
+#root [data-team-admin] .cp-admin-nav-grid{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,8.6rem),1fr));
+ gap:.45rem;
+ overflow:visible;
+ scroll-snap-type:none;
+ overscroll-behavior-inline:auto;
+ padding:2px 2px .65rem;
+ min-width:0;
+}
+#root [data-team-admin] .cp-admin-nav-grid .btn{
+ display:flex;
+ justify-content:flex-start;
+ align-items:center;
+ gap:.45rem;
+ min-height:48px;
+ min-width:0;
+ width:100%;
+ padding:.45rem .55rem;
+ text-align:start;
+ white-space:normal;
+ overflow-wrap:anywhere;
+ line-height:1.24;
+ scroll-snap-align:none;
+}
+[data-team-admin] .cp-admin-overview{display:grid;min-width:0;gap:.8rem}
+#root [data-team-admin] .cp-admin-overview .cp-admin-shortcuts{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;
+}
+#root [data-team-admin] .cp-admin-overview .cp-admin-shortcuts .btn{
+ justify-content:flex-start;min-width:0;text-align:start;padding:.55rem .65rem;overflow-wrap:anywhere;white-space:normal;
+}
+[data-team-admin] .cp-admin-summary{
+ margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ border-block:1px solid #d7e2dd;
+}
+[data-team-admin] .cp-admin-summary>div{
+ display:flex;flex-direction:column-reverse;justify-content:flex-end;align-items:flex-start;gap:.22rem;
+ min-width:0;padding:.6rem .65rem;
+}
+[data-team-admin] .cp-admin-summary>div+div{border-inline-start:1px solid #d7e2dd}
+[data-team-admin] .cp-admin-summary dt{font-size:.77rem;line-height:1.27;color:#405b59;overflow-wrap:anywhere}
+[data-team-admin] .cp-admin-summary dd{margin:0;font-size:1.22rem;font-weight:720;line-height:1.13;color:#163d38;font-variant-numeric:tabular-nums}
+@media(max-width:470px){
+ #root [data-team-admin] .cp-admin-nav-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #root [data-team-admin] .cp-admin-nav-grid>.btn:last-child:nth-child(odd){grid-column:1/-1}
+}
+/* Each icon keeps its size; the longer French labels may use two lines. */
+#root [data-team-admin] .cp-admin-nav-grid .btn>span{
+ min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2
+}
+#root [data-team-admin] .cp-admin-nav-grid .btn>svg,
+#root [data-team-admin] .cp-admin-shortcuts .btn>svg{flex:none}

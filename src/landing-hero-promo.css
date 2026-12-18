@@ -1,0 +1,59 @@
+/* Only the editorial hero changes: the fused film and tracking stay independent. */
+.tg-visual .tg-intro{
+ position:relative;
+ isolation:isolate;
+}
+.tg-visual .tg-intro::before{
+ content:"";
+ position:absolute;
+ z-index:-1;
+ pointer-events:none;
+ inset:-3.5rem -1.5rem -2.75rem;
+ background:radial-gradient(ellipse at 38% 48%,#e0a75714 0%,transparent 65%);
+}
+.tg-visual[dir=rtl] .tg-intro::before{
+ background:radial-gradient(ellipse at 62% 48%,#e0a75714 0%,transparent 65%);
+}
+#root .tg-visual .tg-hero .tg-intro h1{margin-block-end:clamp(.65rem,1.9vw,1.15rem)}
+.tg-visual .tg-hero-lead{
+ display:flex;
+ align-items:center;
+ gap:.55rem;
+ margin:0;
+ color:#f4e9d3;
+ font-size:clamp(.91rem,1.45vw,1.14rem);
+ line-height:1.42;
+}
+#root .tg-visual .tg-parcel-trail{
+ flex:none;
+ width:2.05em;
+ height:1.25em;
+ color:#fac979;
+}
+.tg-visual[dir=rtl] .tg-parcel-trail{transform:scaleX(-1)}
+.tg-visual .tg-departure{margin-block-start:clamp(.55rem,1.5vw,.9rem)}
+.tg-visual .tg-departure strong{
+ display:inline-flex;
+ align-items:center;
+ gap:.45rem;
+}
+.tg-visual .tg-departure strong::before{
+ content:"";
+ flex:0 0 auto;
+ inline-size:.33em;
+ block-size:.33em;
+ border-radius:50%;
+ background:#f5ca7a;
+}
+#root .tg-visual .tg-track-trigger{
+ border-color:#eed6a572;
+}
+@media(max-width:760px){
+ .tg-visual .tg-intro::before{inset:-1.1rem -.45rem -1rem}
+ #root .tg-visual .tg-hero .tg-intro h1{margin-block-end:.45rem}
+ .tg-visual .tg-hero-lead{font-size:clamp(.84rem,3.8vw,1.02rem)}
+ .tg-visual .tg-departure{margin-block-start:.42rem}
+}
+@media (min-width:761px) and (max-width:1200px) and (orientation:portrait) and (hover:none) and (any-pointer:coarse){
+ .tg-visual .tg-hero-lead{font-size:.92em}
+}

@@ -1,3 +1,4 @@
+import {DeclarationRegister,ParcelDeclaration} from './Declarations.jsx';
 import {ArrowLeft,ChevronRight,FileText,Link2,PackagePlus,QrCode,Tag,Truck} from 'lucide-react';
 import {useTeamText} from './TeamLanguage';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
@@ -23,7 +24,7 @@ import {usePublicLanguage} from './PublicLanguage.jsx';
 import './connected.css';
 
 const names={agency:'Agence',carrier:'Transporteur',depot:'Point de dépôt'};
-const panelTitles={contacts:'Carnet clients',cities:'Couleurs de tri',offices:'Coordonnées des bureaux',admin:'Comptes d’accès',transport:'Transport et véhicules', 'proof-demo':'Preuve de remise fictive'};
+const panelTitles={declarations:'Registre des objets à signaler',contacts:'Carnet clients',cities:'Couleurs de tri',offices:'Coordonnées des bureaux',admin:'Comptes d’accès',transport:'Transport et véhicules', 'proof-demo':'Preuve de remise fictive'};
 const roleHeadings={agency:'Suivi des expéditions',carrier:'Colis à transporter',depot:'Réception des colis'};
 const actions={received:'Confirmer la réception',labelled:'Confirmer l’étiquetage',stored:'Confirmer le stockage',collected:'Confirmer l’enlèvement',transit:'Confirmer le départ vers la destination',depot:'Confirmer l’arrivée au dépôt',delivered:'Confirmer la remise'};
 const scanActions={stored:'Scanner pour le stockage',collected:'Scanner pour l’enlèvement',depot:'Scanner pour la réception au dépôt'};
@@ -40,6 +41,7 @@ const streetFields={name:'Nom',address:'Adresse',city:'Ville',postalCode:'Code p
 const parcelId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 function allowedPanel(view,actor,admin){
  switch(view){
+  case 'declarations':return Boolean(admin)||actor?.role==='agency';
   case 'contacts':return actor?.role==='agency';
   case 'my-access':return Boolean(actor&&!admin);
   case 'cities':case 'transport':return Boolean(admin)||actor?.role==='agency';
@@ -188,6 +190,7 @@ function ParcelDetail({parcel,actor,busy,deleteDraft,advance,scannedId,startScan
    </div>
   </Dialog>}
 
+  {actor.role==='agency'&&['received','labelled','stored'].includes(parcel.status)&&<ParcelDeclaration key={parcel.id} parcelId={parcel.id}/>}
   {!!events.length&&<details><summary>{tx("Historique des passages")}</summary><ol>{events.map(e=><li key={e.status}>
    {tx(statuses[e.status])} · <bdi dir="ltr">{e.actorId}</bdi> · <time dateTime={e.at}>{dateFormat.format(new Date(e.at))}</time>{e.scannedId&&' '+tx('· QR lu')}
    {e.location&&' · '+e.location}</li>)}</ol></details>}
@@ -204,7 +207,9 @@ export function Connected({navigationRef,mobileDock}) {
  const elevated=session?.aal==='aal2';
  const awaitingCode=Boolean(session?.mfaFactors?.length&&!elevated);
  const [error,setError]=useState(''),[busy,setBusy]=useState(cloudConfigured),[selected,select]=useState(null);
- const [scanHelp,setScanHelp]=useState(false);
+ const [scanHelp,setScanHelp]=useState(false),[lastScannedId,setLastScannedId]=useState(null);
+ const scanRequest=useRef(0);
+ useEffect(()=>()=>{scanRequest.current++;},[]);
  const [scan,setScan]=useState(false),[scanError,setScanError]=useState(''),[scanAttempt,setScanAttempt]=useState(0),[scanProof,setScanProof]=useState(null);
  const [options,setOptions]=useState(null),[print,setPrint]=useState(null);
  const [adminStart,setAdminStart]=useState(null),[createDirty,setCreateDirty]=useState(false);
@@ -222,7 +227,7 @@ export function Connected({navigationRef,mobileDock}) {
   if(print){setPrint(null);return true;}
   if(assignment){setAssignment(null);return true;}
   if(parcelVehicle){setParcelVehicle(null);return true;}
-  if(scan){setScan(false);setScanError('');return true;}
+  if(scan){closeScan();return true;}
   if(leave){setLeave(null);return true;}
   if(!subpage)return false;
   guard(()=>{
@@ -277,7 +282,7 @@ export function Connected({navigationRef,mobileDock}) {
  function guard(next){if(options&&createDirty){setLeave(()=>next);return;}next();}
  function clearCreate(){setOptions(null);setCreateDirty(false);}
  async function logOut(){
-  setRows([]);setExtraParcel(null);setCursor(null);setActor(null);setAdmin(null);setColors({});setPanel(null);setScan(false);clearCreate();setPrint(null);select(null);setScanProof(null);setSession(null);await signOut();
+  setRows([]);setExtraParcel(null);setCursor(null);setActor(null);setAdmin(null);setColors({});setPanel(null);closeScan();setLastScannedId(null);clearCreate();setPrint(null);select(null);setScanProof(null);setSession(null);await signOut();
  }
  async function startParcel(){
   setOptions(await cloudRPC('cp_dispatch_options'));setCreateDirty(false);setPanel(null);setAdminStart(null);setReturnParcel(null);
@@ -323,7 +328,7 @@ export function Connected({navigationRef,mobileDock}) {
  async function perform(task,{clearRows=false}={}) {
   setBusy(true);setError('');
   try{await task();}catch(e){
-   if(e?.status===401){setSession(null);setActor(null);setRows([]);setExtraParcel(null);setCursor(null);setOptions(null);setScan(false);select(null);setScanProof(null);setAdmin(null);setColors({});setPanel(null);}
+   if(e?.status===401){setSession(null);setActor(null);setRows([]);setExtraParcel(null);setCursor(null);setOptions(null);closeScan();setLastScannedId(null);select(null);setScanProof(null);setAdmin(null);setColors({});setPanel(null);}
    else if(clearRows)setRows([]);setError(showError(e));
   }
   finally{setBusy(false);}
@@ -377,7 +382,7 @@ export function Connected({navigationRef,mobileDock}) {
    if(dispatch)setOptions(dispatch);
   }else if(panel&&!allowedPanel(panel,id,privileged))setPanel(null);
  }
- function openPanel(name){setAdminStart(null);setReturnParcel(null);setReturnTransportProfile(null);setTransportCarry(null);setAdminSite(null);setPanel(name);clearCreate();select(null);setScanProof(null);setError('');}
+ function openPanel(name){setAdminStart(null);setReturnParcel(null);setReturnTransportProfile(null);setTransportCarry(null);setAdminSite(null);setPanel(name);clearCreate();select(null);setLastScannedId(null);setScanProof(null);setError('');}
  function openSetup(view){openPanel(view==='transport'?'transport':'admin');setAdminStart(view);}
  function openTransportFromParcel(parcel){openPanel('transport');setReturnParcel(parcel.id);setReturnTransportProfile(parcel.transport?.profile_id||null);}
  async function chooseParcelVehicle(parcel){
@@ -416,16 +421,29 @@ export function Connected({navigationRef,mobileDock}) {
   setRows(current=>[...current,...page.parcels.filter(item=>!current.some(old=>old.id===item.id))]);setCursor(page.next_cursor);
  }
  const parcel=(extraParcel?.id===selected?extraParcel:null)||rows.find(p=>p.id===selected);
- function beginScan(requiredId=null){setScanHelp(false);setScanProof(null);setScanError('');setScanAttempt(k=>k+1);setScan({requiredId});}
+ function closeScan(){scanRequest.current++;setScan(false);setScanHelp(false);setScanError('');}
+ function beginScan(requiredId=null,previousId=null){
+  scanRequest.current++;
+  setScanHelp(false);setScanProof(null);setScanError('');setScanAttempt(k=>k+1);setScan({requiredId,previousId});
+ }
  async function scanParcel(code,id){
   if(!id)return;
   if(scan?.requiredId&&scan.requiredId!==id){setScanError('Le QR ne correspond pas au colis sélectionné.');setScanAttempt(k=>k+1);return;}
+  if(scan?.previousId===id){setScanError('Ce colis vient d’être scanné. Présentez le QR d’un autre colis.');setScanAttempt(k=>k+1);return;}
+  const request=scanRequest.current;
   try{
    const found=await cloudRPC('cp_get_parcel',{p_id:id});
+   if(request!==scanRequest.current)return;
    if(!found){setScanError('Ce QR ne correspond à aucun colis auquel vous avez accès.');setScanAttempt(k=>k+1);return;}
    const next=scanStages[found.status];
-   setExtraParcel(found);select(found.id);setScanProof(next&&roleForStage(next)===actor.role?{id,status:found.status,expires:Date.now()+120000}:null);setScan(false);
-  }catch(e){if(e.status===401){setSession(null);setActor(null);setAdmin(null);setRows([]);setExtraParcel(null);setScan(false);}setScanError(showError(e));setError(showError(e));setScanAttempt(k=>k+1);}
+   setExtraParcel(found);select(found.id);setLastScannedId(found.id);
+   setScanProof(next&&roleForStage(next)===actor.role?{id,status:found.status,expires:Date.now()+120000}:null);
+   closeScan();
+  }catch(e){
+   if(request!==scanRequest.current)return;
+   if(e.status===401){setSession(null);setActor(null);setAdmin(null);setRows([]);setExtraParcel(null);setLastScannedId(null);closeScan();setError(showError(e));return;}
+   setScanError(showError(e));setError(showError(e));setScanAttempt(k=>k+1);
+  }
  }
  if(awaitingCode)return <section className="cp-connected body flow" aria-label={tx("Connexion à l’espace équipe")}>
   <header className="cp-team-head"><div><p className="cp-team-kicker">{tx("TATA GOLDEN · TRANSPORT FRANCE ↔ MAROC")}</p><h1>{tx("Vérifier la connexion")}</h1></div></header>
@@ -494,6 +512,9 @@ export function Connected({navigationRef,mobileDock}) {
    {panel==='offices'&&(admin||actor)&&(admin&&!elevated?<AdminMfa onVerified={()=>setSession(getCloudSession())}/>:<OfficeProfiles admin={Boolean(admin&&elevated)} onClose={()=>openPanel(null)}/>)}
    {panel==='transport'&&(admin||actor?.role==='agency')&&(admin&&!elevated?<AdminMfa onVerified={()=>setSession(getCloudSession())}/>:<TransportProfiles actor={actor} admin={admin} canEdit={Boolean(admin&&elevated)} originSiteId={adminSite||actor?.site_id} returnToParcel={adminStart==='transport'||Boolean(returnParcel)} returnToExisting={Boolean(returnParcel)} initialProfileId={returnTransportProfile}
     onClose={()=>perform(backFromTransport)} onManageAccounts={admin&&elevated?siteId=>{setAdminSite(siteId);setTransportCarry(adminStart);setPanel('admin');setAdminStart('carrier');clearCreate();}:undefined}/>)}
+   {panel==='declarations'&&(actor?.role==='agency'||(admin&&elevated))&&<DeclarationRegister agencySiteId={actor?.role==='agency'?actor.site_id:null} onClose={()=>openPanel(null)}/>}
+   {panel==='declarations'&&admin&&!elevated&&actor?.role!=='agency'&&<AdminMfa onVerified={()=>setSession(getCloudSession())}/>}
+   {!panel&&!actor&&admin&&elevated&&<button type="button" className="btn secondary" onClick={()=>openPanel('declarations')}>{tx('Registre des objets à signaler')}</button>}
    {panel==='contacts'&&actor?.role==='agency'&&<ContactBook onClose={()=>openPanel(null)}/>}
    {panel==='proof-demo'&&actor?.role==='depot'&&<IdentityProofDemo/>}
    {panel==='cities'&&(admin||actor?.role==='agency')&&<CitySettings colors={colors}
@@ -506,7 +527,10 @@ export function Connected({navigationRef,mobileDock}) {
     const created=await cloudRPC('cp_create_profile_parcel',args);clearCreate();
     await refresh();if(created?.id){select(created.id);setExtraParcel(created);}
    },{clearRows:true})}/>:parcel?<>
-    <button className="btn secondary" disabled={busy} onClick={()=>{select(null);setScanProof(null);setError('')}}><ArrowLeft size={17} aria-hidden="true" className="cp-op-back"/>{tx("Tous les colis")}</button>
+    <div className="row">
+     <button className="btn secondary" disabled={busy} onClick={()=>{select(null);setLastScannedId(null);setScanProof(null);setError('')}}><ArrowLeft size={17} aria-hidden="true" className="cp-op-back"/>{tx("Tous les colis")}</button>
+     {lastScannedId===parcel.id&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>beginScan(null,parcel.id)}><QrCode size={17} aria-hidden="true"/>{tx("Scanner un autre colis")}</button>}
+    </div>
     <ParcelDetail {...{actor,parcel,busy,scannedId:scanProof?.status===parcel.status?scanProof.id:null,print:setPrint}}
      deleteDraft={admin&&elevated&&actor.role==='agency'&&parcel.status==='draft'&&parcel.tracking_number&&!parcel.events?.length?()=>perform(async()=>{
       setNotice('');
@@ -537,9 +561,10 @@ export function Connected({navigationRef,mobileDock}) {
      {actor.role==='agency'?
       <button className="btn primary cp-new-parcel" disabled={busy} onClick={()=>perform(startParcel)}><PackagePlus size={19} aria-hidden="true"/>{tx("Créer un colis")}</button>:
       <button className="btn primary cp-new-parcel" disabled={busy} onClick={onScan}><QrCode size={19} aria-hidden="true"/>{tx('Scanner un colis')}</button>}
+     {actor.role==='agency'&&<button type="button" className="btn secondary" disabled={busy} aria-label={tx('Registre des objets à signaler')} onClick={()=>openPanel('declarations')}><FileText size={17} aria-hidden="true"/>{tx('Objets à signaler')}</button>}
      </div>
     </div>
-    {rows.length?<ul className="records cp-parcel-list">{rows.map(p=><li key={p.id}><button className="record cp-parcel-row" disabled={busy} onClick={()=>{setExtraParcel(null);select(p.id);setScanProof(null);setError('')}}>
+    {rows.length?<ul className="records cp-parcel-list">{rows.map(p=><li key={p.id}><button className="record cp-parcel-row" disabled={busy} onClick={()=>{setExtraParcel(null);select(p.id);setLastScannedId(null);setScanProof(null);setError('')}}>
      <span className="cp-parcel-copy"><strong dir="auto">{p.data.recipient?.city||tx('Colis')}</strong><bdi className="cp-parcel-reference">{labelOf(p)}</bdi></span>
      {statusLabel(p.status,tx)}<ChevronRight size={18} aria-hidden="true" className="cp-op-chevron"/></button></li>)}</ul>:
      !busy&&!error&&<div className="cp-team-empty"><strong>{actor.role==='agency'?tx("Aucun envoi dans ce bureau"):tx("Aucun colis affecté")}</strong><p>{actor.role==='agency'?tx("Les envois apparaîtront ici au fur et à mesure."):tx("Actualisez la liste après un passage à l’étape précédente.")}</p></div>}
@@ -570,7 +595,7 @@ export function Connected({navigationRef,mobileDock}) {
     <button type="button" className="btn secondary" onClick={()=>{const pending=leave;setLeave(null);pending();}}>{tx("Quitter sans enregistrer")}</button></div>
   </div></Dialog>}
   {scan&&scanHelp&&<TeamTutorialDialog topic="scan" close={()=>setScanHelp(false)}/>}
-  {scan&&!scanHelp&&<Dialog title={tx("Scanner un colis partagé")} close={()=>setScan(false)}><div className="body">
+  {scan&&!scanHelp&&<Dialog title={tx(scan.previousId?"Scanner un autre colis":"Scanner un colis partagé")} close={closeScan}><div className="body">
    <div className="row"><TeamTutorial topic="scan" onOpen={()=>setScanHelp(true)}/></div>
    {scanError&&<p role="alert">{tx(scanError)}</p>}
    <Scanner key={scanAttempt} onRead={scanParcel} connected/>

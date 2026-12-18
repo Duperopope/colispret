@@ -1,0 +1,14 @@
+{
+  "scan": [
+    ["On vise le code sur l’étiquette avec la caméra. On peut aussi utiliser une photo.", "كنوجّهو الكاميرا للكود اللي فالإيتيكيت. نقدرو حتى نستعملو تصويرة."],
+    ["Quand le colis s’affiche, on vérifie que c’est le bon et on regarde l’étape proposée.", "ملي كيبان الكولي، كنتأكدو باللي هو هادا، وكنشوفو المرحلة اللي بانت."],
+    ["Lire le code ne change rien au suivi. C’est quand on confirme que l’étape est enregistrée.", "غير قراية الكود ما كتبدّل والو. ملي كنأكدو، كتسجّل المرحلة."],
+    ["Pour passer au suivant, on choisit Scanner un autre colis.", "باش ندوزو للي من بعد، كنختارو نقراو الكود ديال كولي آخر."]
+  ],
+  "declarations": [
+    ["Dans Colis, ouvrez le registre des objets à signaler.", "فالكوليات، حلّ السجل ديال الحوايج اللي خاصك تبلّغ عليها."],
+    ["On note seulement les objets à signaler. Même sans colis, on peut ajouter le nom de l’objet et la quantité.", "كنكتبو غير الحوايج اللي خاصنا نبلّغو عليها. حتى بلا كولي، كنكتبو شنو هي الحاجة وشحال منها."],
+    ["Pour le relevé, choisissez le bureau et la semaine. L’heure locale du bureau est utilisée automatiquement.", "باش توجد اللائحة، اختار المكتب والسيمانة. التوقيت على حساب المكتب، ما خاصك تبدّل والو."],
+    ["Vérifiez la liste, puis imprimez le relevé. Il reste dans l’équipe.", "تأكّد من اللائحة، ومن بعد طبعها. هادي غير ديال الفريق."]
+  ]
+}

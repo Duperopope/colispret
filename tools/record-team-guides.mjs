@@ -193,7 +193,7 @@ async function run(lang){
  await button('Générer la carte et la signature factices').click();
  await shot('proof-demo',at('.cp-proof-demo img').first(),1);
  for(const [key,shots] of Object.entries(frames)){
-  if(process.env.GUIDE_TOPIC&&key!==process.env.GUIDE_TOPIC)continue;
+  if(process.env.GUIDE_TOPIC&&!process.env.GUIDE_TOPIC.split(',').includes(key))continue;
   const list=resolve(scratch,key+'-'+lang+'.txt');
   await writeFile(list,shots.map(s=>"file '"+s+"'\nduration 4\n").join('')+"file '"+shots.at(-1)+"'\n");
   const clip=resolve(output,key+'-'+lang+'.mp4');

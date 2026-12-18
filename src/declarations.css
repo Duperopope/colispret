@@ -1,0 +1,5 @@
+.cp-declaration-week{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:end;gap:6px;max-width:380px}
+.cp-declaration-week>.btn{padding:0;min-height:44px;min-width:44px}
+.cp-declaration-week>.field{min-width:0}
+.cp-declaration-week input[type=date]{min-width:0}
+[dir=rtl] .cp-declaration-week>.btn>svg{transform:scaleX(-1)}

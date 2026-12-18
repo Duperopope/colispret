@@ -25,7 +25,7 @@ export function Scanner({onRead,connected=false}){
    const scan=()=>{if(!alive.current||request!==generation.current)return;try{if(video.current?.readyState>=2){const result=decodeParcelQR(pixels(video.current,960));if(result.id){finish(result.id,result.id);return;}if(result.status==='foreign')setMessage('Ce QR ne correspond pas à un colis ColisPrêt.');}}catch{setMessage('Lecture difficile. Éclairez le QR ou importez une photo.');}timer.current=setTimeout(scan,150);};scan();
    if(request!==generation.current)return;
    expiry.current=setTimeout(()=>{stop();setMessage('Caméra arrêtée après 90 secondes. Vous pouvez réessayer ou importer une photo.');},90_000);
-  }catch(error){if(alive.current&&request===generation.current){stop();setMessage(error?.name==='NotAllowedError'?'Accès caméra refusé. Autorisez-le dans votre navigateur ou importez une photo.':error?.name==='NotFoundError'?'Aucune caméra disponible. Importez une photo ou saisissez la référence.':'Impossible de démarrer la caméra. Importez une photo ou saisissez la référence.');}}
+  }catch(error){if(alive.current&&request===generation.current){stop();setMessage(error?.name==='NotAllowedError'?'Accès caméra refusé. Autorisez-le dans votre navigateur ou importez une photo.':error?.name==='NotFoundError'?(connected?'Aucune caméra disponible. Importez une photo du QR.':'Aucune caméra disponible. Importez une photo ou saisissez la référence.'):(connected?'Impossible de démarrer la caméra. Importez une photo du QR.':'Impossible de démarrer la caméra. Importez une photo ou saisissez la référence.'));}}
   finally{if(alive.current)setBusy(false);}
  }
  async function readPhoto(event){
@@ -42,7 +42,7 @@ export function Scanner({onRead,connected=false}){
  }
  function submit(event){event.preventDefault();const value=reference.trim();if(!value){setMessage('Saisissez la référence inscrite sur le colis.');return;}accepted.current=false;finish(value);}
  return <div className="cp-scan">
-  <p className="cp-scan-intro">{connected?tx("Scannez un colis qui vous est affecté."):tx("Retrouvez un colis enregistré sur cet appareil.")}{' '+tx("La caméra et les photos sont traitées localement.")}</p>
+  <p className="cp-scan-intro">{connected?tx("Utilisez la caméra ou une photo du QR de l’étiquette. Aucun statut ne change sans confirmation."):tx("Retrouvez un colis enregistré sur cet appareil.")}{' '+tx("La caméra et les photos sont traitées localement.")}</p>
   <div className={'cp-scan-view'+(active?' cp-scan-view-active':'')}>
    <video ref={video} muted playsInline aria-label={tx("Aperçu de la caméra")} hidden={!active}/>
    {!active&&<div className="cp-scan-placeholder"><Camera size={30} aria-hidden="true"/><strong>{tx("Le QR de votre colis")}</strong><span>{tx("Placez le code bien à plat et dans la lumière.")}</span></div>}

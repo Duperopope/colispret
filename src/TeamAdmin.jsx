@@ -2,6 +2,7 @@ import {useTeamText} from './TeamLanguage';
 import {useEffect,useState} from 'react';
 import {cloudRPC} from './cloud.js';
 import {TeamTutorial} from './TeamTutorial';
+import './admin-grid.css';
 import {Archive,ArchiveRestore,ArrowLeft,ArrowLeftRight,Building2,LayoutGrid,PackageCheck,PackagePlus,Pencil,ScanLine,ShieldCheck,Truck,UserPlus,UserRound,UserX,Users} from 'lucide-react';
 
 const teamLink='https://duperopope.github.io/colispret/#equipe';
@@ -257,11 +258,10 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
   {notice&&<p role="status">{tx(notice)}</p>}
   {error&&<p role="alert">{tx(error)}</p>}
   {allowed&&team&&<>
-   <div className="cp-admin-nav" role="group" aria-label={tx("Sections d’administration")}>
+   <div className="cp-admin-nav cp-admin-nav-grid" role="group" aria-label={tx("Sections d’administration")}>
      {Object.entries({overview:'Vue d’ensemble',sites:'Bureaux',carrier:'Comptes conducteurs',people:'Équipe',...(technical?{security:'Droits admin'}:{})}).map(([id,label])=>{
       const Icon=officeTabs[id];
-      return <button type="button" className="btn secondary" aria-pressed={view===id} key={id} disabled={busy}
-       onClick={event=>{event.currentTarget.scrollIntoView({block:'nearest',inline:'nearest'});choose(id);}}>
+      return <button type="button" className="btn secondary" aria-pressed={view===id} key={id} disabled={busy} onClick={()=>choose(id)}>
         <Icon size={17} aria-hidden="true"/><span>{tx(label)}</span>
       </button>;
      })}
@@ -286,9 +286,16 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
     </details>}
     <button className="btn secondary" type="button" onClick={()=>setSecret(null)}>{(secret.staff||secret.automatic)?tx("Fermer"):tx("Masquer le code")}</button>
    </div>}
-   {view==='overview'&&<div className="cp-admin-home cp-admin-shortcuts">
-    <ActionIcon icon={Building2} label={tx("Ajouter un bureau")} onClick={()=>choose('sites')}>{tx("Ajouter un bureau")}</ActionIcon>
-    <ActionIcon icon={UserPlus} label={tx("Ajouter un compte")} onClick={()=>choose('people')}>{tx("Ajouter un compte")}</ActionIcon>
+   {view==='overview'&&<div className="cp-admin-overview">
+    <div className="cp-admin-shortcuts">
+     <ActionIcon icon={Building2} label={tx("Ajouter un bureau")} onClick={()=>choose('sites')} disabled={busy}>{tx("Ajouter un bureau")}</ActionIcon>
+     <ActionIcon icon={UserPlus} label={tx("Ajouter un compte")} onClick={()=>{choose('people');setShowInvite(true);}} disabled={busy}>{tx("Ajouter un compte")}</ActionIcon>
+    </div>
+    <dl className="cp-admin-summary">
+     <div><dt>{tx("Bureaux actifs")}</dt><dd data-admin-count="sites">{sites.filter(s=>s.active).length}</dd></div>
+     <div><dt>{tx("Comptes actifs")}</dt><dd data-admin-count="accounts">{(team.operators??[]).filter(o=>o.active).length}</dd></div>
+     <div><dt>{tx("Invitations en attente")}</dt><dd data-admin-count="invites">{activeInvites.length}</dd></div>
+    </dl>
    </div>}
    {view==='sites'&&<>
    <form className="flow" onSubmit={addSite}>

@@ -1,0 +1,18 @@
+ColisPrêt · tutoriels Tata Golden · version française 4
+Captures sur données fictives. Narration de synthèse.
+
+Modèle : Pocket TTS de Kyutai, français, voix Estelle (CC BY 4.0).
+https://huggingface.co/kyutai/pocket-tts
+https://creativecommons.org/licenses/by/4.0/
+Référence Estelle de Kyutai (CC0 1.0).
+https://huggingface.co/kyutai/tts-voices/blob/main/unmute-prod-website/developpeuse-3.wav
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Synthèse, réglage de niveau et montage : ColisPrêt.
+Darija : la série générale v3 reste inchangée.
+
+Les tutos Scanner et Objets à signaler ont aussi une version darija mise à jour,
+avec le même modèle Piper darija_m1 v2 (ary_MA) par maromoya, corpus DODa/AtlasIA
+et préparation Jip7e (CC BY 4.0).
+https://huggingface.co/maromoya/piper-darija
+https://huggingface.co/datasets/Jip7e/doda-darija-cosyvoice2

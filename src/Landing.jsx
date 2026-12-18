@@ -7,6 +7,7 @@ import {LanguageSwitch,usePublicLanguage} from './PublicLanguage';
 import {dateLocale} from './public-language.js';
 import './landing.css';
 import './landing-vitrine.css';
+import './landing-hero-promo.css';
 
 const base=import.meta.env.BASE_URL;
 function clean(value,max){return typeof value==='string'?value.trim().slice(0,max):'';}
@@ -22,6 +23,12 @@ export function PublicBrand({onNavigate}={}){
   <img src={base+'logo.svg'} width="48" height="48" alt=""/>
   <span><strong dir="ltr">TATA GOLDEN</strong><small>{t.route}</small></span>
  </a>;
+}
+function ParcelTrail(){
+ return <svg className="tg-parcel-trail" width="36" height="22" viewBox="0 0 36 22" fill="none" aria-hidden="true" focusable="false">
+  <path d="M2.5 16.5h8c2.4 0 3.5-1.6 3.5-3.5s1.3-3.5 4-3.5h1.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeDasharray="1 3"/>
+  <path d="m27 3-7 3.8v7.8l7 3.8 7-3.8V6.8L27 3Zm-7 3.8 7 3.8 7-3.8m-7 3.8v7.8m-3.5-13.5 7 3.8" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
+ </svg>;
 }
 function Result({data}){
  const {language,t}=usePublicLanguage();
@@ -98,6 +105,7 @@ export function Landing({installation,openTeam,goHome,teamAvailable=false}){
     <div className="tg-inner tg-hero-grid">
      <div className="tg-intro">
       <h1 id="tg-route-title" aria-label={t.route}><span className="tg-title-place">{t.france}</span><ArrowLeftRight className="tg-title-arrow" aria-hidden="true"/><span className="tg-title-place">{t.morocco}</span></h1>
+      <p className="tg-hero-lead"><ParcelTrail/><span>{t.heroParcelLead}</span></p>
       <p className="tg-departure"><strong>{t.saturday}</strong></p>
       <button ref={trigger} className="tg-track-trigger" type="button" onClick={openTracking} aria-haspopup="dialog">{t.track}<ArrowRight size={15} aria-hidden="true"/></button>
      </div>

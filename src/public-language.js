@@ -20,6 +20,7 @@ export function saveLanguage(language){
  if(valid(language))try{localStorage.setItem(LANGUAGE_KEY,language);}catch{}
 }
 const fr={
+ heroParcelLead:'Vos colis voyagent d’une rive à l’autre.',
  filmRegion:'Présentation vidéo de Tata Golden', filmPlay:'Lire la vidéo de présentation',
  siteLanguage:'Langue du site',watchFilm:'Voir la présentation en vidéo',
  transportLead:'Transport de colis dans les deux sens.',
@@ -54,6 +55,7 @@ const fr={
   collected:'Pris en charge',sent:'En cours de transport',transit:'En cours de transport',depot:'Arrivé au point de retrait',delivered:'Remis au destinataire',returned:'Retourné'}
 };
 const ary={
+ heroParcelLead:'الكوليات ديالكم كيسافرو من ضفّة لضفّة.',
  filmRegion:'الفيديو التعريفي ديال طاطا گولدن', filmPlay:'شغّل الفيديو التعريفي',
  siteLanguage:'لغة الموقع',watchFilm:'شوف العرض فالفيديو',
  transportLead:'نقل الكوليات فالجوج ديال الاتجاهات.',

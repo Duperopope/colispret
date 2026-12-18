@@ -12,6 +12,7 @@ const isPhoneWidth=()=>phoneWidth.matches;
 const roleTitles = {agency:'Expéditions',carrier:'Colis à transporter',depot:'Réception des colis'};
 const roles = {agency:'Agence',carrier:'Conducteur',depot:'Point de dépôt'};
 const titles = {
+  declarations:'Objets à signaler',
   contacts:'Carnet clients', transport:'Transporteurs et véhicules', admin:'Comptes et accès',
   offices:'Bureaux', cities:'Villes et couleurs', 'proof-demo':'Essai de remise', 'my-access':'Mon compte d’équipe'
 };
@@ -39,7 +40,7 @@ export function TeamNavigation({mobileDock,actor,admin,elevated,panel,busy,onPan
   const menu=<div role="navigation" aria-label={tx("Espace équipe")} className={'cp-work-links count-'+actions.length}>
       {actions.map(({key,label,name,icon:Icon,action})=>
         <button key={key??'parcels'} type="button" aria-label={tx(name)} title={tx(name || titles[key] || label)}
-          disabled={busy} aria-current={(key==='offices'?configuring:panel===key)?'page':undefined}
+          disabled={busy} aria-current={(key==='offices'?configuring:key===null?(panel===null||panel==='declarations'):panel===key)?'page':undefined}
           onClick={action || (()=>onPanel(key))}>
           <Icon aria-hidden size={20}/><span className="cp-work-link-label">{tx(label)}</span>
         </button>

@@ -10,7 +10,11 @@ const fixture={
  cp_search_contacts:{contacts:[],next:null},cp_transport_directory:{profiles:[],carriers:[]},cp_my_admin:{role:'dev_admin'},cp_my_city_colors:{},cp_city_colors:{},cp_admin_health:{schema_version:'fixture'},
  cp_page_parcels:{parcels:[{id,tracking_number:ref,status:'draft',created_at:'2026-12-18T10:00:00Z',data:{recipient:{city:'Meknès'}},events:[]}],next_cursor:null},
  cp_office_profiles:[{id:site,name:'Bureau fictif',kind:'both',city:'Meknès',address:'Rue fictive',country:'Maroc'}],
- cp_admin_team:{sites:[{id:site,name:'Bureau fictif',kind:'both',active:true}],invites:[],operators:[]}
+ cp_admin_team:{
+  sites:[{id:site,name:'Bureau fictif',kind:'both',active:true},{id:'archived',name:'Ancien bureau fictif',kind:'both',active:false}],
+  operators:[{user_id:'active-person',operator_id:'TG-9902',role:'agency',site_id:site,active:true},{user_id:'inactive-person',operator_id:'TG-9903',role:'agency',site_id:site,active:false}],
+  invites:[{id:'pending',operator_id:'TG-9995',role:'agency',site_id:site,email:'en-attente@example.invalid',expires_at:'2100-01-01'},{id:'used',operator_id:'TG-9996',role:'agency',site_id:site,email:'utilisee@example.invalid',expires_at:'2100-01-01',claimed_at:'2026-01-01'},{id:'revoked',operator_id:'TG-9997',role:'agency',site_id:site,email:'annulee@example.invalid',expires_at:'2100-01-01',revoked_at:'2026-01-01'},{id:'expired',operator_id:'TG-9998',role:'agency',site_id:site,email:'expiree@example.invalid',expires_at:'2000-01-01'}]
+ }
 };
 const browser=await chromium.launch();
 try{
@@ -19,7 +23,7 @@ try{
   const p=await context.newPage();p.setDefaultTimeout(7500);
   const errors=[];p.on('pageerror',err=>errors.push(err.message));
   let connections=0;
-  const guides=[];p.on('request',req=>{if(req.url().includes('/guides/v3/'))guides.push(req.url());});
+  const guides=[];p.on('request',req=>{if(req.url().includes('/guides/'))guides.push(req.url());});
   await p.route('https://*.supabase.co/**',route=>{
    const name=new URL(route.request().url()).pathname.split('/').pop();
    if(name==='token')connections++;
@@ -38,7 +42,7 @@ try{
   }
   await help.click();
   const dialog=p.getByRole('dialog'), movie=dialog.locator('video');
-  assert.match(await movie.getAttribute('src'),/parcels-fr\.mp4$/);
+  assert.match(await movie.getAttribute('src'),/guides\/v4\/parcels-fr\.mp4$/);
   await movie.evaluate(el=>el.play());
   await p.waitForFunction(()=>document.querySelector('[role=dialog] video,dialog video')?.currentTime>0.15);
   assert.equal(await movie.evaluate(el=>el.muted),false);
@@ -48,11 +52,20 @@ try{
   await dialog.waitFor({state:'hidden'});
   await p.getByRole('heading',{name:'Colis du bureau'}).waitFor();
   if(process.env.TEAM_DIR&&profile.viewport.width===360)await p.screenshot({path:process.env.TEAM_DIR+'/colispret-gestion-mobile.png',scale:'css'});
+  if(process.env.TEAM_DIR){
+   const menu=p.getByRole('navigation',{name:'Espace équipe'});
+   await menu.getByRole('button',{name:'Comptes et accès',exact:true}).click();
+   await p.getByRole('button',{name:'Ajouter un compte',exact:true}).waitFor();
+   assert(await p.locator('.cp-admin-nav-grid button').evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.clientWidth+1)),'Les libellés français restent dans les boutons');
+   await p.screenshot({path:process.env.TEAM_DIR+'/admin-grid-fr-'+profile.viewport.width+'.png',scale:'css'});
+   await menu.getByRole('button',{name:'Colis',exact:true}).click();
+   await p.getByRole('heading',{name:'Colis du bureau'}).waitFor();
+  }
   await p.getByRole('button',{name:'الدارجة المغربية',exact:true}).click();
   const aryHelp=p.locator('.cp-tutorial-button').first();
   assert.match(await aryHelp.getAttribute('aria-label'),/[\u0600-\u06ff]/);
   await aryHelp.click();
-  assert.match(await movie.getAttribute('src'),/parcels-ary\.mp4$/);
+  assert.match(await movie.getAttribute('src'),/guides\/v3\/parcels-ary\.mp4$/);
   await movie.evaluate(el=>el.play());
   await p.waitForFunction(()=>document.querySelector('[role=dialog] video,dialog video')?.currentTime>0.15);
   assert.equal(await movie.evaluate(el=>el.muted),false);
@@ -86,22 +99,23 @@ try{
   await nav.getByRole('button',{name:'الحسابات والصلاحيات',exact:true}).click();
   await p.getByRole('heading',{name:'التسيير',exact:true}).waitFor();
   await checkDock();
-  if(profile.viewport.width===360){
-   const tabs=p.getByRole('group',{name:'أقسام التسيير'});
-   assert(await tabs.evaluate(el=>el.scrollWidth>el.clientWidth),'Le menu de gestion déborde dans sa propre zone');
-   const box=await tabs.boundingBox(), cdp=await context.newCDPSession(p);
-   const startX=Math.round(box.x+22),y=Math.round(box.y+box.height/2);
-   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:startX,y}]});
-   for(let dx=20;dx<=220;dx+=20){
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:startX+dx,y}]});
-    await p.waitForTimeout(19);
-   }
-   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-   await p.waitForFunction(()=>Math.abs(document.querySelector('.cp-admin-nav').scrollLeft)>10);
-   assert(await p.getByRole('heading',{name:'التسيير',exact:true}).isVisible(),'Balayer ne change pas de vue');
+  const tabs=p.getByRole('group',{name:'أقسام التسيير'});
+  assert(await tabs.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Toutes les sections de gestion sont visibles sans balayage');
+  const navBox=await tabs.boundingBox();
+  for(const tab of await tabs.getByRole('button').all()){
+   const box=await tab.boundingBox();
+   assert(box&&box.width>=44&&box.height>=44,'Cible tactile au moins 44 px');
+   assert(box.x>=navBox.x-1&&box.x+box.width<=navBox.x+navBox.width+1,'Aucun bouton de gestion coupé');
   }
-  await p.getByRole('group',{name:'أقسام التسيير'}).getByRole('button',{name:'المكاتب',exact:true}).click();
+  assert.equal(await tabs.getByRole('button',{name:'نظرة عامة'}).getAttribute('aria-pressed'),'true');
+  assert.deepEqual(await p.locator('[data-admin-count]').allTextContents(),['1','1','1']);
+  if(process.env.TEAM_DIR)await p.screenshot({path:process.env.TEAM_DIR+'/admin-grid-ary-'+profile.viewport.width+'.png',scale:'css'});
+  await p.getByRole('button',{name:'زيد حساب',exact:true}).click();
+  await p.getByRole('heading',{name:'عطِ الولوج لمستخدم',exact:true}).waitFor();
+  await tabs.getByRole('button',{name:'نظرة عامة'}).click();
+  await p.getByRole('button',{name:'زيد مكتب',exact:true}).click();
   await p.getByRole('heading',{name:'زيد مكتب',exact:true}).waitFor();
+  assert.equal(await tabs.getByRole('button',{name:'المكاتب',exact:true}).getAttribute('aria-pressed'),'true');
   await checkDock();
   await nav.getByRole('button',{name:'الإعدادات',exact:true}).click();
   await p.getByRole('heading',{name:'معلومات الاتصال ديال المكاتب',exact:true}).waitFor();
@@ -111,7 +125,7 @@ try{
   await p.locator('.cp-city-settings form>fieldset>input').fill('Rabat');
   await p.getByRole('button',{name:'اختار اللون',exact:true}).click();
   const palette=p.getByRole('dialog',{name:'اختار اللون',exact:true});
-  assert.equal(await palette.locator('[data-city-color]').count(),42);
+  assert.equal(await palette.locator('[data-city-color]').count(),126);
   await palette.getByRole('button',{name:'خضر الغابة #286c59'}).click();
   assert.equal(await p.locator('.cp-city-swatch').evaluate(el=>el.style.backgroundColor),'rgb(40, 108, 89)');
   const fr=p.getByRole('button',{name:'Français',exact:true});

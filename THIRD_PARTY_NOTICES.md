@@ -8,6 +8,12 @@ Les textes ci-dessous proviennent des paquets installés et verrouillés dans `p
 - Version en darija marocaine : modèle [Piper `ary_MA-darija_m1-medium-v2` de maromoya](https://huggingface.co/maromoya/piper-darija), corpus [DODa d’AtlasIA et préparation Jip7e](https://huggingface.co/datasets/Jip7e/doda-darija-cosyvoice2), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Les textes ont été synthétisés, puis synchronisés et mixés avec la musique originale. Les modèles et corpus ne sont pas inclus dans le site.
 
+## Narration des tutoriels d’équipe
+
+- Français (v4) : modèle [Pocket TTS de Kyutai, français](https://huggingface.co/kyutai/pocket-tts), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Voix de synthèse Estelle, [référence audio Kyutai](https://huggingface.co/kyutai/tts-voices/blob/main/unmute-prod-website/developpeuse-3.wav), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), selon [les détails du corpus](https://huggingface.co/kyutai/tts-voices/blob/main/README.md).
+- Darija marocaine (v3 et les ajouts Scanner et Objets à signaler v4) : modèle Piper de maromoya cité ci-dessus. L’ancienne piste française v3 et ses crédits sont conservés sans changement.
+- Les voix sont synthétisées et synchronisées par ColisPrêt sur des captures d’écran de démonstration. Ni les poids du modèle ni l’enregistrement de référence ne sont distribués avec le site.
+
 ## Composants utilisés par l’interface de production
 
 Les dépendances directes sont React, React DOM, Lucide React, QRCode, jsQR et Inter. Scheduler est une dépendance de React DOM ; dijkstrajs est utilisé par le générateur QR navigateur. La police Inter est servie localement, sans appel à Google Fonts. Les icônes Lucide incluent des dérivés de Feather : les deux notices sont conservées.
