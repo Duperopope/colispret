@@ -1,0 +1,13 @@
+ColisPrêt · tutoriels Tata Golden
+Captures sur données fictives. Narrations de synthèse.
+
+Français : Piper fr_FR-siwis-medium, corpus SIWIS (CC BY 4.0).
+https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis/medium
+
+Darija : Piper darija_m1 v2 (ary_MA) par maromoya.
+Corpus DODa/AtlasIA et préparation Jip7e (CC BY 4.0).
+https://huggingface.co/maromoya/piper-darija
+https://huggingface.co/datasets/Jip7e/doda-darija-cosyvoice2
+
+Synthèse, réglage de niveau, montage et synchronisation des voix : ColisPrêt.
+https://creativecommons.org/licenses/by/4.0/

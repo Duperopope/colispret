@@ -19,7 +19,7 @@ try{
   const p=await context.newPage();p.setDefaultTimeout(7500);
   const errors=[];p.on('pageerror',err=>errors.push(err.message));
   let connections=0;
-  const guides=[];p.on('request',req=>{if(req.url().includes('/guides/v1/'))guides.push(req.url());});
+  const guides=[];p.on('request',req=>{if(req.url().includes('/guides/v2/'))guides.push(req.url());});
   await p.route('https://*.supabase.co/**',route=>{
    const name=new URL(route.request().url()).pathname.split('/').pop();
    if(name==='token')connections++;
@@ -41,6 +41,8 @@ try{
   assert.match(await movie.getAttribute('src'),/parcels-fr\.mp4$/);
   await movie.evaluate(el=>el.play());
   await p.waitForFunction(()=>document.querySelector('[role=dialog] video,dialog video')?.currentTime>0.15);
+  assert.equal(await movie.evaluate(el=>el.muted),false);
+  assert.equal(await movie.evaluate(el=>el.captureStream().getAudioTracks().length),1,'Piste audio de la version sélectionnée');
   assert(guides.some(u=>u.endsWith('parcels-fr.mp4')));
   await p.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
@@ -53,6 +55,8 @@ try{
   assert.match(await movie.getAttribute('src'),/parcels-ary\.mp4$/);
   await movie.evaluate(el=>el.play());
   await p.waitForFunction(()=>document.querySelector('[role=dialog] video,dialog video')?.currentTime>0.15);
+  assert.equal(await movie.evaluate(el=>el.muted),false);
+  assert.equal(await movie.evaluate(el=>el.captureStream().getAudioTracks().length),1,'Piste audio de la version sélectionnée');
   await p.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
   const nav=p.getByRole('navigation',{name:'فضاء الفريق'});
