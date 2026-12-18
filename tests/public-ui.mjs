@@ -16,7 +16,7 @@ try{
    got.push({body:route.request().postDataJSON(),headers:route.request().headers()});
    await route.fulfill({status:responseStatus,headers:{'Access-Control-Allow-Origin':'*'},json:response});
   });
-  const filmRequests=[];page.on('request',req=>{if(/presentation-colispret(?:-ary)?\.(mp4|webm)/.test(req.url()))filmRequests.push(req.url());});
+  const filmRequests=[];page.on('request',req=>{if(/presentation-raccord(?:-ary)?\.(mp4|webm)/.test(req.url()))filmRequests.push(req.url());});
   await page.goto(base);
   const track=page.getByRole('button',{name:'Suivre mon colis',exact:true});
   const field=page.getByLabel('Numéro de suivi'), submit=page.getByRole('button',{name:'Rechercher mon colis'});
@@ -26,8 +26,8 @@ try{
   assert(await page.evaluate(()=>document.body.scrollWidth<=document.body.clientWidth+1));
   assert.equal(await page.getByText('Mode local',{exact:true}).count(),0);
   assert.equal(await page.getByText('Essai guidé',{exact:true}).count(),0);
-  assert(await page.locator('.tg-introfilm video').isVisible(),'Lecteur commercial visible dès la page ouverte');
-  assert(await page.locator('.tg-route-art').isVisible(),'Visuel du kangourou visible');
+  assert(await page.locator('.tg-hero .tg-introfilm').isVisible(),'Présentation intégrée à la scène du haut');
+  assert(await page.locator('.tg-fondu-ambient img').isVisible(),'Visuel du kangourou visible');
   assert.deepEqual(filmRequests,[],'Lecture de la présentation à la demande');
   assert.equal(await field.isVisible(),false,'Aucun formulaire de suivi sur la vitrine');
   const box=await track.boundingBox(), departure=await page.getByText('Départ tous les samedis',{exact:true}).boundingBox();
@@ -35,7 +35,8 @@ try{
   assert(departure.y+departure.height<height&&box.y+box.height<height,'Départ et suivi visibles à l’arrivée');
   assert(box.height*(width===980&&mobile?390/980:1)>=44,'Cible tactile');
   assert.equal(await page.getByRole('heading',{name:'Comment ça marche ?'}).count(),0);
-  assert.equal(await page.locator('.tg-introfilm :is(select,button)').count(),0,'Le lecteur utilise le seul choix de langue du site');
+  assert.equal(await page.locator('.tg-introfilm select').count(),0,'Le lecteur utilise le seul choix de langue du site');
+  assert.equal(await page.locator('.tg-introfilm button').count(),1,'Un seul bouton de lecture sur le décor');
   assert.equal(await page.locator('.tg-header select').count(),1);
   await page.getByRole('button',{name:'Installer l’application'}).waitFor();
   await track.click();

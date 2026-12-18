@@ -7,41 +7,44 @@ try{
   const context=await browser.newContext({...profile,locale:arabic?'ar-MA':'fr-FR',reducedMotion:'reduce'});
   const page=await context.newPage();
   const requests=[];
-  page.on('request',req=>{if(/\/presentation-colispret(?:-ary)?\.(mp4|webm)(?:\?|$)/.test(req.url()))requests.push(req.url());});
-  if(fallback)await page.route(/\/presentation-colispret(?:-ary)?\.mp4(?:\?|$)/,route=>route.abort());
+  page.on('request',req=>{if(/\/presentation-raccord(?:-ary)?\.(mp4|webm)(?:\?|$)/.test(req.url()))requests.push(req.url());});
+  if(fallback)await page.route(/\/presentation-raccord(?:-ary)?\.mp4(?:\?|$)/,route=>route.abort());
   await page.goto(base);
   const section=page.getByRole('region',{name:arabic?'الفيديو التعريفي ديال طاطا گولدن':'Présentation vidéo de Tata Golden'});
   await section.scrollIntoViewIfNeeded();
-  const player=section.locator('video');
+  const player=section.locator('.tg-fondu-player video');
   const box=await player.boundingBox();
   assert(box.width>250&&box.height>=140);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
-  assert.equal(await section.locator('select,button').count(),0);
+  const play=section.getByRole('button',{name:arabic?'شغّل الفيديو التعريفي':'Lire la vidéo de présentation'});
+  assert.equal(await section.getByRole('button').count(),1);
+  assert.equal(await section.locator('select').count(),0);
+  assert.equal(await page.locator('.tg-hero .tg-introfilm').count(),1);
+  assert.equal(await page.locator('.tg-site .tg-introfilm').count(),1);
   const language=page.locator('.tg-header select');
   assert.equal(await language.inputValue(),arabic?'ary':'fr');
-  assert.deepEqual(await player.evaluate(v=>[v.controls,v.playsInline,v.preload,v.paused,v.muted,v.autoplay]),[true,true,'none',true,false,false]);
+  assert.deepEqual(await player.evaluate(v=>[v.controls,v.playsInline,v.preload,v.paused,v.muted,v.autoplay]),[false,true,'none',true,false,false]);
   assert.equal(requests.length,0);
   assert.equal(await section.getByRole('link',{name:/transcription|crédits/i}).count(),0);
   assert.equal(await player.getAttribute('lang'),arabic?'ary-MA':'fr');
-  await player.focus();
-  await page.keyboard.press('Space');
-  if(await player.evaluate(v=>v.paused)){
-   await player.click({position:{x:box.width/2,y:box.height/2}});
-  }
-  await page.waitForFunction(()=>document.querySelector('.tg-introfilm video')?.currentTime>.2);
+  await play.focus();await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.querySelector('.tg-fondu-player video')?.currentTime>.2);
+  await play.waitFor({state:'detached'});
+  assert(await player.evaluate(v=>v.controls));
+  assert(await player.evaluate(v=>document.activeElement===v));
   assert(requests.length>0);
   assert.equal((await player.evaluate(v=>v.currentSrc)).includes('-ary.'),arabic);
   if(fallback)assert.match(await player.evaluate(v=>v.currentSrc),/\.webm(?:\?|$)/);
   assert(await player.evaluate(v=>v.webkitAudioDecodedByteCount>0));
   if(profile.isMobile&&!arabic){
    await language.selectOption('ary');
-   const localized=page.locator('.tg-introfilm video');
-   assert.match(await localized.locator('source').first().getAttribute('src'),/presentation-colispret-ary\.mp4\?/);
+   const localized=page.locator('.tg-fondu-player video');
+   assert.match(await localized.locator('source').first().getAttribute('src'),/presentation-raccord-ary\.mp4\?/);
    assert.equal(await localized.evaluate(v=>v.paused),true);
    assert(!requests.some(url=>url.includes('-ary.')),'Selecting Darija does not preload the video');
    assert.equal(await page.locator('html').getAttribute('lang'),'ary-MA','Le même choix change la page et la vidéo');
    await language.selectOption('fr');
-   assert.match(await localized.locator('source').first().getAttribute('src'),/presentation-colispret\.mp4\?/);
+   assert.match(await localized.locator('source').first().getAttribute('src'),/presentation-raccord\.mp4\?/);
    assert.equal(await page.locator('html').getAttribute('lang'),'fr');
   }
   if(process.env.CP_FILM_CAPTURE&&arabic)await section.screenshot({path:process.env.CP_FILM_CAPTURE+'/film-'+(profile.isMobile?'mobile-'+profile.viewport.width:'desktop')+'.png'});

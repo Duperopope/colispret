@@ -1,4 +1,3 @@
-import {KangarooBackdrop} from './KangarooBackdrop';
 import {useEffect,useRef,useState} from 'react';
 import {ArrowLeftRight,ArrowRight,Check,Clock3,Search,X} from 'lucide-react';
 import {trackPublic} from './cloud';
@@ -102,10 +101,9 @@ export function Landing({installation,openTeam,goHome,teamAvailable=false}){
       <p className="tg-departure"><strong>{t.saturday}</strong></p>
       <button ref={trigger} className="tg-track-trigger" type="button" onClick={openTracking} aria-haspopup="dialog">{t.track}<ArrowRight size={15} aria-hidden="true"/></button>
      </div>
-     <div className="tg-route-art"><KangarooBackdrop/></div>
+     <LandingPresentation/>
     </div>
    </section>
-   <LandingPresentation/>
   </main>
   <dialog ref={dialog} className="tg-card tg-tracking-dialog" id="suivi" aria-labelledby="tg-track-title"
    onCancel={event=>{event.preventDefault();closeTracking();}} onClose={afterTracking}>

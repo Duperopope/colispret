@@ -124,3 +124,16 @@ body:has(.tg-tracking-dialog[open]){overflow:hidden}
  .tg-visual .tg-departure{font-size:1em}
  #root .tg-visual .tg-track-trigger,#root .tg-visual .tg-ess-language select,.tg-visual .tg-journey summary{min-height:var(--tg-wide-touch-tap);font-size:.85em}
 }
+.tg-visual .tg-hero .tg-introfilm.tg-fondu{padding:0;max-width:none;overflow:hidden}
+.tg-visual .tg-fondu video{border-radius:0}
+@media(max-width:760px){
+ .tg-visual .tg-hero .tg-fondu{margin-inline:-18px;width:calc(100% + 36px)}
+}
+/* A continuous dark surface: no empty strip where the separate player stood. */
+.tg-site.tg-visual{background:#102d2c}
+.tg-visual>main{display:flex;background:#102d2c}
+.tg-visual .tg-visual-hero{width:100%;display:flex;align-items:center}
+.tg-visual>.tg-footer{border-top:1px solid #ffffff20;background:#102d2c}
+@media(max-width:760px){
+ .tg-visual>main{flex:0 0 auto}
+}
