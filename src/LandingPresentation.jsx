@@ -1,48 +1,44 @@
-import {useState} from 'react';
-import {Captions,Clock3,FileText,Volume2} from 'lucide-react';
+import {useEffect,useState} from 'react';
 import {usePublicLanguage} from './PublicLanguage';
+import {CountryFlag} from './CountryFlag';
 import './landing-presentation.css';
 
 const base=import.meta.env.BASE_URL;
-const version='?v=film-20261218';
+const version='?v=samedi-20261218';
 const mediaFor=language=>{
  const stem=base+'presentation-colispret'+(language==='ary'?'-ary':'');
- return {film:stem+'.mp4'+version,fallback:stem+'.webm'+version,poster:stem+'.webp'+version,transcript:stem+'.txt'};
+ return {film:stem+'.mp4'+version,fallback:stem+'.webm'+version,poster:stem+'.webp'+version};
 };
+const filmOptions=[
+ {code:'fr',lang:'fr',country:'FR',label:'Français',name:'Vidéo en français'},
+ {code:'ary',lang:'ary-MA',country:'MA',label:'الدارجة',name:'الفيديو بالدارجة'}
+];
 
-function PresentationPlayer({t,film,fallback,poster,transcript,arabic}){
+function PresentationPlayer({t,film,fallback,poster,code}){
  const [unavailable,setUnavailable]=useState(false);
- const label=arabic?'فيديو ديال طاطا گولدن: الصوت بالفرنسية والترجمة بالدارجة':t.filmAlt;
+ const label=code==='ary'?'فيديو ديال طاطا گولدن بالدارجة':'Vidéo de présentation de Tata Golden en français';
  return <div className="tg-introfilm-media">
   <video controls playsInline preload="none" poster={poster} width="1280" height="720"
-   aria-label={label} onError={()=>setUnavailable(true)}>
+   lang={code==='ary'?'ary-MA':'fr'} aria-label={label} onError={()=>setUnavailable(true)}>
    <source src={film} type="video/mp4"/>
    <source src={fallback} type="video/webm" onError={()=>setUnavailable(true)}/>
   </video>
-  {unavailable&&<p role="status">{t.filmError} <a href={film}>{t.filmOpen}</a> {t.filmOr} <a href={transcript}>{t.filmRead}</a>.</p>}
+  {unavailable&&<p role="status">{t.filmError} <a href={film}>{t.filmOpen}</a>.</p>}
  </div>;
 }
 
 export function LandingPresentation(){
  const {t,language}=usePublicLanguage();
- const arabic=language==='ary';
- const source=mediaFor(language);
+ const [chosen,setChosen]=useState(language);
+ useEffect(()=>{setChosen(language);},[language]);
  return <section className="tg-introfilm tg-inner" aria-labelledby="tg-introfilm-title">
-  <div className="tg-introfilm-card">
-   <div className="tg-introfilm-copy">
-    <p className="tg-introfilm-kicker">{t.discover}</p>
-    <h2 id="tg-introfilm-title">{t.filmTitle}</h2>
-    <p>{arabic?'كيفاش كيتتبّع الكولي بين فرنسا والمغرب، منين كتحطّو حتى كيتسلّم.':'Suivez les étapes d’un colis entre la France et le Maroc, du dépôt à la remise.'}</p>
-    <ul className="tg-introfilm-facts">
-     <li><Clock3 size={15} aria-hidden="true"/><bdi dir="ltr">0:40</bdi></li>
-     <li><Volume2 size={15} aria-hidden="true"/>{arabic?'الصوت بالفرنسية':'Audio français'}</li>
-     <li><Captions size={15} aria-hidden="true"/>{arabic?'الترجمة مكتوبة بالدارجة':'Sous-titres français'}</li>
-    </ul>
-   </div>
-   <PresentationPlayer key={language} t={t} {...source} arabic={arabic}/>
-   <div className="tg-introfilm-footer">
-    <a className="tg-introfilm-transcript" href={source.transcript} type="text/plain"><FileText size={17} aria-hidden="true"/> {t.transcript}</a>
+  <div className="tg-introfilm-head">
+   <h2 id="tg-introfilm-title">{t.filmTitle}</h2>
+   <div className="tg-film-language" role="group" aria-label={t.filmLanguage} dir="ltr">
+    {filmOptions.map(({code,lang,country,label,name})=><button key={code} type="button" lang={lang}
+     aria-label={name} aria-pressed={chosen===code} onClick={()=>setChosen(code)}><CountryFlag country={country}/>{label}</button>)}
    </div>
   </div>
+  <PresentationPlayer key={chosen} t={t} code={chosen} {...mediaFor(chosen)}/>
  </section>;
 }

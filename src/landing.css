@@ -202,3 +202,33 @@
  #root .tg-lang button{flex-direction:column;justify-content:center;gap:2px;line-height:1}
  .tg-lang-name{display:inline;font-size:.62rem}
 }
+
+/* Quiet home screen: shipment, Saturday departure and tracking first. */
+.tg-departure{display:flex;align-items:center;gap:.45em;color:#ffdd9c;font-size:clamp(.97rem,1.7vw,1.25rem);line-height:1.36;margin-block-start:.45em}
+.tg-departure svg{flex:none}
+.tg-practical{display:flex;align-items:flex-start;justify-content:space-between;gap:10px 24px;flex-wrap:wrap;padding-block:20px 30px}
+.tg-practical .tg-journey{min-width:0;flex:1 1 270px;padding:0}
+.tg-practical .tg-journey summary{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;list-style:none;padding-inline:.1rem;font-weight:710;color:#264744}
+.tg-practical .tg-journey summary::-webkit-details-marker{display:none}
+.tg-practical .tg-journey[open] summary svg{transform:rotate(180deg)}
+.tg-practical .tg-journey ol{margin-top:12px}
+.tg-practical-note{font-size:.9em;color:#435653;margin-top:3px}
+.tg-install-compact{display:flex;flex-direction:column;justify-content:flex-start;flex:none}
+.tg-card form{margin-top:15px}
+.tg-site .tg-scene{opacity:.68}
+#root .tg-site .tg-hero .tg-intro h1 .tg-country-flag{display:inline;width:.6em;height:.4em}
+.tg-site .tg-hero .tg-intro h1{font-size:clamp(2rem,4.8vw,5.1rem);margin-block:0 .25em}
+@media(max-width:760px){
+ .tg-site .tg-hero .tg-intro h1{font-size:clamp(1.55rem,6.65vw,3rem)}
+ .tg-site .tg-hero .tg-departure{margin-block:3px 1px}
+ .tg-site .tg-hero .tg-hero-grid{padding-block:17px 15px}
+ .tg-practical{gap:4px 12px;padding-block:13px 22px}
+ .tg-practical .tg-journey{flex-basis:100%}
+ .tg-site .tg-scene-toggle{inset-inline-start:auto;inset-inline-end:7px;top:3px}
+}
+@media (min-width:761px) and (max-width:1200px) and (orientation:portrait) and (hover:none) and (any-pointer:coarse){
+ .tg-site .tg-hero .tg-intro h1{font-size:6.4vw}
+ .tg-site .tg-departure{font-size:.88em}
+ .tg-site .tg-hero .tg-card form{margin-top:2.5vw}
+ .tg-site .tg-practical .tg-journey summary{min-height:var(--tg-wide-touch-tap)}
+}

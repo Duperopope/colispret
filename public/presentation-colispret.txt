@@ -1,25 +1,22 @@
-TATA GOLDEN • ColisPrêt
-France ↔ Maroc, dans les deux sens | Présentation commerciale
+TATA GOLDEN · ColisPrêt
+France ↔ Maroc · Départ tous les samedis
 
-Un colis pour vos proches ?
-Suivez-le entre la France et le Maroc, dans les deux sens.
+Tata Golden. Départ tous les samedis, entre la France et le Maroc.
 
-En agence, confiez votre colis à notre équipe.
-Sur le bon de dépôt, retrouvez votre numéro de suivi.
+Déposez votre colis en agence. Gardez le numéro sur votre bon de dépôt.
 
-À chaque passage de relais, un scan enregistre une nouvelle étape.
+À chaque passage de relais, un scan enregistre une étape.
 
-Pour savoir où en est votre colis, entrez ce numéro sur ColisPrêt.
-Pas besoin de créer un compte.
+Sur ColisPrêt, entrez le numéro pour suivre votre colis, sans compte.
 
-Une fois le colis arrivé au point de retrait, votre destinataire le récupère sur présentation d’une pièce d’identité.
+Votre destinataire récupère le colis au point de retrait.
 
-Tata Golden. France, Maroc, dans les deux sens.
+France, Maroc, dans les deux sens. Tata Golden, départ tous les samedis.
 
 Suivi en ligne : https://duperopope.github.io/colispret/
 
 Crédits
-Illustrations, animation et musique originales. Logo : TATA GOLDEN.
-Voix de synthèse : Piper fr_FR-siwis-medium. Corpus SIWIS (CC BY 4.0).
+Illustrations, animation et musique originales ; logo TATA GOLDEN.
+Voix de synthèse : Piper fr_FR-siwis-medium ; corpus SIWIS (CC BY 4.0).
 https://datashare.is.ed.ac.uk/handle/10283/2353
 https://creativecommons.org/licenses/by/4.0/

@@ -83,6 +83,7 @@ export function InstallAction({installation}){
   {accepted&&<p className="tg-install-state" role="status">{t.accepted}</p>}
   {open&&<Dialog title={t.install} close={()=>setOpen(false)}>
    <div className="body flow tg-install-guide">
+    <p>{t.installLead}</p>
     <strong dir="auto">{name}</strong>
     <ol>{steps.map(step=><li key={step}>{step}</li>)}</ol>
     <p>{t.installHint}</p>

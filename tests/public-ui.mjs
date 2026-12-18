@@ -23,6 +23,14 @@ try{
   assert(await page.evaluate(()=>document.body.scrollWidth<=document.body.clientWidth+1));
   assert.equal(await page.getByText('Mode local',{exact:true}).count(),0);
   assert.equal(await page.getByText('Essai guidé',{exact:true}).count(),0);
+  const departure=page.getByText('Départ tous les samedis',{exact:true});
+  await departure.waitFor();
+  assert((await departure.boundingBox()).y<height,'Le jour du départ est visible dès l’accueil');
+  const journey=page.locator('details.tg-journey');
+  assert.equal(await journey.evaluate(d=>d.open),false,'Le parcours détaillé ne surcharge pas l’accueil');
+  await journey.locator('summary').click();
+  assert.equal(await journey.locator('li:visible').count(),3,'Toutes les étapes restent accessibles');
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   const field=page.getByLabel('Numéro de suivi'), submit=page.getByRole('button',{name:'Rechercher mon colis'});
   const layout=await page.evaluate(()=>{
    const metrics=selector=>getComputedStyle(document.querySelector(selector)).gridTemplateColumns.split(' ').length;
@@ -55,6 +63,8 @@ try{
    assert(number.height>=48&&action.height>=48, 'Main controls must be comfortably tappable');
    assert(install.y>action.y+action.height, 'Install is useful, but not ahead of tracking');
   }
+  await journey.locator('summary').click();
+  await page.evaluate(()=>window.scrollTo(0,0));
   if(process.env.CAPTURES)await page.screenshot({path:process.env.CAPTURES+'/public-'+width+'-'+height+'.png',fullPage:true});
   await field.fill('mauvais');await submit.click();
   await page.getByText('Saisissez le numéro indiqué sur votre bon de dépôt.').waitFor();

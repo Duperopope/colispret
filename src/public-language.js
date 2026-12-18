@@ -20,6 +20,7 @@ export function saveLanguage(language){
  if(valid(language))try{localStorage.setItem(LANGUAGE_KEY,language);}catch{}
 }
 const fr={
+ saturday:'Départ tous les samedis', practical:'Infos pratiques', filmLanguage:'Langue de la vidéo',
  skip:'Aller au suivi', home:'TATA GOLDEN, accueil', login:'Connexion', team:'Espace équipe', back:'Accueil suivi',
  route:'France ↔ Maroc', france:'France', morocco:'Maroc', both:'Dans les deux sens', kicker:'TRANSPORT DE COLIS',
  lead:'Du dépôt à la remise, suivez votre colis avec le numéro de votre bon.',
@@ -36,7 +37,7 @@ const fr={
  journey:'LE PARCOURS', journeyTitle:'Du dépôt à la remise', deposit:'Le dépôt', transit:'Le transport', handover:'La remise',
  depositText:'Votre colis est enregistré par TATA GOLDEN.', transitText:'Il est pris en charge en direction de sa destination.',
  handoverText:'Le colis arrive au point de retrait avant d’être remis.', footer:'Transport de colis',
- discover:'DÉCOUVRIR COLISPRÊT', filmTitle:'Du premier scan à la remise.',
+ discover:'DÉCOUVRIR COLISPRÊT', filmTitle:'Comment ça marche ?',
  filmLead:'En 40 secondes, découvrez comment TATA GOLDEN suit votre colis entre la France et le Maroc.',
  transcript:'Transcription et crédits', filmAlt:'Présentation de TATA GOLDEN, vidéo sonore sous-titrée',
  filmError:'La vidéo n’a pas pu être lue.', filmOpen:'Ouvrir le fichier vidéo', filmOr:'ou', filmRead:'lire la transcription',
@@ -49,6 +50,7 @@ const fr={
   collected:'Pris en charge',sent:'En cours de transport',transit:'En cours de transport',depot:'Arrivé au point de retrait',delivered:'Remis au destinataire',returned:'Retourné'}
 };
 const ary={
+ saturday:'الانطلاق كل نهار السبت',practical:'معلومات مفيدة',filmLanguage:'لغة الفيديو',
  skip:'مشي لتتبّع الكولي',home:'طاطا گولدن، الصفحة الرئيسية',login:'الدخول',team:'فضاء الفريق',back:'رجع للتتبّع',
  route:'فرنسا ↔ المغرب',france:'فرنسا',morocco:'المغرب',both:'فالجوج ديال الاتجاهات',kicker:'نقل الكوليات',
  lead:'منين تحطّ الكولي حتى يتسلّم، تبّعو بالنمرة اللي فالوصل ديالك.',
@@ -65,7 +67,7 @@ const ary={
  journey:'المسار',journeyTitle:'من الإيداع حتى التسليم',deposit:'الإيداع',transit:'النقل',handover:'التسليم',
  depositText:'طاطا گولدن كاتسجّل الكولي ديالك.',transitText:'الفريق كيهزّ الكولي للوجهة ديالو.',
  handoverText:'الكولي كيوصل لنقطة السحب قبل ما يتسلّم.',footer:'نقل الكوليات',
- discover:'تعرّف على كولي بري',filmTitle:'من أوّل سكان حتى التسليم.',
+ discover:'تعرّف على كولي بري',filmTitle:'كيفاش كيدوز الكولي؟',
  filmLead:'فـ 40 ثانية، شوف كيفاش طاطا گولدن كاتتبّع الكولي بين فرنسا والمغرب. الصوت بالفرنسية.',
  transcript:'النص بالدارجة ومصادر الفيديو',filmAlt:'فيديو تعريفي بطاطا گولدن، بالصوت والترجمة المكتوبة بالفرنسية',
  filmError:'ما قدرناش نشغّلو الفيديو.',filmOpen:'حلّ ملف الفيديو',filmOr:'ولا',filmRead:'قرا النص',

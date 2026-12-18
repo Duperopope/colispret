@@ -1,6 +1,6 @@
 import {KangarooBackdrop} from './KangarooBackdrop';
 import {useEffect,useRef,useState} from 'react';
-import {ArrowLeftRight,ArrowRight,ArrowUpRight,Box,Check,Clock3,LockKeyhole,MapPin,Search,Truck} from 'lucide-react';
+import {ArrowLeftRight,ArrowRight,ArrowUpRight,Box,CalendarDays,Check,ChevronDown,Clock3,LockKeyhole,MapPin,Search,Truck} from 'lucide-react';
 import {trackPublic} from './cloud';
 import {InstallAction} from './WebInstall';
 import {LandingPresentation} from './LandingPresentation';
@@ -72,15 +72,12 @@ export function Landing({installation,openTeam,goHome,teamAvailable=false}){
     <KangarooBackdrop/>
     <div className="tg-inner tg-hero-grid">
      <div className="tg-intro">
-      <p className="tg-kicker"><span aria-hidden="true"/> {t.kicker}</p>
       <h1 aria-label={t.route}><span className="tg-title-place"><CountryFlag country="FR"/>{t.france}</span><ArrowLeftRight className="tg-title-arrow" aria-hidden="true"/><span className="tg-title-place"><CountryFlag country="MA"/>{t.morocco}</span></h1>
-      <p className="tg-lead">{t.lead}</p>
-      <div className="tg-route"><span><CountryFlag country="FR"/> {t.france}</span><ArrowLeftRight size={22} aria-hidden="true"/><span><CountryFlag country="MA"/> {t.morocco}</span><small>{t.both}</small></div>
+      <p className="tg-departure"><CalendarDays size={20} aria-hidden="true"/><strong>{t.saturday}</strong></p>
      </div>
      <section className="tg-card" id="suivi" tabIndex={-1} aria-labelledby="tg-track-title">
-      <div className="tg-card-icon"><Box size={25} aria-hidden="true"/></div>
       <h2 id="tg-track-title">{t.track}</h2>
-      <p>{t.last}</p>
+      <p className="sr-only">{t.last}</p>
       <form onSubmit={submit}>
        <label htmlFor="tg-number">{t.number}</label>
        <input id="tg-number" dir="ltr" value={number} maxLength={64} required readOnly={waiting} placeholder="TG-…" autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-describedby="tg-number-tip" onChange={event=>{setView(null);setNumber(event.target.value);}}/>
@@ -93,18 +90,18 @@ export function Landing({installation,openTeam,goHome,teamAvailable=false}){
      </section>
     </div>
    </div>
-   <section className="tg-download" aria-label={t.installRegion}>
-    <div className="tg-inner tg-download-row">
-     <div><strong>{t.installTitle}</strong><p>{t.installLead}</p></div>
+   <LandingPresentation/>
+   <section className="tg-practical tg-inner" aria-label={t.practical}>
+    <details className="tg-journey">
+     <summary><span>{t.journeyTitle}</span><ChevronDown size={18} aria-hidden="true"/></summary>
+     <p className="tg-practical-note">{t.lead}</p>
+     <ol>{steps.map(([key,Icon],index)=><li key={key}>
+      <div><Icon size={22} aria-hidden="true"/><span>0{index+1}</span></div><h3>{t[key]}</h3><p>{t[key+'Text']}</p>
+     </li>)}</ol>
+    </details>
+    <div className="tg-install-compact" role="group" aria-label={t.installRegion}>
      <InstallAction installation={installation}/>
     </div>
-   </section>
-   <LandingPresentation/>
-   <section className="tg-journey tg-inner" aria-labelledby="tg-journey">
-    <div className="tg-journey-title"><p>{t.journey}</p><h2 id="tg-journey">{t.journeyTitle}</h2></div>
-    <ol>{steps.map(([key,Icon],index)=><li key={key}>
-     <div><Icon size={22} aria-hidden="true"/><span>0{index+1}</span></div><h3>{t[key]}</h3><p>{t[key+'Text']}</p>
-    </li>)}</ol>
    </section>
   </main>
   <footer className="tg-footer"><div className="tg-inner"><strong>TATA GOLDEN</strong><span>{t.footer} · {t.route}</span><a href="#equipe" onClick={openTeam}>{t.team}</a></div></footer>

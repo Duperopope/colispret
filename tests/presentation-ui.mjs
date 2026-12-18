@@ -10,17 +10,21 @@ try{
   page.on('request',req=>{if(/\/presentation-colispret(?:-ary)?\.(mp4|webm)(?:\?|$)/.test(req.url()))requests.push(req.url());});
   if(fallback)await page.route(/\/presentation-colispret(?:-ary)?\.mp4(?:\?|$)/,route=>route.abort());
   await page.goto(base);
-  const section=page.getByRole('region',{name:arabic?/من أوّل سكان حتى التسليم/: 'Du premier scan à la remise.'});
+  const section=page.getByRole('region',{name:arabic?'كيفاش كيدوز الكولي؟':'Comment ça marche ?'});
   await section.scrollIntoViewIfNeeded();
   const player=section.locator('video');
   const box=await player.boundingBox();
   assert(box.width>250&&box.height>=140);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
-  assert.equal(await section.getByRole('button').count(),0);
+  const audio=section.getByRole('group',{name:arabic?'لغة الفيديو':'Langue de la vidéo'});
+  const french=audio.getByRole('button',{name:'Vidéo en français',exact:true});
+  const darija=audio.getByRole('button',{name:'الفيديو بالدارجة',exact:true});
+  assert.equal(await section.getByRole('button').count(),2,'Seul le choix de langue s’ajoute aux contrôles natifs');
+  assert.equal(await (arabic?darija:french).getAttribute('aria-pressed'),'true');
   assert.deepEqual(await player.evaluate(v=>[v.controls,v.playsInline,v.preload,v.paused,v.muted,v.autoplay]),[true,true,'none',true,false,false]);
   assert.equal(requests.length,0);
-  assert.equal(await section.locator('.tg-introfilm-transcript').getAttribute('href'),'/colispret/presentation-colispret'+(arabic?'-ary':'')+'.txt');
-  assert.equal(await section.getByText('الترجمة مكتوبة بالدارجة',{exact:true}).isVisible(),arabic);
+  assert.equal(await section.getByRole('link',{name:/transcription|crédits/i}).count(),0);
+  assert.equal(await player.getAttribute('lang'),arabic?'ary-MA':'fr');
   await player.focus();
   await page.keyboard.press('Space');
   if(await player.evaluate(v=>v.paused)){
@@ -32,11 +36,14 @@ try{
   if(fallback)assert.match(await player.evaluate(v=>v.currentSrc),/\.webm(?:\?|$)/);
   assert(await player.evaluate(v=>v.webkitAudioDecodedByteCount>0));
   if(profile.isMobile&&!arabic){
-   await page.getByRole('button',{name:'الدارجة المغربية',exact:true}).click();
+   await darija.click();
    const localized=page.locator('.tg-introfilm video');
    assert.match(await localized.locator('source').first().getAttribute('src'),/presentation-colispret-ary\.mp4\?/);
    assert.equal(await localized.evaluate(v=>v.paused),true);
    assert(!requests.some(url=>url.includes('-ary.')),'Selecting Darija does not preload the video');
+   assert.equal(await page.locator('html').getAttribute('lang'),'fr','La langue de la vidéo ne change pas celle de la page');
+   await page.getByRole('button',{name:'الدارجة المغربية',exact:true}).click();
+   assert.equal(await page.locator('html').getAttribute('lang'),'ary-MA');
   }
   if(process.env.CP_FILM_CAPTURE&&arabic)await section.screenshot({path:process.env.CP_FILM_CAPTURE+'/film-'+(profile.isMobile?'mobile-'+profile.viewport.width:'desktop')+'.png'});
   await context.close();
