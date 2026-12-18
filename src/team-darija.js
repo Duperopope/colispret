@@ -1,5 +1,10 @@
 // Moroccan Darija for authored UI labels only. Never translate application records.
 export const darija = Object.freeze({
+ "Bureau de saisie": "المكتب ديال التسجيل",
+ "Bureau du relevé": "المكتب ديال اللائحة",
+ "Retiré, historique uniquement": "محيّد، غير السجل القديم",
+ "Aucun bureau disponible pour ce registre.": "ما كاين حتى مكتب متاح فهاد السجل.",
+ "Départ et arrivée activés": "الانطلاق والوصول مفعّلين",
  "Rechercher ou trier": "قلّب ولا رتّب",
  "Impression par lot": "طبع مجموعة",
  "Recherche dans les colis affichés": "قلّب فالكوليات اللي باينين",

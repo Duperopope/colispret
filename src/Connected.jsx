@@ -229,7 +229,7 @@ export function Connected({navigationRef,mobileDock}) {
  const tx=useTeamText();
  const language=usePublicLanguage()?.language||'fr';
  const [session,setSession]=useState(null), [actor,setActor]=useState(null), [rows,setRows]=useState([]);
- const [notice,setNotice]=useState('');
+ const [notice,setNotice]=useState(''),[registerVersion,bumpRegister]=useState(0);
  const [resumeAttempt,setResumeAttempt]=useState(0),[resumeFailed,setResumeFailed]=useState(false);
  const [admin,setAdmin]=useState(null), [colors,setColors]=useState({}), [panel,setPanel]=useState(null);
  const [cursor,setCursor]=useState(null), [extraParcel,setExtraParcel]=useState(null);
@@ -552,7 +552,7 @@ export function Connected({navigationRef,mobileDock}) {
  const onScan=()=>guard(()=>{resetBatch();if(options||panel)openPanel(null);beginScan();});
  return <section ref={rail} className="cp-connected body flow" aria-label={tx("Suivi partagé")}>
   {teamNav?<TeamNavigation mobileDock={mobileDock} helpTopic={panel||(options?'create':parcel?'parcel':'parcels')} actor={actor} admin={admin} elevated={elevated} panel={panel} busy={busy} onPanel={onPanel} onScan={onScan}
-   onRefresh={()=>{resetBatch();void perform(refresh,{clearRows:true})}} onSignOut={onSignOut} onAccount={actor&&!admin?()=>onPanel('my-access'):undefined}/>:<header className="cp-team-head">
+   onRefresh={()=>{resetBatch();bumpRegister(version=>version+1);void perform(refresh,{clearRows:true})}} onSignOut={onSignOut} onAccount={actor&&!admin?()=>onPanel('my-access'):undefined}/>:<header className="cp-team-head">
     <div><p className="cp-team-kicker">{tx("TATA GOLDEN · TRANSPORT FRANCE ↔ MAROC")}</p><h1>{tx(heading)}</h1>
      {session&&!busy&&!error&&<p>{tx("Aucun accès actif pour ce compte.")}</p>}</div>
     {session&&<button className="btn secondary" disabled={busy} onClick={onSignOut}>{tx("Se déconnecter")}</button>}
@@ -594,7 +594,7 @@ export function Connected({navigationRef,mobileDock}) {
    {panel==='offices'&&(admin||actor)&&(admin&&!elevated?<AdminMfa onVerified={()=>setSession(getCloudSession())}/>:<OfficeProfiles admin={Boolean(admin&&elevated)} onClose={()=>openPanel(null)}/>)}
    {panel==='transport'&&(admin||actor?.role==='agency')&&(admin&&!elevated?<AdminMfa onVerified={()=>setSession(getCloudSession())}/>:<TransportProfiles actor={actor} admin={admin} canEdit={Boolean(admin&&elevated)} originSiteId={adminSite||actor?.site_id} returnToParcel={adminStart==='transport'||Boolean(returnParcel)} returnToExisting={Boolean(returnParcel)} initialProfileId={returnTransportProfile}
     onClose={()=>perform(backFromTransport)} onManageAccounts={admin&&elevated?siteId=>{setAdminSite(siteId);setTransportCarry(adminStart);setPanel('admin');setAdminStart('carrier');clearCreate();}:undefined}/>)}
-   {panel==='declarations'&&(actor?.role==='agency'||(admin&&elevated))&&<DeclarationRegister agencySiteId={actor?.role==='agency'?actor.site_id:null} onClose={()=>openPanel(null)}/>}
+   {panel==='declarations'&&(actor?.role==='agency'||(admin&&elevated))&&<DeclarationRegister refreshKey={registerVersion} agencySiteId={actor?.role==='agency'?actor.site_id:null} onClose={()=>openPanel(null)}/>}
    {panel==='declarations'&&admin&&!elevated&&actor?.role!=='agency'&&<AdminMfa onVerified={()=>setSession(getCloudSession())}/>}
    {!panel&&!actor&&admin&&elevated&&<button type="button" className="btn secondary" onClick={()=>openPanel('declarations')}>{tx('Registre des objets à signaler')}</button>}
    {panel==='contacts'&&actor?.role==='agency'&&<ContactBook onClose={()=>openPanel(null)}/>}

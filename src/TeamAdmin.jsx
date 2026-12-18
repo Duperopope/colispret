@@ -309,10 +309,10 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    <h3>{tx("Bureaux actifs")}</h3>
    {!sites.some(s=>s.active)?<p>{tx("Aucun bureau actif.")}</p>:<ul className="records">
     {sites.filter(s=>s.active).map(s=><li className="record cp-account-record" key={s.id}>
-     <span><strong>{s.name}</strong> · {tx(kinds[s.kind])??s.kind}</span>
+     <span><strong>{s.name}</strong><br/><small>{tx(s.kind==='both'?'Départ et arrivée activés':kinds[s.kind])??s.kind}</small></span>
      <div className="cp-account-actions">
-      {s.kind!=='both'&&<ActionIcon icon={ArrowLeftRight} label={tx("Activer départ et arrivée")} disabled={busy} onClick={()=>{setOfficeAction(null);setOfficeError('');setDual(s);}}/>}
-      <ActionIcon icon={Archive} label={tx("Retirer le bureau")} disabled={busy} onClick={()=>{setDual(null);setOfficeError('');setOfficeAction(s);}}/>
+      {s.kind!=='both'&&<ActionIcon icon={ArrowLeftRight} label={tx("Activer départ et arrivée")} disabled={busy} onClick={()=>{setOfficeAction(null);setOfficeError('');setDual(s);}}>{tx('Activer départ et arrivée')}</ActionIcon>}
+      <ActionIcon icon={Archive} label={tx("Retirer le bureau")} disabled={busy} onClick={()=>{setDual(null);setOfficeError('');setOfficeAction(s);}}>{tx('Retirer le bureau')}</ActionIcon>
      </div>
     </li>)}
    </ul>}

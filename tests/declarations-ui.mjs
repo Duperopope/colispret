@@ -8,7 +8,7 @@ try{
  await server.listen();
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
  const page=await browser.newPage({viewport:{width:390,height:820}});
- const errors=[],calls=[];
+ const errors=[],calls=[];let otherActive=true;
  page.on('pageerror',err=>errors.push(err.message));
  await page.route('https://*.supabase.co/**',async route=>{
   const request=route.request(),name=new URL(request.url()).pathname.split('/').pop(),args=request.postDataJSON();
@@ -23,7 +23,10 @@ try{
    case 'cp_get_parcel':return route.fulfill({json:parcel});
    case 'cp_city_colors':return route.fulfill({json:{}});
    case 'cp_activate_my_admin_invite':case 'cp_activate_my_admin':case 'cp_my_admin':return route.fulfill({json:null});
-   case 'cp_declaration_sites':return route.fulfill({json:[{id:site,name:'Test bureau',timezone:'Africa/Casablanca'}]});
+   case 'cp_declaration_sites':return route.fulfill({json:[
+    ...(otherActive?[{id:'000-other',name:'Autre bureau actif',timezone:'Europe/Paris',active:true}]:[]),
+    {id:site,name:'Test bureau',timezone:'Africa/Casablanca',active:true},
+    {id:'000-archived',name:'Bureau historique',timezone:'Europe/Paris',active:false}]});
    case 'cp_weekly_declarations':return route.fulfill({json:args.p_after?{rows:[{...item,id:site,reference:null,label:'Objet refusé (exemple)',quantity:1}],next_cursor:null}:{rows:[item],next_cursor:id}});
    case 'cp_add_parcel_declaration':return route.fulfill({json:true});
    default:throw Error('RPC inattendue: '+name);
@@ -43,7 +46,7 @@ try{
  assert.equal(request.p_parcel_id,id);assert.equal(request.p_quantity,2);assert.equal(request.p_label,'Lampe <exemple>');
  await btn('Tous les colis').click();
  await btn('Registre des objets à signaler').click();
- await page.getByText('Test bureau',{exact:true}).waitFor();
+ await page.locator('.cp-reg-context bdi').filter({hasText:'Test bureau'}).waitFor();
  assert.equal(await page.getByRole('combobox',{name:'Bureau'}).count(),0);
  assert.equal(await page.getByLabel('Semaine du lundi').isVisible(),false);
  assert.equal(calls.filter(x=>x.name==='cp_weekly_declarations').length,0);
@@ -55,6 +58,8 @@ try{
  await page.waitForFunction(()=>document.querySelector('dialog video')?.currentTime>.15);
  await btn('Fermer').click();
  await tutorial.waitFor({state:'hidden'});
+ await page.getByText('Bureau de saisie',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Bureau du relevé').isVisible(),false);
  await page.getByRole('button',{name:/Signaler un objet Sans créer de colis/i}).click();
  await page.getByRole('heading',{name:'Signaler un objet sans colis'}).waitFor();
  if(process.env.TEAM_DIR)await page.screenshot({path:process.env.TEAM_DIR+'/registre-fr-saisie.png'});
@@ -65,6 +70,15 @@ try{
  await page.getByText('Fuseau horaire : Maroc (Casablanca)',{exact:true}).waitFor();
  await page.getByRole('button',{name:/Voir le relevé Consulter et imprimer par semaine/i}).click();
  assert.equal(calls.filter(x=>x.name==='cp_weekly_declarations').length,0);
+ const office=page.getByLabel('Bureau du relevé');
+ assert.equal(await office.inputValue(),site,'Le bureau de saisie est le choix par défaut');
+ assert.match((await office.locator('option').allTextContents()).at(-1),/Retiré, historique uniquement/);
+ await office.selectOption('000-other');
+ await page.getByRole('button',{name:/Signaler un objet Sans créer de colis/i}).waitFor();
+ otherActive=false;
+ await btn('Actualiser').click();
+ await page.waitForFunction(()=>!Array.from(document.querySelectorAll('.cp-reg select option')).some(o=>o.value==='000-other'));
+ assert.equal(await office.inputValue(),site,'Le bureau retiré n’est plus sélectionnable après actualisation');
  await page.getByLabel('Semaine du lundi').fill('2026-04-03');
  await btn('Semaine précédente').click();
  assert.equal(await page.getByLabel('Semaine du lundi').inputValue(),'2026-03-23');

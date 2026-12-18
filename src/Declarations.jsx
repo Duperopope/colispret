@@ -82,23 +82,34 @@ function printReport(tx,results,week,site,timezone){
  try{target.focus();target.print();}catch{frame.remove();}
 }
 
-export function DeclarationRegister({onClose,agencySiteId}){
+export function DeclarationRegister({onClose,agencySiteId,refreshKey=0}){
  const tx=useTeamText();
  const [sites,setSites]=useState(null),[site,setSite]=useState(''),[week,setWeek]=useState(monday(today('Europe/Paris')));
  const selectedOffice=sites?.find(s=>s.id===site);
+ const entryOffice=sites?.find(s=>s.id===agencySiteId&&s.active!==false);
  const timezone=selectedOffice?.timezone||'Europe/Paris';
  const [mode,setMode]=useState(null);
  const [report,setReport]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
 
  useEffect(()=>{
   let active=true;
+  const current=site;
+  const previousZone=timezone;
+  setError('');
   cloudRPC('cp_declaration_sites').then(options=>{
    if(!active)return;
+   if(!Array.isArray(options))throw Error();
    setSites(options);
-   if(options.length){const first=options[0];setSite(first.id);setWeek(monday(today(first.timezone)));}
+   const next=options.find(option=>option.id===current)??options.find(option=>option.id===agencySiteId&&option.active!==false)??options[0];
+   if(next?.id!==current){
+    setSite(next?.id??'');setReport(null);
+    if(next)setWeek(monday(today(next.timezone)));
+   }else if(next&&next.timezone!==previousZone){
+    setWeek(monday(today(next.timezone)));setReport(null);
+   }
   }).catch(()=>{if(active)setError(loadError);});
   return()=>{active=false;};
- },[]);
+ },[agencySiteId,refreshKey]);
  function reset(){setReport(null);setError('');}
  async function load(append=false){
   if(busy||!site||!week)return;
@@ -110,7 +121,7 @@ export function DeclarationRegister({onClose,agencySiteId}){
   }catch{setError(loadError);}
   finally{setBusy(false);}
  }
- const canAdd=site&&site===agencySiteId;
+ const canAdd=Boolean(entryOffice);
  const changeMode=next=>setMode(mode===next?null:next);
  return <section className="cp-reg" aria-label={tx(title)}>
   <header className="cp-reg-head">
@@ -118,16 +129,12 @@ export function DeclarationRegister({onClose,agencySiteId}){
    <button type="button" className="btn secondary cp-reg-back" onClick={onClose}><ArrowLeft size={17} aria-hidden="true"/>{tx('Retour aux colis')}</button>
   </header>
   {!sites&&!error&&<p role="status">{tx('Communication avec le serveur…')}</p>}
-  {selectedOffice&&<div className="cp-reg-context">
+  {entryOffice&&<div className="cp-reg-context">
    <Building2 size={20} aria-hidden="true"/>
-   <div>{sites.length===1?<strong><bdi>{selectedOffice.name}</bdi></strong>:<label className="field">
-    {tx('Bureau')}<select value={site} disabled={busy} onChange={e=>{
-     const next=sites.find(s=>s.id===e.target.value);if(week===monday(today(timezone)))setWeek(monday(today(next.timezone)));
-     setSite(next.id);if(mode==='entry'&&next.id!==agencySiteId)setMode(null);reset();
-    }}>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
-   </label>}
-   <small>{tx('Fuseau horaire')} : {tx(zones[timezone])}{selectedOffice.timezone_default&&' '+tx('(par défaut)')}</small></div>
+   <div><small>{tx('Bureau de saisie')}</small><strong><bdi>{entryOffice.name}</bdi></strong>
+   <small>{tx('Fuseau horaire')} : {tx(zones[entryOffice.timezone])}{entryOffice.timezone_default&&' '+tx('(par défaut)')}</small></div>
   </div>}
+  {sites?.length===0&&<p role="status">{tx('Aucun bureau disponible pour ce registre.')}</p>}
   {selectedOffice&&<div className="cp-reg-actions">
    {canAdd&&<button type="button" className="cp-reg-action cp-reg-action-primary" aria-expanded={mode==='entry'} aria-controls="cp-reg-entry" onClick={()=>changeMode('entry')}>
     <PackagePlus size={23} aria-hidden="true"/><span><strong>{tx('Signaler un objet')}</strong><small>{tx('Sans créer de colis')}</small></span><ChevronRight size={18} aria-hidden="true"/>
@@ -138,10 +145,23 @@ export function DeclarationRegister({onClose,agencySiteId}){
   </div>}
   {canAdd&&<section id="cp-reg-entry" className="cp-reg-panel" hidden={mode!=='entry'}>
    <h3>{tx('Signaler un objet sans colis')}</h3>
-   <ParcelDeclaration key={site} onAdded={reset} embedded/>
+   <ParcelDeclaration key={entryOffice.id} onAdded={reset} embedded/>
   </section>}
   {selectedOffice&&<section id="cp-reg-report" className="cp-reg-panel" hidden={mode!=='report'}>
    <h3><CalendarDays size={20} aria-hidden="true"/>{tx('Relevé de la semaine')}</h3>
+   <div className="cp-reg-context">
+    <Building2 size={20} aria-hidden="true"/>
+    <div>{sites.length===1?<strong><bdi>{selectedOffice.name}</bdi></strong>:<label className="field">
+     {tx('Bureau du relevé')}<select aria-label={tx('Bureau du relevé')} value={site} disabled={busy} onChange={event=>{
+      const next=sites.find(s=>s.id===event.target.value);
+      if(!next)return;
+      if(week===monday(today(timezone)))setWeek(monday(today(next.timezone)));
+      setSite(next.id);reset();
+     }}>{sites.map(s=><option key={s.id} value={s.id}>{s.name}{s.active===false?' · '+tx('Retiré, historique uniquement'):''}</option>)}</select>
+    </label>}
+    {selectedOffice.id!==entryOffice?.id&&<small>{tx('Fuseau horaire')} : {tx(zones[timezone])}{selectedOffice.timezone_default&&' '+tx('(par défaut)')}</small>}
+    </div>
+   </div>
    <form className="cp-reg-report-controls" onSubmit={e=>{e.preventDefault();void load();}}>
     <div className="cp-declaration-week">
      <button type="button" className="btn secondary cp-week-prev" aria-label={tx('Semaine précédente')} disabled={busy||!week} onClick={()=>{setWeek(shiftDate(week,-7));reset()}}><ChevronLeft size={18} aria-hidden="true"/></button>

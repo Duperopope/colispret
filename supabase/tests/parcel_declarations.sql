@@ -5,6 +5,10 @@ select ('81000000-0000-4000-8000-00000000000'||g)::uuid,'register-'||g||'@exampl
 insert into cp_private.sites(id,name,kind) values
  ('82000000-0000-4000-8000-000000000001','Test France','both'),
  ('82000000-0000-4000-8000-000000000002','Test Maroc','both');
+insert into cp_private.sites(id,name,kind,active) values
+ ('82000000-0000-4000-8000-000000000003','Test retiré sans historique','agency',false),
+ ('82000000-0000-4000-8000-000000000004','Test retiré avec historique','agency',false),
+ ('82000000-0000-4000-8000-000000000005','Test arrivée seule','depot',true);
 insert into cp_private.office_profiles(site_id,country) values('82000000-0000-4000-8000-000000000002','Maroc');
 insert into cp_private.actors(user_id,operator_id,role,site_id) values
  ('81000000-0000-4000-8000-000000000001','TG-9901','agency','82000000-0000-4000-8000-000000000001'),
@@ -23,6 +27,8 @@ insert into cp_private.parcel_declarations(id,site_id,parcel_id,actor_id,created
  (gen_random_uuid(),'82000000-0000-4000-8000-000000000001','83000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000001','2026-04-05 22:00:00+00','Limite exclue',1);
 insert into cp_private.parcel_declarations(id,site_id,parcel_id,actor_id,created_at,label,quantity) values
  (gen_random_uuid(),'82000000-0000-4000-8000-000000000002','83000000-0000-4000-8000-000000000002','81000000-0000-4000-8000-000000000003','2026-04-05 22:00:00+00','Semaine Casablanca',1);
+insert into cp_private.parcel_declarations(id,site_id,actor_id,created_at,label,quantity) values
+ (gen_random_uuid(),'82000000-0000-4000-8000-000000000004','81000000-0000-4000-8000-000000000001','2026-03-30 12:00:00+00','Ancien signalement',1);
 set local role anon;
 do $$begin
  begin perform public.cp_declaration_sites(); raise exception 'anonymous'; exception when insufficient_privilege then null; end;
@@ -54,7 +60,10 @@ begin
  perform set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000004',true);
  begin perform public.cp_weekly_declarations(a,'2026-03-30'); raise exception 'admin read at AAL1'; exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claims','{"aal":"aal2"}',true);
- if jsonb_array_length(public.cp_declaration_sites())<>2 or public.cp_declaration_sites()#>>'{1,timezone}'<>'Africa/Casablanca' then raise exception 'admin offices'; end if;
+ result:=public.cp_declaration_sites();
+ if jsonb_array_length(result)<>3 or result#>>'{1,timezone}'<>'Africa/Casablanca'
+    or result#>>'{2,active}'<>'false' or result::text like '%sans historique%' or result::text like '%arrivée seule%' then raise exception 'admin offices'; end if;
+ if jsonb_array_length(public.cp_weekly_declarations('82000000-0000-4000-8000-000000000004','2026-03-30')->'rows')<>1 then raise exception 'archived history'; end if;
  if jsonb_array_length(public.cp_weekly_declarations(b,'2026-03-30')->'rows')<>1 then raise exception 'Casablanca boundary'; end if;
 end$$;
 rollback;

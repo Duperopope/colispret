@@ -24,6 +24,8 @@ try{
    case 'cp_admin_add_site':
     assert.deepEqual(args,{p_name:'Bureau fictif Casablanca',p_kind:'both'});
     json={id:office,kind:'both',name:args.p_name,active:true};sites.push(json);break;
+   case 'cp_admin_enable_dual_site':
+    assert.deepEqual(args,{p_site_id:origin});sites=sites.map(s=>s.id===origin?{...s,kind:'both'}:s);json=true;break;
    case 'cp_admin_set_site_active':
     writes++;assert.equal(args.p_site_id,office);
     if(blocker)return route.fulfill({status:400,json:{code:'55000',message:blocker}});
@@ -43,6 +45,14 @@ try{
  await login();
  await button('Comptes et accès').click();
  await p.getByRole('group',{name:'Sections d’administration'}).getByRole('button',{name:'Bureaux',exact:true}).click();
+ await button('Activer départ et arrivée').click();
+ assert.equal(await p.getByRole('region',{name:'Confirmer le retrait du bureau',exact:true}).count(),0);
+ await button('Confirmer départ et arrivée').click();
+ const originRow=p.getByRole('listitem').filter({hasText:'Bureau test départ'});
+ await originRow.getByText('Départ et arrivée activés',{exact:true}).waitFor();
+ assert.equal(await originRow.getByRole('button',{name:'Activer départ et arrivée'}).count(),0);
+ assert.equal(await originRow.getByRole('button',{name:'Retirer le bureau'}).textContent(),'Retirer le bureau');
+ assert.equal(writes,0,'L’activation du double rôle n’archive aucun bureau');
  await p.getByLabel('Nom du bureau').fill('Bureau fictif Casablanca');await button('Ajouter le bureau').click();
  await p.getByText('Bureau ajouté.').waitFor();
  const bureau=p.getByRole('listitem').filter({hasText:'Bureau fictif Casablanca'});
