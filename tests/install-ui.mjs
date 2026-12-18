@@ -3,16 +3,16 @@ import {chromium,devices} from 'playwright';
 const base=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
 const scenarios=[
- ['iPhone',devices['iPhone 13'],'Partager → Écran d’accueil'],
- ['iPad mode bureau',{...devices['iPad Mini'],userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'},'Partager → Écran d’accueil'],
- ['Android',devices['Pixel 7'],'Menu du navigateur'],
- ['Samsung Internet',{...devices['Pixel 7'],userAgent:devices['Pixel 7'].userAgent.replace('Chrome/','SamsungBrowser/27.0 Chrome/')},'Samsung Internet : menu'],
- ['Safari sur Mac',{userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15'},'Ajouter au Dock'],
- ['Edge',{userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36 Edg/133.0.0.0'},null],
- ['Firefox',{userAgent:'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0'},null]
+ ['iPhone',devices['iPhone 13']],
+ ['iPad mode bureau',{...devices['iPad Mini'],userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'}],
+ ['Android',devices['Pixel 7']],
+ ['Samsung Internet',{...devices['Pixel 7'],userAgent:devices['Pixel 7'].userAgent.replace('Chrome/','SamsungBrowser/27.0 Chrome/')}],
+ ['Safari sur Mac',{userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15'}],
+ ['Edge',{userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36 Edg/133.0.0.0'}],
+ ['Firefox',{userAgent:'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0'}]
 ];
 try{
- for(const [name,settings,keyword] of scenarios){
+ for(const [name,settings] of scenarios){
   const context=await browser.newContext({...settings,locale:'fr-FR'});
   const p=await context.newPage();
   await p.addInitScript((name)=>{
@@ -25,9 +25,8 @@ try{
   },name);
   await p.goto(base);
   await p.getByRole('link',{name:'Connexion',exact:true}).waitFor();
-  const hint=p.locator('.tg-install-hint');
-  if(keyword){await hint.waitFor();assert((await hint.innerText()).includes(keyword));}
-  else assert.equal(await hint.count(),0);
+  assert.equal(await p.locator('.tg-install-hint').count(),0);
+  assert.equal((await p.locator('.tg-footer-actions').textContent()).trim(),'');
   assert.equal(await p.getByText('Sur Android, ouvrez ce site dans Chrome pour l’installer.').count(),0);
   assert.equal(await p.getByRole('button',{name:'Installer l’application',exact:true}).count(),0);
   assert.equal(await p.getByRole('dialog').count(),0);
@@ -38,6 +37,28 @@ try{
   await context.close();
   console.log(name+': pas de faux bouton, aucun binaire, accès équipe');
  }
+ const early=await browser.newContext({...devices['Pixel 7'],locale:'fr-FR'});
+ const beforeBundle=await early.newPage();
+ await beforeBundle.addInitScript(()=>Object.defineProperty(navigator,'install',{value:undefined}));
+ await beforeBundle.route('**/assets/index-*.js',async route=>{
+  await beforeBundle.waitForFunction(()=>!!window.colispretInstallPrompt);
+  const captured=await beforeBundle.evaluate(()=>{
+   if(!window.colispretInstallPrompt)return false;
+   window.earlyClicks=0;
+   const event=new Event('beforeinstallprompt',{cancelable:true});
+   event.prompt=async()=>{window.earlyClicks++;return {outcome:'accepted'};};
+   dispatchEvent(event);
+   return event.defaultPrevented&&window.colispretInstallPrompt.current()===event;
+  });
+  assert(captured,'L’invite est captée avant le chargement du bundle React');
+  await route.continue();
+ });
+ await beforeBundle.goto(base);
+ await beforeBundle.getByRole('button',{name:'Installer l’application',exact:true}).click();
+ await beforeBundle.getByText('Demande d’installation acceptée.').waitFor();
+ assert.equal(await beforeBundle.evaluate(()=>window.earlyClicks),1);
+ await early.close();
+ console.log('Invite précoce : conservée avant React et ouverte au clic');
  const context=await browser.newContext({viewport:{width:320,height:680}});
  const p=await context.newPage();
  await p.addInitScript(()=>Object.defineProperty(navigator,'install',{value:undefined,configurable:true}));

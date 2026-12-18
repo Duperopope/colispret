@@ -13,9 +13,9 @@ const exec=promisify(execFile);
 let browser,server;
 try{
  await mkdir(join(dir,'assets'));
- for(const name of ['logo.svg','icon-192.png','icon-512.png','parcel.svg','manifest.webmanifest'])await writeFile(join(dir,name),await readFile(join(root,'public',name)));
+ for(const name of ['logo.svg','icon-192.png','icon-512.png','parcel.svg','manifest.webmanifest','install-ready.js'])await writeFile(join(dir,name),await readFile(join(root,'public',name)));
  // Retain the real CSP and metadata, substituting only a tiny test entrypoint.
- const html=(await readFile(join(root,'index.html'),'utf8')).replace('src="/src/main.jsx"','src="/colispret/assets/app.js"').replaceAll('href="/manifest.webmanifest"','href="/colispret/manifest.webmanifest"').replaceAll('href="/logo.svg"','href="/colispret/logo.svg"').replaceAll('href="/icon-192.png"','href="/colispret/icon-192.png"').replaceAll('src="/logo.svg"','src="/colispret/logo.svg"');
+ const html=(await readFile(join(root,'index.html'),'utf8')).replace('%BASE_URL%','/colispret/').replace('src="/src/main.jsx"','src="/colispret/assets/app.js"').replaceAll('href="/manifest.webmanifest"','href="/colispret/manifest.webmanifest"').replaceAll('href="/logo.svg"','href="/colispret/logo.svg"').replaceAll('href="/icon-192.png"','href="/colispret/icon-192.png"').replaceAll('src="/logo.svg"','src="/colispret/logo.svg"');
  const pathFor=version=>`/colispret/assets/app-${version}.js`;
  const installShell=async(version)=>{
   await writeFile(join(dir,'index.html'),html.replace('/colispret/assets/app.js',pathFor(version)));

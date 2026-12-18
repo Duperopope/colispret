@@ -1,17 +1,19 @@
 import {useState,useSyncExternalStore} from 'react';
-import {CheckCircle2,Download,Share} from 'lucide-react';
+import {CheckCircle2,Download} from 'lucide-react';
 import {usePublicLanguage} from './PublicLanguage';
 
 function installedMode(){
  return navigator.standalone===true||['standalone','minimal-ui','window-controls-overlay'].some(mode=>matchMedia('(display-mode: '+mode+')').matches);
 }
 const subscribers=new Set();
-let snapshot={prompt:null,installed:installedMode()};
+const bridge=window.colispretInstallPrompt;
+let snapshot={prompt:bridge?.current()??null,installed:installedMode()};
 function change(next){
  snapshot={...snapshot,...next};subscribers.forEach(notify=>notify());
 }
 // Capture as soon as the bundle evaluates, including before React's first render.
-addEventListener('beforeinstallprompt',event=>{
+if(bridge)addEventListener('colispret-install-ready',()=>change({prompt:bridge.current()}));
+else addEventListener('beforeinstallprompt',event=>{
  if(typeof event.prompt!=='function')return;
  event.preventDefault();
  change({prompt:event});
@@ -21,15 +23,7 @@ function subscribe(notify){subscribers.add(notify);return ()=>subscribers.delete
 function read(){return snapshot;}
 export function useWebInstall(){
  const state=useSyncExternalStore(subscribe,read);
- return {...state,clearPrompt:used=>{if(snapshot.prompt===used)change({prompt:null});}};
-}
-function platformHint(t){
- const ua=navigator.userAgent||'', device=ua+' '+(navigator.platform||'');
- if(/iPad|iPhone|iPod/.test(device)||(/Mac/.test(device)&&navigator.maxTouchPoints>1))return t.installAppleSteps;
- if(/SamsungBrowser\//.test(ua))return t.installSamsungSteps;
- if(/Android/i.test(device))return t.installAndroidSteps;
- if(/Mac/.test(device)&&/Safari\//.test(ua)&&!/Chrome|Chromium|Edg|OPR|Firefox/.test(ua))return t.installMacSteps;
- return null;
+ return {...state,clearPrompt:used=>{if(bridge)bridge.clear(used);else if(snapshot.prompt===used)change({prompt:null});}};
 }
 export function InstallAction({installation}){
  const {t}=usePublicLanguage();
@@ -57,6 +51,5 @@ export function InstallAction({installation}){
  if(prompt||canInstall)return <button className="tg-install-action" type="button" onClick={handle} disabled={busy}>
   <Download size={18} aria-hidden="true"/>{t.install}
  </button>;
- const hint=platformHint(t);
- return hint?<p className="tg-install-hint"><Share size={15} aria-hidden="true"/>{hint}</p>:null;
+ return null;
 }
