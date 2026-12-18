@@ -1,3 +1,4 @@
+import {useTeamText} from './TeamLanguage';
 import {useEffect,useRef,useState} from 'react';
 import {X,ArrowLeft,Check,Copy,Share2,Download,MonitorSmartphone,ShieldCheck} from 'lucide-react';
 import {blankAddress,limits} from './model';
@@ -10,7 +11,7 @@ export const today=()=>{const d=new Date();return new Date(+d-d.getTimezoneOffse
 export const addressOf=a=>Object.fromEntries(Object.keys(blankAddress()).map(key=>[key,a?.[key]??'']));
 export const person=a=>a.name||a.company;
 export const locationOf=a=>[a.postalCode,a.city,a.country==='France'?'':a.country].filter(Boolean).join(' ');
-export const statusLabel=s=><span className={'status '+s}>{statuses[s]}</span>;
+export const statusLabel=(s,tx=x=>x)=><span className={'status '+s}>{tx(statuses[s])}</span>;
 export async function download(filename,value,mime='application/json'){
  const blob=new Blob([value],{type:mime});
  if(location.hostname==='appassets.androidplatform.net'&&!native())throw Error('Le service de fichiers Android est indisponible. Rouvrez l’application avant de réessayer.');
@@ -24,14 +25,15 @@ export async function download(filename,value,mime='application/json'){
  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 }
 export function Dialog({title,back,close,children,wide=false,dirty}){
+ const tx=useTeamText();
  const ref=useRef();
  useEffect(()=>{
   const d=ref.current,el=document.activeElement;d.showModal();d.scrollTop=0;
   return ()=>{d.close();if(el?.isConnected)el.focus({preventScroll:true})};
  },[]);
- function cancel(){if(!dirty?.current||confirm('Quitter sans enregistrer les modifications ?'))close()}
+ function cancel(){if(!dirty?.current||confirm(tx("Quitter sans enregistrer les modifications ?")))close()}
  return <dialog ref={ref} aria-labelledby="modal-title" className={wide?'wide':''} onCancel={e=>{e.preventDefault();cancel()}}>
-  <div className="dialog-head">{back&&<button type="button" className="icon" aria-label="Retour" onClick={back}><ArrowLeft/></button>}<h2 id="modal-title">{title}</h2><button className="icon" type="button" onClick={cancel} aria-label="Fermer"><X/></button></div>
+  <div className="dialog-head">{back&&<button type="button" className="icon" aria-label={tx("Retour")} onClick={back}><ArrowLeft/></button>}<h2 id="modal-title">{tx(title)}</h2><button className="icon" type="button" onClick={cancel} aria-label={tx("Fermer")}><X/></button></div>
   {children}
  </dialog>
 }
@@ -85,6 +87,7 @@ export function Install({prompt,setPrompt,installed}){
  </div>
 }
 export function Confirm({message,action,label,close}){
+ const tx=useTeamText();
  const [err,setErr]=useState('');
- return <div className="body flow"><p>{message}</p><div className="row"><button onClick={close} className="btn secondary">Annuler</button><button className="btn danger" onClick={async()=>{try{await action()}catch(e){setErr(e.message)}}}><Check/>{label}</button></div>{err&&<p role="alert">{err}</p>}</div>
+ return <div className="body flow"><p>{message}</p><div className="row"><button onClick={close} className="btn secondary">{tx("Annuler")}</button><button className="btn danger" onClick={async()=>{try{await action()}catch(e){setErr(e.message)}}}><Check/>{label}</button></div>{err&&<p role="alert">{err}</p>}</div>
 }

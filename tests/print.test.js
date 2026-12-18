@@ -32,6 +32,24 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
       if(title.textContent!==person.city||!label.textContent.includes('Fragile')||
         getComputedStyle(title.parentElement).backgroundColor!=='rgb(21, 94, 239)'||
         getComputedStyle(label).borderLeftColor!=='rgb(21, 94, 239)')throw new Error('Repères de tri absents');
+      const marks=[...label.querySelectorAll('.cp-handling-mark')];
+      if(marks.map(mark=>mark.dataset.handling).join(',')!=='fragile,upright,dry,unstackable')throw new Error('Pictogrammes de manutention incomplets ou en double');
+      const heading=label.querySelector('h1').getBoundingClientRect();
+      let previous=heading.right;
+      for(const mark of marks){
+       const icon=mark.querySelector('svg');
+       const rect=icon.getBoundingClientRect();
+       if(rect.width<24||rect.height<24||rect.left<previous-.5||rect.left<strip.right||rect.bottom>=qr.top||
+        getComputedStyle(icon).stroke!=='rgb(17, 17, 17)'||!icon.querySelector('path')){
+        throw new Error('Pictogramme illisible ou superposé');
+       }
+       previous=rect.right;
+      }
+      const printed=await window.preparePrint({parcels:[{...parcel,handling:['upright']}],sender:person,format,connected});
+      if(printed.querySelectorAll('.cp-handling-mark').length!==1||!printed.querySelector('[data-handling=upright]'))throw new Error('Mention non sélectionnée imprimée');
+      const empty=await window.preparePrint({parcels:[{...parcel,handling:[]}],sender:person,format,connected});
+      if(empty.querySelector('.cp-handling-marks'))throw new Error('Un colis sans mention ne doit pas recevoir un pictogramme');
+
      }
     }
     const overflow=[];
@@ -50,6 +68,14 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
    const size=info.match(/Page size:\s+([\d.]+) x ([\d.]+) pts/);const expected=format==='thermal'?[100,150]:[210,297];for(let i=0;i<2;i++)assert(Math.abs(Number(size[i+1])*25.4/72-expected[i])<.2,'Physical page size');
    const contents=execFileSync('pdftotext',['-layout',pdf,'-'],{encoding:'utf8'});assert(!contents.includes('PRIVATE_NOTE'));assert(!contents.includes('APPLICATION_NOT_PRINTED'));assert(contents.includes('affranchissement'));
    if(connected){assert(contents.includes(trackingNumber));assert(contents.includes('duperopope.github.io/colispret/#suivi'));assert(!contents.includes(parcel.id));}
+   if(format==='a4'||format==='thermal'){
+    assert.match(contents,/Fragile/);
+    const printedIcons=await page.locator('.cp-handling-mark svg').evaluateAll(nodes=>nodes.every(node=>{
+     const {width,height}=node.getBoundingClientRect();
+     return width>=24&&height>=24&&getComputedStyle(node).visibility==='visible';
+    }));
+    assert(printedIcons,'SVG drawings keep their physical dimensions in print media');
+   }
    if(carriesQR){
     const raster=join(output,format+'-raster');execFileSync('pdftoppm',['-f','1','-l','1','-r','150','-png','-singlefile',pdf,raster]);
     const png='data:image/png;base64,'+(await readFile(raster+'.png')).toString('base64');

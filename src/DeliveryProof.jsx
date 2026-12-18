@@ -1,3 +1,4 @@
+import {useTeamText} from './TeamLanguage';
 import {useEffect,useRef,useState} from 'react'
 import {download} from './common'
 import {archiveLimit,sealProof,readProof} from './proof.js'
@@ -24,6 +25,7 @@ export function DeliveryProof({shipmentId,onChange,mode}){
 }
 
 export function IdentityProofDemo(){
+ const tx=useTeamText();
  const [media,setMedia]=useState(null),[receipt,setReceipt]=useState(null)
  const [password,setPassword]=useState(''),[again,repeat]=useState('')
  const [checked,check]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('')
@@ -39,26 +41,27 @@ export function IdentityProofDemo(){
    if(active.current){setReceipt(proof);setPassword('');repeat('');setMedia(null);check(false)}
   }catch(e){setError(e.message)}finally{setBusy(false)}
  }
- return <section className="cp-proof cp-proof-demo" aria-label="Essai avec une carte fictive">
-  <h3>Au dépôt : essai avec une carte fictive</h3>
-  <p>Ne photographiez ni n’importez de vraie pièce d’identité. Cette démo génère la carte et la signature factices. Elle ne modifie aucun colis.</p>
+ return <section className="cp-proof cp-proof-demo" aria-label={tx("Essai avec une carte fictive")}>
+  <h3>{tx("Au dépôt : essai avec une carte fictive")}</h3>
+  <p>{tx("Ne photographiez ni n’importez de vraie pièce d’identité. Cette démo génère la carte et la signature factices. Elle ne modifie aucun colis.")}</p>
   {receipt?<><ProofReader key={receipt.archiveSha256} proof={receipt} demo/>
-   <button type="button" className="btn secondary" onClick={()=>setReceipt(null)}>Recommencer l’essai</button></>:
+   <button type="button" className="btn secondary" onClick={()=>setReceipt(null)}>{tx("Recommencer l’essai")}</button></>:
    <fieldset className="cp-proof" disabled={busy}>
-    {!media?<button type="button" className="btn secondary" onClick={()=>{try{setMedia(fictionalProofMedia())}catch{setError('Impossible de générer la carte fictive.')}}}>Générer la carte et la signature factices</button>:<>
+    {!media?<button type="button" className="btn secondary" onClick={()=>{try{setMedia(fictionalProofMedia())}catch{setError('Impossible de générer la carte fictive.')}}}>{tx("Générer la carte et la signature factices")}</button>:<>
      <img src={media.photo} alt="Spécimen de carte fictive : Démo Exemple, référence TEST-0000"/>
      <img src={media.signature} alt="Tracé de démonstration généré"/>
-     <label className="check"><input type="checkbox" checked={checked} onChange={e=>check(e.target.checked)}/>J’ai vérifié la carte fictive.</label>
-     <label>Mot de passe de l’essai (12 caractères minimum)<input type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
-     <label>Confirmer le mot de passe de l’essai<input type="password" autoComplete="new-password" value={again} onChange={e=>repeat(e.target.value)}/></label>
-     <button type="button" className="btn secondary" disabled={!checked||!password||!again||busy} onClick={save}>Enregistrer la preuve fictive chiffrée</button>
+     <label className="check"><input type="checkbox" checked={checked} onChange={e=>check(e.target.checked)}/>{tx("J’ai vérifié la carte fictive.")}</label>
+     <label>{tx("Mot de passe de l’essai (12 caractères minimum)")}<input type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+     <label>{tx("Confirmer le mot de passe de l’essai")}<input type="password" autoComplete="new-password" value={again} onChange={e=>repeat(e.target.value)}/></label>
+     <button type="button" className="btn secondary" disabled={!checked||!password||!again||busy} onClick={save}>{tx("Enregistrer la preuve fictive chiffrée")}</button>
     </>}
-    {error&&<p role="alert">{error}</p>}
+    {error&&<p role="alert">{tx(error)}</p>}
    </fieldset>}
  </section>
 }
 
 function ParcelDeliveryProof({shipmentId,onChange}){
+ const tx=useTeamText();
  const pad=useRef(null),stroke=useRef(null),active=useRef(true)
  const [checked,check]=useState(false),[photo,setPhoto]=useState(''),[signed,sign]=useState(false)
  const [password,setPassword]=useState(''),[again,repeat]=useState('')
@@ -96,32 +99,31 @@ function ParcelDeliveryProof({shipmentId,onChange}){
   }catch(e){setError(e.message)}finally{setBusy(false)}
  }
  if(receipt)return <div className="cp-proof">
-  <label className="check"><input type="checkbox" onChange={e=>onChange(e.target.checked?receipt:null)}/>J’ai vérifié que la preuve chiffrée est enregistrée.</label>
-  <button type="button" className="btn secondary" onClick={()=>{onChange(null);setReceipt(null)}}>Refaire la preuve</button>
+  <label className="check"><input type="checkbox" onChange={e=>onChange(e.target.checked?receipt:null)}/>{tx("J’ai vérifié que la preuve chiffrée est enregistrée.")}</label>
+  <button type="button" className="btn secondary" onClick={()=>{onChange(null);setReceipt(null)}}>{tx("Refaire la preuve")}</button>
  </div>
  return <fieldset className="cp-proof" disabled={busy}>
-  <legend>Remise au destinataire</legend>
-  <label className="check"><input type="checkbox" checked={checked} onChange={e=>check(e.target.checked)}/>J’ai vérifié le nom et la photo sur la pièce d’identité présentée.</label>
-  <label>Photo du colis à la remise
-   <small>Ne photographiez ni pièce d’identité ni visage. Évitez les coordonnées sur l’étiquette.</small>
+  <legend>{tx("Remise au destinataire")}</legend>
+  <label className="check"><input type="checkbox" checked={checked} onChange={e=>check(e.target.checked)}/>{tx("J’ai vérifié le nom et la photo sur la pièce d’identité présentée.")}</label>
+  <label>{tx("Photo du colis à la remise")}<small>{tx("Ne photographiez ni pièce d’identité ni visage. Évitez les coordonnées sur l’étiquette.")}</small>
    <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={pick}/>
   </label>
   {photo&&<img src={photo} alt="Colis photographié"/>}
-  <div>Signature du destinataire
-   <small>Je confirme avoir reçu le colis. Je signe dans le cadre.</small>
-   <canvas width="720" height="220" ref={pad} aria-label="Signature du destinataire au doigt ou à la souris"
+  <div>{tx("Signature du destinataire")}<small>{tx("Je confirme avoir reçu le colis. Je signe dans le cadre.")}</small>
+   <canvas width="720" height="220" ref={pad} aria-label={tx("Signature du destinataire au doigt ou à la souris")}
     onPointerDown={draw} onPointerMove={draw} onLostPointerCapture={()=>{stroke.current=null}}/>
-   <button type="button" className="btn secondary" onClick={()=>{pad.current.getContext('2d').clearRect(0,0,720,220);sign(false)}}>Effacer la signature</button>
+   <button type="button" className="btn secondary" onClick={()=>{pad.current.getContext('2d').clearRect(0,0,720,220);sign(false)}}>{tx("Effacer la signature")}</button>
   </div>
-  <small>Seul le fichier chiffré contient les images. Conservez-le en lieu sûr. Le mot de passe est irrécupérable.</small>
-  <label>Mot de passe de la preuve (12 caractères minimum)<input type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
-  <label>Confirmer le mot de passe<input type="password" autoComplete="new-password" value={again} onChange={e=>repeat(e.target.value)}/></label>
-  {error&&<p role="alert">{error}</p>}
-  <button type="button" className="btn secondary" disabled={!checked||!photo||!signed||!again||!password||busy} onClick={save}>Enregistrer la preuve chiffrée</button>
+  <small>{tx("Seul le fichier chiffré contient les images. Conservez-le en lieu sûr. Le mot de passe est irrécupérable.")}</small>
+  <label>{tx("Mot de passe de la preuve (12 caractères minimum)")}<input type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+  <label>{tx("Confirmer le mot de passe")}<input type="password" autoComplete="new-password" value={again} onChange={e=>repeat(e.target.value)}/></label>
+  {error&&<p role="alert">{tx(error)}</p>}
+  <button type="button" className="btn secondary" disabled={!checked||!photo||!signed||!again||!password||busy} onClick={save}>{tx("Enregistrer la preuve chiffrée")}</button>
  </fieldset>
 }
 
 export function ProofReader({proof,demo=false}){
+ const tx=useTeamText();
  const [media,show]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false)
  const input=useRef(null),pass=useRef(null)
  async function unlock(){
@@ -134,14 +136,14 @@ export function ProofReader({proof,demo=false}){
  }
  if(!proof)return null
  return <div className="cp-proof">
-  <strong>{demo?'Essai uniquement · Aucune remise validée':'Identité contrôlée · Remise signée'}</strong>
+  <strong>{demo?tx("Essai uniquement · Aucune remise validée"):tx("Identité contrôlée · Remise signée")}</strong>
   {media?<><img src={media.photo} alt={demo?'Carte fictive déchiffrée':'Photo du colis remis'}/><img src={media.signature} alt={demo?'Signature fictive déchiffrée':'Signature de réception'}/>
-   <button className="btn secondary" type="button" onClick={()=>show(null)}>Masquer les images</button></>:
-   <details><summary>Consulter la preuve chiffrée</summary>
-    <label>Fichier de remise<input type="file" ref={input} accept=".json,application/json"/></label>
-    <label>Mot de passe de la preuve<input type="password" autoComplete="off" ref={pass}/></label>
-    {error&&<p role="alert">{error}</p>}
-    <button className="btn secondary" type="button" disabled={busy} onClick={unlock}>Afficher la preuve</button>
+   <button className="btn secondary" type="button" onClick={()=>show(null)}>{tx("Masquer les images")}</button></>:
+   <details><summary>{tx("Consulter la preuve chiffrée")}</summary>
+    <label>{tx("Fichier de remise")}<input type="file" ref={input} accept=".json,application/json"/></label>
+    <label>{tx("Mot de passe de la preuve")}<input type="password" autoComplete="off" ref={pass}/></label>
+    {error&&<p role="alert">{tx(error)}</p>}
+    <button className="btn secondary" type="button" disabled={busy} onClick={unlock}>{tx("Afficher la preuve")}</button>
    </details>}
  </div>
 }

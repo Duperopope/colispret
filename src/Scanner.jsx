@@ -1,9 +1,11 @@
+import {useTeamText} from './TeamLanguage';
 import React,{useEffect,useRef,useState} from 'react';
 import {Camera,ImagePlus,Keyboard,Square} from 'lucide-react';
 import {decodeParcelQR,imageSize,MAX_IMAGE_BYTES} from './qrReader.js';
 import './Scanner.css';
 
 export function Scanner({onRead,connected=false}){
+ const tx=useTeamText();
  const video=useRef(null),stream=useRef(null),timer=useRef(null),expiry=useRef(null),alive=useRef(true),generation=useRef(0),accepted=useRef(false),fileInput=useRef(null);
  const [active,setActive]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[reference,setReference]=useState('');
  const native=typeof window!=='undefined'&&!!window.ColisPretNative;
@@ -40,23 +42,23 @@ export function Scanner({onRead,connected=false}){
  }
  function submit(event){event.preventDefault();const value=reference.trim();if(!value){setMessage('Saisissez la référence inscrite sur le colis.');return;}accepted.current=false;finish(value);}
  return <div className="cp-scan">
-  <p className="cp-scan-intro">{connected?'Scannez un colis qui vous est affecté.':'Retrouvez un colis enregistré sur cet appareil.'} La caméra et les photos sont traitées localement.</p>
+  <p className="cp-scan-intro">{connected?tx("Scannez un colis qui vous est affecté."):tx("Retrouvez un colis enregistré sur cet appareil.")}{' '+tx("La caméra et les photos sont traitées localement.")}</p>
   <div className={'cp-scan-view'+(active?' cp-scan-view-active':'')}>
-   <video ref={video} muted playsInline aria-label="Aperçu de la caméra" hidden={!active}/>
-   {!active&&<div className="cp-scan-placeholder"><Camera size={30} aria-hidden="true"/><strong>Le QR de votre colis</strong><span>Placez le code bien à plat et dans la lumière.</span></div>}
+   <video ref={video} muted playsInline aria-label={tx("Aperçu de la caméra")} hidden={!active}/>
+   {!active&&<div className="cp-scan-placeholder"><Camera size={30} aria-hidden="true"/><strong>{tx("Le QR de votre colis")}</strong><span>{tx("Placez le code bien à plat et dans la lumière.")}</span></div>}
    {active&&<span className="cp-scan-frame" aria-hidden="true"/>}
   </div>
   <div className="cp-scan-actions">
-   {active?<button type="button" className="btn secondary" onClick={()=>{stop();setMessage('Caméra arrêtée.');}}><Square size={18} aria-hidden="true"/>Arrêter la caméra</button>:cameraSupported&&<button type="button" className="btn primary" onClick={startCamera} disabled={busy}><Camera size={18} aria-hidden="true"/>Activer la caméra</button>}
-   <button type="button" className={'btn '+(cameraSupported?'secondary':'primary')} onClick={()=>fileInput.current?.click()} disabled={busy}><ImagePlus size={18} aria-hidden="true"/>Importer une photo</button>
-   <input ref={fileInput} className="cp-scan-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={readPhoto} tabIndex={-1} aria-label="Photo du QR du colis"/>
+   {active?<button type="button" className="btn secondary" onClick={()=>{stop();setMessage('Caméra arrêtée.');}}><Square size={18} aria-hidden="true"/>{tx("Arrêter la caméra")}</button>:cameraSupported&&<button type="button" className="btn primary" onClick={startCamera} disabled={busy}><Camera size={18} aria-hidden="true"/>{tx("Activer la caméra")}</button>}
+   <button type="button" className={'btn '+(cameraSupported?'secondary':'primary')} onClick={()=>fileInput.current?.click()} disabled={busy}><ImagePlus size={18} aria-hidden="true"/>{tx("Importer une photo")}</button>
+   <input ref={fileInput} className="cp-scan-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={readPhoto} tabIndex={-1} aria-label={tx("Photo du QR du colis")}/>
   </div>
-  {!cameraSupported&&<p className="cp-scan-help">{connected?'Importez une photo du QR.':'Importez une photo du QR ou utilisez la référence du colis.'}</p>}
-  <p className="cp-scan-help">JPEG, PNG ou WebP · 12 Mo maximum. Seuls les QR ColisPrêt sont acceptés.</p>
-  <p className="cp-scan-status" role="status" aria-live="polite">{message}</p>
+  {!cameraSupported&&<p className="cp-scan-help">{connected?tx("Importez une photo du QR."):tx("Importez une photo du QR ou utilisez la référence du colis.")}</p>}
+  <p className="cp-scan-help">{tx("JPEG, PNG ou WebP · 12 Mo maximum. Seuls les QR ColisPrêt sont acceptés.")}</p>
+  <p className="cp-scan-status" role="status" aria-live="polite">{tx(message)}</p>
   {!connected&&<form className="cp-scan-manual" onSubmit={submit}>
-   <label htmlFor="cp-scan-reference"><Keyboard size={18} aria-hidden="true"/>Ou saisir une référence</label>
-   <div><input id="cp-scan-reference" value={reference} onChange={e=>setReference(e.target.value)} maxLength={100} placeholder="Référence du colis" autoComplete="off" spellCheck={false}/><button type="submit" className="btn secondary" disabled={!reference.trim()||busy}>Retrouver</button></div>
+   <label htmlFor="cp-scan-reference"><Keyboard size={18} aria-hidden="true"/>{tx("Ou saisir une référence")}</label>
+   <div><input id="cp-scan-reference" value={reference} onChange={e=>setReference(e.target.value)} maxLength={100} placeholder={tx("Référence du colis")} autoComplete="off" spellCheck={false}/><button type="submit" className="btn secondary" disabled={!reference.trim()||busy}>{tx("Retrouver")}</button></div>
   </form>}
  </div>;
 }

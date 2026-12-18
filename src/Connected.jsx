@@ -1,3 +1,4 @@
+import {useTeamText} from './TeamLanguage';
 import {useEffect,useLayoutEffect,useState} from 'react';
 import {cloudConfigured,cloudRPC,getCloudSession,restoreCloudSession,register,signIn,signOut} from './cloud.js';
 import {markActivity,idleRemaining,readTabView,saveTabView} from './tab-session.js';
@@ -58,16 +59,18 @@ function ConnectForm({submit,activate,busy}) {
  </form>;
 }
 function AddressFields({prefix,label,country,onDirty}) {
+ const tx=useTeamText();
  const [address,setAddress]=useState({});
- return <fieldset className="flow cp-connected-address"><legend>{label}</legend><SelectContact kind={prefix} onSelect={value=>{setAddress(value);onDirty?.();}}/>
+ return <fieldset className="flow cp-connected-address"><legend>{tx(label)}</legend><SelectContact kind={prefix} onSelect={value=>{setAddress(value);onDirty?.();}}/>
   <ClientNameFields prefix={prefix} value={address} onChange={setAddress}/>
-  {Object.entries(streetFields).filter(([field])=>field!=='name').map(([field,text])=><label key={field} className="field">{text}<input
+  {Object.entries(streetFields).filter(([field])=>field!=='name').map(([field,text])=><label key={field} className="field">{tx(text)}<input
     name={prefix+'.'+field} required={['name','address','city','country'].includes(field)}
     maxLength={{address:64,name:64,city:40,postalCode:16,country:40,phone:32}[field]}
     value={address[field]??(field==='country'?country:'')} onChange={e=>setAddress(previous=>({...previous,[field]:e.target.value}))} type={field==='phone'?'tel':'text'}/></label>)}
  </fieldset>;
 }
 function Create({options,create,busy,cancel,configure,recheck,onDirty}) {
+ const tx=useTeamText();
  const {depots=[],profiles=[],carriers=[]}=options||{};
  const [profileId,chooseProfile]=useState(''),[vehicleId,chooseVehicle]=useState('');
  const [direction,setDirection]=useState('fr-ma');
@@ -80,112 +83,115 @@ function Create({options,create,busy,cancel,configure,recheck,onDirty}) {
   const ref=fields.get('ref').trim(), weight=fields.get('weight');
   create({p_data:{sender:address('sender'),recipient:address('recipient'),...(ref?{ref}:{}),...(weight?{weight:Number(weight)}:{}),handling:fields.getAll('handling')},p_depot_site_id:fields.get('depot'),p_profile_id:profileId,p_vehicle_id:vehicleId||null});
  }}>
-  <h2>Nouveau colis</h2>
-  {!canCreate?<section className="cp-setup flow" aria-label="Préparer le premier envoi">
-   <h3>Préparer le trajet</h3>
-   <p>Pour enregistrer un colis, choisissez un bureau d’arrivée et une fiche transporteur. Le compte du conducteur n’est pas nécessaire à ce stade.</p>
+  <h2>{tx("Nouveau colis")}</h2>
+  {!canCreate?<section className="cp-setup flow" aria-label={tx("Préparer le premier envoi")}>
+   <h3>{tx("Préparer le trajet")}</h3>
+   <p>{tx("Pour enregistrer un colis, choisissez un bureau d’arrivée et une fiche transporteur. Le compte du conducteur n’est pas nécessaire à ce stade.")}</p>
    <ul className="cp-setup-list">
-    <li><div><strong>Bureau d’arrivée</strong><small>{depots.length?'Prêt à recevoir des colis.':'Choisissez où les colis seront réceptionnés.'}</small></div>
-     {!depots.length&&configure&&<button type="button" className="btn primary" onClick={()=>configure('sites')}>Ajouter un bureau d’arrivée</button>}</li>
-    <li><div><strong>Fiche transporteur</strong><small>{profiles.length?'Une fiche transporteur est disponible.':'Enregistrez le nom, les coordonnées et éventuellement le véhicule. Cela ne crée aucun compte.'}</small></div>
-     {!profiles.length&&configure&&<button type="button" className="btn primary" onClick={()=>configure('transport')}>Ajouter une fiche transporteur</button>}</li>
+    <li><div><strong>{tx("Bureau d’arrivée")}</strong><small>{depots.length?tx("Prêt à recevoir des colis."):tx("Choisissez où les colis seront réceptionnés.")}</small></div>
+     {!depots.length&&configure&&<button type="button" className="btn primary" onClick={()=>configure('sites')}>{tx("Ajouter un bureau d’arrivée")}</button>}</li>
+    <li><div><strong>{tx("Fiche transporteur")}</strong><small>{profiles.length?tx("Une fiche transporteur est disponible."):tx("Enregistrez le nom, les coordonnées et éventuellement le véhicule. Cela ne crée aucun compte.")}</small></div>
+     {!profiles.length&&configure&&<button type="button" className="btn primary" onClick={()=>configure('transport')}>{tx("Ajouter une fiche transporteur")}</button>}</li>
    </ul>
-   {configure?<button type="button" className="btn secondary" onClick={recheck} disabled={busy}>Actualiser la liste</button>:<p>Votre responsable peut configurer ces informations dans l’espace équipe.</p>}
+   {configure?<button type="button" className="btn secondary" onClick={recheck} disabled={busy}>{tx("Actualiser la liste")}</button>:<p>{tx("Votre responsable peut configurer ces informations dans l’espace équipe.")}</p>}
   </section>:<>
-   <section className="cp-create-section flow" aria-labelledby="create-route"><h3 id="create-route"><span>1</span> Trajet</h3>
+   <section className="cp-create-section flow" aria-labelledby="create-route"><h3 id="create-route"><span>1</span>{' '+tx("Trajet")}</h3>
     <div className="cp-connected-grid">
-     <label className="field">Sens du trajet<select aria-describedby="cp-route-direction-hint" value={direction} onChange={event=>setDirection(event.target.value)}><option value="fr-ma">🇫🇷 France → 🇲🇦 Maroc</option><option value="ma-fr">🇲🇦 Maroc → 🇫🇷 France</option></select></label>
-     <label className="field">Bureau d’arrivée<select required name="depot"><option value="">Choisir un bureau…</option>{depots.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
-     <label className="field">Fiche transporteur<select required name="profile" value={profileId} onChange={e=>{chooseProfile(e.target.value);chooseVehicle('');}}><option value="">Choisir une fiche…</option>{profiles.map(p=><option key={p.id} value={p.id}>{transportName(p)}</option>)}</select></label>
-     {profile&&<label className="field">Véhicule (peut être choisi plus tard)<select name="vehicle" value={vehicleId} onChange={e=>chooseVehicle(e.target.value)}>
-      <option value="">Pas encore choisi</option>{(profile.vehicles??[]).map(v=><option key={v.id} value={v.id}>{v.identifier}{v.label?' · '+v.label:''}</option>)}
+     <label className="field">{tx("Sens du trajet")}<select aria-describedby="cp-route-direction-hint" value={direction} onChange={event=>setDirection(event.target.value)}><option value="fr-ma">{tx("🇫🇷 France → 🇲🇦 Maroc")}</option><option value="ma-fr">{tx("🇲🇦 Maroc → 🇫🇷 France")}</option></select></label>
+     <label className="field">{tx("Bureau d’arrivée")}<select required name="depot"><option value="">{tx("Choisir un bureau…")}</option>{depots.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+     <label className="field">{tx("Fiche transporteur")}<select required name="profile" value={profileId} onChange={e=>{chooseProfile(e.target.value);chooseVehicle('');}}><option value="">{tx("Choisir une fiche…")}</option>{profiles.map(p=><option key={p.id} value={p.id}>{transportName(p)}</option>)}</select></label>
+     {profile&&<label className="field">{tx("Véhicule (peut être choisi plus tard)")}<select name="vehicle" value={vehicleId} onChange={e=>chooseVehicle(e.target.value)}>
+      <option value="">{tx("Pas encore choisi")}</option>{(profile.vehicles??[]).map(v=><option key={v.id} value={v.id}>{v.identifier}{v.label?' · '+v.label:''}</option>)}
      </select></label>}
     </div>
-    <p className="hint" id="cp-route-direction-hint">Le sens choisi préremplit les pays non renseignés. Vérifiez le bureau d’arrivée.</p>
-    {profile&&!carriers.some(c=>c.user_id===profile.carrier_user_id)&&<p className="cp-route-hint">Le colis peut être créé et préparé. Un compte conducteur devra être associé avant l’enlèvement.</p>}
-    {profile&&!vehicleId&&<p className="hint">Vous pouvez enregistrer le colis maintenant. Il faudra indiquer le véhicule avant l’enlèvement.</p>}
+    <p className="hint" id="cp-route-direction-hint">{tx("Le sens choisi préremplit les pays non renseignés. Vérifiez le bureau d’arrivée.")}</p>
+    {profile&&!carriers.some(c=>c.user_id===profile.carrier_user_id)&&<p className="cp-route-hint">{tx("Le colis peut être créé et préparé. Un compte conducteur devra être associé avant l’enlèvement.")}</p>}
+    {profile&&!vehicleId&&<p className="hint">{tx("Vous pouvez enregistrer le colis maintenant. Il faudra indiquer le véhicule avant l’enlèvement.")}</p>}
    </section>
-   <section className="cp-create-section flow" aria-labelledby="create-clients"><h3 id="create-clients"><span>2</span> Clients</h3>
-    <div className="cp-connected-grid"><AddressFields prefix="sender" label="Expéditeur" country={direction==='ma-fr'?'Maroc':'France'} onDirty={onDirty}/><AddressFields prefix="recipient" label="Destinataire" country={direction==='ma-fr'?'France':'Maroc'} onDirty={onDirty}/></div>
+   <section className="cp-create-section flow" aria-labelledby="create-clients"><h3 id="create-clients"><span>2</span>{' '+tx("Clients")}</h3>
+    <div className="cp-connected-grid"><AddressFields prefix="sender" label={tx("Expéditeur")} country={direction==='ma-fr'?'Maroc':'France'} onDirty={onDirty}/><AddressFields prefix="recipient" label={tx("Destinataire")} country={direction==='ma-fr'?'France':'Maroc'} onDirty={onDirty}/></div>
    </section>
-   <section className="cp-create-section flow" aria-labelledby="create-parcel"><h3 id="create-parcel"><span>3</span> Colis</h3>
+   <section className="cp-create-section flow" aria-labelledby="create-parcel"><h3 id="create-parcel"><span>3</span>{' '+tx("Colis")}</h3>
     <div className="cp-connected-grid">
-     <label className="field">Référence<input name="ref" maxLength={64}/></label>
-     <label className="field">Poids (kg)<input name="weight" type="number" step=".001" min=".001" max="100000"/></label>
+     <label className="field">{tx("Référence")}<input name="ref" maxLength={64}/></label>
+     <label className="field">{tx("Poids (kg)")}<input name="weight" type="number" step=".001" min=".001" max="100000"/></label>
     </div>
-    <fieldset><legend>Mentions de manutention</legend>
-     {Object.entries(handlingLabels).map(([code,text])=><label className="check" key={code}><input type="checkbox" name="handling" value={code}/>{text}</label>)}
+    <fieldset><legend>{tx("Mentions de manutention")}</legend>
+     {Object.entries(handlingLabels).map(([code,text])=><label className="check" key={code}><input type="checkbox" name="handling" value={code}/>{tx(text)}</label>)}
     </fieldset>
    </section>
   </>}
   <div className="cp-create-actions">
-   <button className="btn secondary" type="button" onClick={cancel} disabled={busy}>Annuler</button>
-   {canCreate&&<button className="btn primary" disabled={busy}>Enregistrer le colis</button>}
+   <button className="btn secondary" type="button" onClick={cancel} disabled={busy}>{tx("Annuler")}</button>
+   {canCreate&&<button className="btn primary" disabled={busy}>{tx("Enregistrer le colis")}</button>}
   </div>
  </form>;
 }
 function Stage({parcel,next,busy,advance,scannedId,startScan}) {
+ const tx=useTeamText();
  const [location,locate]=useState(''),[receiptGiven,confirm]=useState(false),[proof,prove]=useState(null);
  if(scanActions[next]&&scannedId!==parcel.id)return <div className="flow">
-  <p>Scannez le QR de ce colis pour confirmer le passage.</p><button className="btn primary" onClick={startScan} disabled={busy}>{scanActions[next]}</button></div>;
+  <p>{tx("Scannez le QR de ce colis pour confirmer le passage.")}</p><button className="btn primary" onClick={startScan} disabled={busy}>{tx(scanActions[next])}</button></div>;
  return <fieldset className="flow" disabled={busy}>
-  <legend>Prochaine étape</legend>
-  {places[next]&&<label className="field">{places[next]}<input maxLength={80} value={location} onChange={e=>locate(e.target.value)}/></label>}
+  <legend>{tx("Prochaine étape")}</legend>
+  {places[next]&&<label className="field">{tx(places[next])}<input maxLength={80} value={location} onChange={e=>locate(e.target.value)}/></label>}
   {next==='received'&&<>
-   <p className="hint">Les conditions générales du bon sont en projet. Ne pas utiliser pour des envois réels.</p>
-   <label className="check"><input type="checkbox" checked={receiptGiven} onChange={e=>confirm(e.target.checked)}/>J’ai vérifié le contenu et remis le bon à l’expéditeur.</label>
+   <p className="hint">{tx("Les conditions générales du bon sont en projet. Ne pas utiliser pour des envois réels.")}</p>
+   <label className="check"><input type="checkbox" checked={receiptGiven} onChange={e=>confirm(e.target.checked)}/>{tx("J’ai vérifié le contenu et remis le bon à l’expéditeur.")}</label>
   </>}
-  {scanActions[next]&&<p role="status">QR reconnu. Vérifiez le colis avant de continuer.</p>}
+  {scanActions[next]&&<p role="status">{tx("QR reconnu. Vérifiez le colis avant de continuer.")}</p>}
   {next==='delivered'&&<DeliveryProof shipmentId={parcel.id} onChange={prove}/>}
   <button className="btn primary" type="button"
     disabled={(places[next]&&!location.trim())||(next==='received'&&!receiptGiven)||(next==='delivered'&&!proof)}
     onClick={()=>advance({p_id:parcel.id,p_expected_status:parcel.status,
       p_location:places[next]?location.trim():null,p_receipt_given:receiptGiven,
-      p_scanned_id:scanActions[next]?scannedId:null,p_proof:next==='delivered'?proof:null})}>{actions[next]}</button>
+      p_scanned_id:scanActions[next]?scannedId:null,p_proof:next==='delivered'?proof:null})}>{tx(actions[next])}</button>
  </fieldset>;
 }
 function ParcelDetail({parcel,actor,busy,deleteDraft,advance,scannedId,startScan,print,attachCarrier,manageTransport,chooseVehicle}) {
+ const tx=useTeamText();
  const [confirmDelete,setConfirmDelete]=useState(false);
  const next=parcel.status==='draft'?stages[0]:stages[stages.indexOf(parcel.status)+1];
  const authorized=next&&roleForStage(next)===actor.role;
  const events=parcel.events||[];
  const proof=events.at(-1)?.proof;
- return <section className="flow" aria-label="Colis partagé">
-  <h2>{labelOf(parcel)}</h2>{statusLabel(parcel.status)}
+ return <section className="flow" aria-label={tx("Colis partagé")}>
+  <h2><bdi>{labelOf(parcel)}</bdi></h2>{statusLabel(parcel.status,tx)}
   <div className="cp-connected-grid">{[['Expéditeur',parcel.data.sender],['Destinataire',parcel.data.recipient]].map(([label,address])=>
-   <address key={label}><div>{label}</div><div>{address?.name}</div><div>{address?.address}</div>
-    <div>{[address?.postalCode,address?.city,address?.country].filter(Boolean).join(' · ')}</div>{address?.phone&&<div>{address?.phone}</div>}</address>)}</div>
+   <address key={label}><div>{tx(label)}</div><div dir="auto">{address?.name}</div><div dir="auto">{address?.address}</div>
+    <div>{[address?.postalCode,address?.city,address?.country].filter(Boolean).join(' · ')}</div>{address?.phone&&<div dir="ltr">{address?.phone}</div>}</address>)}</div>
   {parcel.transport&&<div className="cp-transport-summary">
-   {actor.role==='agency'&&<div><small>Fiche transporteur</small><strong>{transportName(parcel.transport)}</strong></div>}
-   <div><small>Véhicule</small><strong>{parcel.transport.vehicle_identifier||'Non renseigné'}</strong></div>
-   {actor.role==='agency'&&<div><small>Accès au scan d’enlèvement</small><strong>{parcel.carrier_user_id?'Compte conducteur associé':'Aucun compte associé à ce colis'}</strong></div>}
+   {actor.role==='agency'&&<div><small>{tx("Fiche transporteur")}</small><strong>{transportName(parcel.transport)}</strong></div>}
+   <div><small>{tx("Véhicule")}</small><strong>{parcel.transport.vehicle_identifier||tx("Non renseigné")}</strong></div>
+   {actor.role==='agency'&&<div><small>{tx("Accès au scan d’enlèvement")}</small><strong>{parcel.carrier_user_id?tx("Compte conducteur associé"):tx("Aucun compte associé à ce colis")}</strong></div>}
    {actor.role==='agency'&&!['collected','transit','depot','delivered'].includes(parcel.status)&&
-    <div className="row">{chooseVehicle&&<button type="button" className="btn secondary" disabled={busy} onClick={chooseVehicle}>{parcel.transport.vehicle_identifier?'Modifier le véhicule':'Renseigner le véhicule'}</button>}{attachCarrier&&<button type="button" className="btn secondary" disabled={busy} onClick={attachCarrier}>{parcel.carrier_user_id?'Mettre à jour le compte de scan':'Associer le compte pour le scan'}</button>}
-    {manageTransport&&<button type="button" className="btn secondary" disabled={busy} onClick={manageTransport}>Ouvrir les fiches transporteurs</button>}</div>}
+    <div className="row">{chooseVehicle&&<button type="button" className="btn secondary" disabled={busy} onClick={chooseVehicle}>{parcel.transport.vehicle_identifier?tx("Modifier le véhicule"):tx("Renseigner le véhicule")}</button>}{attachCarrier&&<button type="button" className="btn secondary" disabled={busy} onClick={attachCarrier}>{parcel.carrier_user_id?tx("Mettre à jour le compte de scan"):tx("Associer le compte pour le scan")}</button>}
+    {manageTransport&&<button type="button" className="btn secondary" disabled={busy} onClick={manageTransport}>{tx("Ouvrir les fiches transporteurs")}</button>}</div>}
   </div>}
-  {actor.role==='agency'&&<div className="row"><button className="btn secondary" disabled={busy} onClick={()=>print('receipt')}>Bon de dépôt</button>
-   <button className="btn secondary" disabled={busy} onClick={()=>print('thermal')}>Étiquette QR</button>
-   {deleteDraft&&<button type="button" className="btn danger" disabled={busy} onClick={()=>setConfirmDelete(true)}>Supprimer le brouillon</button>}
+  {actor.role==='agency'&&<div className="row"><button className="btn secondary" disabled={busy} onClick={()=>print('receipt')}>{tx("Bon de dépôt")}</button>
+   <button className="btn secondary" disabled={busy} onClick={()=>print('thermal')}>{tx("Étiquette QR")}</button>
+   {deleteDraft&&<button type="button" className="btn danger" disabled={busy} onClick={()=>setConfirmDelete(true)}>{tx("Supprimer le brouillon")}</button>}
   </div>}
-  {deleteDraft&&confirmDelete&&<Dialog title="Supprimer ce brouillon ?" close={()=>{if(!busy)setConfirmDelete(false);}}>
+  {deleteDraft&&confirmDelete&&<Dialog title={tx("Supprimer ce brouillon ?")} close={()=>{if(!busy)setConfirmDelete(false);}}>
    <div className="body flow">
-    <p>Le colis <strong>{labelOf(parcel)}</strong> sera définitivement supprimé. Les fiches clients et la fiche transporteur seront conservées.</p>
-    <p>Si le bon ou l’étiquette ont déjà été imprimés, ne les utilisez plus.</p>
+    <p>{tx("Le colis")+' '}<strong>{labelOf(parcel)}</strong>{' '+tx("sera définitivement supprimé. Les fiches clients et la fiche transporteur seront conservées.")}</p>
+    <p>{tx("Si le bon ou l’étiquette ont déjà été imprimés, ne les utilisez plus.")}</p>
     <div className="row">
-     <button type="button" className="btn secondary" disabled={busy} onClick={()=>setConfirmDelete(false)}>Annuler</button>
-     <button type="button" className="btn danger" disabled={busy} onClick={()=>{setConfirmDelete(false);deleteDraft();}}>Confirmer la suppression</button>
+     <button type="button" className="btn secondary" disabled={busy} onClick={()=>setConfirmDelete(false)}>{tx("Annuler")}</button>
+     <button type="button" className="btn danger" disabled={busy} onClick={()=>{setConfirmDelete(false);deleteDraft();}}>{tx("Confirmer la suppression")}</button>
     </div>
    </div>
   </Dialog>}
   {authorized?<Stage key={parcel.id+':'+parcel.status} {...{parcel,next,busy,advance,scannedId,startScan}}/>:
-   <p className="hint">{next?'L’étape suivante est réservée au rôle '+names[roleForStage(next)].toLowerCase()+'.':'Parcours terminé.'}</p>}
-  {!!events.length&&<details><summary>Historique des passages</summary><ol>{events.map(e=><li key={e.status}>
-   {statuses[e.status]} · {e.actorId} · <time dateTime={e.at}>{dateFormat.format(new Date(e.at))}</time>{e.scannedId&&' · QR lu'}
+   <p className="hint">{next?tx('L’étape suivante est réservée au rôle')+' '+tx(names[roleForStage(next)]).toLowerCase()+'.':tx("Parcours terminé.")}</p>}
+  {!!events.length&&<details><summary>{tx("Historique des passages")}</summary><ol>{events.map(e=><li key={e.status}>
+   {tx(statuses[e.status])} · <bdi dir="ltr">{e.actorId}</bdi> · <time dateTime={e.at}>{dateFormat.format(new Date(e.at))}</time>{e.scannedId&&' '+tx('· QR lu')}
    {e.location&&' · '+e.location}</li>)}</ol></details>}
   {actor.role==='depot'&&proof&&<ProofReader key={proof.archiveSha256} proof={proof}/>}
  </section>;
 }
 export function Connected({close}) {
+ const tx=useTeamText();
  const [session,setSession]=useState(null), [actor,setActor]=useState(null), [rows,setRows]=useState([]);
  const [notice,setNotice]=useState('');
  const [resumeAttempt,setResumeAttempt]=useState(0),[resumeFailed,setResumeFailed]=useState(false);
@@ -349,19 +355,19 @@ export function Connected({close}) {
    setExtraParcel(found);select(found.id);setScanProof(next&&roleForStage(next)===actor.role?{id,status:found.status,expires:Date.now()+120000}:null);setScan(false);
   }catch(e){if(e.status===401){setSession(null);setActor(null);setAdmin(null);setRows([]);setExtraParcel(null);setScan(false);}setScanError(showError(e));setError(showError(e));setScanAttempt(k=>k+1);}
  }
- if(awaitingCode)return <section className="cp-connected body flow" aria-label="Connexion à l’espace équipe">
-  <header className="cp-team-head"><div><p className="cp-team-kicker">TATA GOLDEN · TRANSPORT FRANCE ↔ MAROC</p><h1>Vérifier la connexion</h1></div></header>
+ if(awaitingCode)return <section className="cp-connected body flow" aria-label={tx("Connexion à l’espace équipe")}>
+  <header className="cp-team-head"><div><p className="cp-team-kicker">{tx("TATA GOLDEN · TRANSPORT FRANCE ↔ MAROC")}</p><h1>{tx("Vérifier la connexion")}</h1></div></header>
   <AdminMfa loginFactors={session.mfaFactors} onVerified={()=>perform(async()=>{
    await refresh();setSession(getCloudSession());
   },{clearRows:true})}/>
-  {error&&<p role="alert">{error}</p>}
-  {busy&&<p role="status">Ouverture de l’espace équipe…</p>}
+  {error&&<p role="alert">{tx(error)}</p>}
+  {busy&&<p role="status">{tx("Ouverture de l’espace équipe…")}</p>}
   {error&&!busy&&getCloudSession()?.aal==='aal2'&&<button type="button" className="btn primary" onClick={()=>perform(async()=>{
    await refresh();setSession(getCloudSession());
-  },{clearRows:true})}>Réessayer d’ouvrir l’espace équipe</button>}
+  },{clearRows:true})}>{tx("Réessayer d’ouvrir l’espace équipe")}</button>}
   <button type="button" className="btn secondary" disabled={busy} onClick={()=>perform(async()=>{
    setSession(null);setActor(null);setAdmin(null);setRows([]);setColors({});setNotice('');await signOut();
-  })}>Annuler la connexion</button>
+  })}>{tx("Annuler la connexion")}</button>
  </section>;
  if(print&&parcel){
   const normalized={...parcel.data,ref:parcel.data.ref||'',trackingNumber:parcel.tracking_number,status:parcel.status,id:parcel.id,date:parcel.created_at.slice(0,10),items:[],notes:'',events:parcel.events};
@@ -372,35 +378,35 @@ export function Connected({close}) {
  const onPanel=name=>guard(()=>openPanel(name));
  const onSignOut=()=>guard(()=>perform(logOut));
  const onScan=()=>guard(()=>{if(options||panel)openPanel(null);beginScan();});
- return <section className="cp-connected body flow" aria-label="Suivi partagé">
+ return <section className="cp-connected body flow" aria-label={tx("Suivi partagé")}>
   {teamNav?<TeamNavigation actor={actor} admin={admin} elevated={elevated} panel={panel} busy={busy} onPanel={onPanel} onScan={onScan}
    onRefresh={()=>perform(refresh,{clearRows:true})} onSignOut={onSignOut}/>:<header className="cp-team-head">
-    <div><p className="cp-team-kicker">TATA GOLDEN · TRANSPORT FRANCE ↔ MAROC</p><h1>{heading}</h1>
-     {session&&!busy&&!error&&<p>Aucun accès actif pour ce compte.</p>}</div>
-    {session&&<button className="btn secondary" disabled={busy} onClick={onSignOut}>Se déconnecter</button>}
+    <div><p className="cp-team-kicker">{tx("TATA GOLDEN · TRANSPORT FRANCE ↔ MAROC")}</p><h1>{tx(heading)}</h1>
+     {session&&!busy&&!error&&<p>{tx("Aucun accès actif pour ce compte.")}</p>}</div>
+    {session&&<button className="btn secondary" disabled={busy} onClick={onSignOut}>{tx("Se déconnecter")}</button>}
    </header>}
-  {!cloudConfigured&&<p role="status">Le suivi partagé n’est pas encore configuré. Aucun colis partagé ne sera enregistré sur cet appareil.</p>}
-  {notice&&<p role="status">{notice}</p>}
+  {!cloudConfigured&&<p role="status">{tx("Le suivi partagé n’est pas encore configuré. Aucun colis partagé ne sera enregistré sur cet appareil.")}</p>}
+  {notice&&<p role="status">{tx(notice)}</p>}
   {resumeFailed&&!busy&&<div className="row">
-   <button className="btn primary" onClick={()=>{setBusy(true);setError('');setResumeFailed(false);setResumeAttempt(n=>n+1);}}>Réessayer d’ouvrir l’espace équipe</button>
-   <button className="btn secondary" onClick={()=>perform(async()=>{setResumeFailed(false);await logOut();})}>Retour à la connexion</button>
+   <button className="btn primary" onClick={()=>{setBusy(true);setError('');setResumeFailed(false);setResumeAttempt(n=>n+1);}}>{tx("Réessayer d’ouvrir l’espace équipe")}</button>
+   <button className="btn secondary" onClick={()=>perform(async()=>{setResumeFailed(false);await logOut();})}>{tx("Retour à la connexion")}</button>
   </div>}
   {cloudConfigured&&!session&&!busy&&!resumeFailed&&<ConnectForm busy={busy} activate={(email,password)=>perform(async()=>{
    setNotice('');await register(email,password);setNotice('Si vous avez déjà un compte, connectez-vous directement. Sinon, confirmez votre adresse depuis le courriel reçu, puis revenez vous connecter ici. Pensez à vérifier les indésirables.');
   })} submit={(email,password)=>perform(async()=>{
    setNotice('');const next=await signIn(email,password);setSession(next);if(!next.mfaFactors?.length)await refresh();
   },{clearRows:true})}/>}
-  {busy&&<p role="status">Communication avec le serveur…</p>}
-  {error&&<p role="alert">{error}</p>}
+  {busy&&<p role="status">{tx("Communication avec le serveur…")}</p>}
+  {error&&<p role="alert">{tx(error)}</p>}
   {session&&<>
    {admin&&!elevated&&!panel&&!options&&!parcel&&!busy&&<div className="cp-team-callout">
-    <div><h2>Sécuriser ton accès administrateur</h2><p>Ton compte est reconnu. Configure la double authentification pour gérer les bureaux, les opérateurs et les invitations.</p></div>
-    <button type="button" className="btn primary" onClick={()=>openPanel('admin')}>Sécuriser mon accès</button>
+    <div><h2>{tx("Sécuriser ton accès administrateur")}</h2><p>{tx("Ton compte est reconnu. Configure la double authentification pour gérer les bureaux, les opérateurs et les invitations.")}</p></div>
+    <button type="button" className="btn primary" onClick={()=>openPanel('admin')}>{tx("Sécuriser mon accès")}</button>
    </div>}
-   {!admin&&!actor&&!busy&&!panel&&<section className="cp-setup flow" aria-label="Vérification de mon accès">
-    {!error&&<p>Vérifiez avec votre responsable que l’invitation est toujours valable et correspond à votre adresse de connexion. Si elle vient d’être créée, vérifiez à nouveau votre accès.</p>}
-    <button className="btn primary" type="button" onClick={()=>perform(refresh,{clearRows:true})}>Vérifier mon accès</button>
-    <details><summary>J’ai un code d’invitation</summary><ClaimTeamInvite onClaim={()=>perform(refresh,{clearRows:true})}/></details>
+   {!admin&&!actor&&!busy&&!panel&&<section className="cp-setup flow" aria-label={tx("Vérification de mon accès")}>
+    {!error&&<p>{tx("Vérifiez avec votre responsable que l’invitation est toujours valable et correspond à votre adresse de connexion. Si elle vient d’être créée, vérifiez à nouveau votre accès.")}</p>}
+    <button className="btn primary" type="button" onClick={()=>perform(refresh,{clearRows:true})}>{tx("Vérifier mon accès")}</button>
+    <details><summary>{tx("J’ai un code d’invitation")}</summary><ClaimTeamInvite onClaim={()=>perform(refresh,{clearRows:true})}/></details>
    </section>}
    {panel==='admin'&&admin&&(elevated?<TeamAdmin admin={admin} originSiteId={adminSite||actor?.site_id} initialView={adminStart} onClose={()=>adminStart==='carrier'?(setPanel('transport'),setAdminStart(transportCarry)):adminStart?perform(startParcel):openPanel(null)}/>:<AdminMfa onVerified={()=>setSession(getCloudSession())}/>)}
    {panel==='offices'&&(admin||actor)&&(admin&&!elevated?<AdminMfa onVerified={()=>setSession(getCloudSession())}/>:<OfficeProfiles admin={Boolean(admin&&elevated)} onClose={()=>openPanel(null)}/>)}
@@ -418,7 +424,7 @@ export function Connected({close}) {
     const created=await cloudRPC('cp_create_profile_parcel',args);clearCreate();
     await refresh();if(created?.id){select(created.id);setExtraParcel(created);}
    },{clearRows:true})}/>:parcel?<>
-    <button className="btn secondary" disabled={busy} onClick={()=>{select(null);setScanProof(null);setError('')}}>Tous les colis</button>
+    <button className="btn secondary" disabled={busy} onClick={()=>{select(null);setScanProof(null);setError('')}}>{tx("Tous les colis")}</button>
     <ParcelDetail {...{actor,parcel,busy,scannedId:scanProof?.status===parcel.status?scanProof.id:null,print:setPrint}}
      deleteDraft={admin&&elevated&&actor.role==='agency'&&parcel.status==='draft'&&parcel.tracking_number&&!parcel.events?.length?()=>perform(async()=>{
       setNotice('');
@@ -444,42 +450,43 @@ export function Connected({close}) {
      },{clearRows:true})}/>
    </>:<>
     <div className="cp-team-action-header">
-     <div><h2>{actor.role==='agency'?'Colis du bureau':'Colis affectés'}</h2><p>{actor.role==='agency'?'Créez un envoi, éditez son étiquette et enregistrez son passage en réserve.':actor.role==='carrier'?'Scannez à l’enlèvement, puis signalez le départ vers la destination.':'Scannez à l’arrivée au bureau, puis enregistrez la remise.'}</p></div>
+     <div><h2>{actor.role==='agency'?tx("Colis du bureau"):tx("Colis affectés")}</h2><p>{actor.role==='agency'?tx("Créez un envoi, éditez son étiquette et enregistrez son passage en réserve."):actor.role==='carrier'?tx("Scannez à l’enlèvement, puis signalez le départ vers la destination."):tx("Scannez à l’arrivée au bureau, puis enregistrez la remise.")}</p></div>
      <div className="row cp-connected-top">
-     {actor.role==='agency'&&<button className="btn primary" disabled={busy} onClick={()=>perform(startParcel)}>Créer un colis</button>}
+     {actor.role==='agency'&&<button className="btn primary cp-new-parcel" disabled={busy} onClick={()=>perform(startParcel)}>{tx("Créer un colis")}</button>}
      </div>
     </div>
-    {rows.length?<ul className="records">{rows.map(p=><li key={p.id}><button className="record" disabled={busy} onClick={()=>{setExtraParcel(null);select(p.id);setScanProof(null);setError('')}}>
-     <span>{[labelOf(p),p.data.recipient?.city].filter(Boolean).join(' · ')}</span>{statusLabel(p.status)}</button></li>)}</ul>:
-     !busy&&!error&&<div className="cp-team-empty"><strong>{actor.role==='agency'?'Aucun envoi dans ce bureau':'Aucun colis affecté'}</strong><p>{actor.role==='agency'?'Les envois apparaîtront ici au fur et à mesure.':'Actualisez la liste après un passage à l’étape précédente.'}</p></div>}
-    {cursor&&<button className="btn secondary" disabled={busy} onClick={()=>perform(loadMore)}>Charger les colis suivants</button>}
+    {rows.length?<ul className="records cp-parcel-list">{rows.map(p=><li key={p.id}><button className="record cp-parcel-row" disabled={busy} onClick={()=>{setExtraParcel(null);select(p.id);setScanProof(null);setError('')}}>
+     <span className="cp-parcel-copy"><strong dir="auto">{p.data.recipient?.city||tx('Colis')}</strong><bdi className="cp-parcel-reference">{labelOf(p)}</bdi></span>
+     {statusLabel(p.status,tx)}</button></li>)}</ul>:
+     !busy&&!error&&<div className="cp-team-empty"><strong>{actor.role==='agency'?tx("Aucun envoi dans ce bureau"):tx("Aucun colis affecté")}</strong><p>{actor.role==='agency'?tx("Les envois apparaîtront ici au fur et à mesure."):tx("Actualisez la liste après un passage à l’étape précédente.")}</p></div>}
+    {cursor&&<button className="btn secondary" disabled={busy} onClick={()=>perform(loadMore)}>{tx("Charger les colis suivants")}</button>}
    </>)}
   </>}
-  {parcelVehicle&&<Dialog title="Véhicule du colis" close={()=>setParcelVehicle(null)}><form className="body flow" onSubmit={event=>{
+  {parcelVehicle&&<Dialog title={tx("Véhicule du colis")} close={()=>setParcelVehicle(null)}><form className="body flow" onSubmit={event=>{
    event.preventDefault();
    const vehicle=new FormData(event.currentTarget).get('parcelVehicle');
    if(vehicle)void perform(()=>saveParcelVehicle(parcelVehicle.id,vehicle));
   }}>
-   <p>Choisissez le véhicule qui prend ce colis. Le choix reste modifiable jusqu’au scan d’enlèvement.</p>
-   <label className="field">Véhicule<select name="parcelVehicle" defaultValue={parcelVehicle.selected} required>
-    <option value="">Choisir un véhicule…</option>{parcelVehicle.vehicles.map(v=><option key={v.id} value={v.id}>{v.identifier}{v.label?' · '+v.label:''}</option>)}
+   <p>{tx("Choisissez le véhicule qui prend ce colis. Le choix reste modifiable jusqu’au scan d’enlèvement.")}</p>
+   <label className="field">{tx("Véhicule")}<select name="parcelVehicle" defaultValue={parcelVehicle.selected} required>
+    <option value="">{tx("Choisir un véhicule…")}</option>{parcelVehicle.vehicles.map(v=><option key={v.id} value={v.id}>{v.identifier}{v.label?' · '+v.label:''}</option>)}
    </select></label>
-   {error&&<p role="alert">{error}</p>}
-   <div className="row"><button type="button" className="btn secondary" disabled={busy} onClick={()=>setParcelVehicle(null)}>Annuler</button>
-    <button className="btn primary" disabled={busy}>Enregistrer le véhicule</button></div>
+   {error&&<p role="alert">{tx(error)}</p>}
+   <div className="row"><button type="button" className="btn secondary" disabled={busy} onClick={()=>setParcelVehicle(null)}>{tx("Annuler")}</button>
+    <button className="btn primary" disabled={busy}>{tx("Enregistrer le véhicule")}</button></div>
   </form></Dialog>}
-  {assignment&&<Dialog title="Remplacer le compte de scan ?" close={()=>setAssignment(null)}><div className="body flow">
-   <p>Le compte {assignment.carrier.operator_id} recevra ce colis dans sa liste. Le compte précédent n’y aura plus accès.</p>
-   <div className="row"><button type="button" className="btn secondary" disabled={busy} onClick={()=>setAssignment(null)}>Annuler</button>
-    <button type="button" className="btn primary" disabled={busy} onClick={()=>perform(()=>saveTransportAccount(assignment.id,assignment.carrier.user_id))}>Confirmer le remplacement</button></div>
+  {assignment&&<Dialog title={tx("Remplacer le compte de scan ?")} close={()=>setAssignment(null)}><div className="body flow">
+   <p>{tx("Le compte")+' '}<bdi dir="ltr">{assignment.carrier.operator_id}</bdi>{' '+tx("recevra ce colis dans sa liste. Le compte précédent n’y aura plus accès.")}</p>
+   <div className="row"><button type="button" className="btn secondary" disabled={busy} onClick={()=>setAssignment(null)}>{tx("Annuler")}</button>
+    <button type="button" className="btn primary" disabled={busy} onClick={()=>perform(()=>saveTransportAccount(assignment.id,assignment.carrier.user_id))}>{tx("Confirmer le remplacement")}</button></div>
   </div></Dialog>}
-  {leave&&<Dialog title="Quitter le nouveau colis ?" close={()=>setLeave(null)}><div className="body flow">
-   <p>Les informations saisies dans ce formulaire ne sont pas encore enregistrées.</p>
-   <div className="row"><button type="button" className="btn primary" onClick={()=>setLeave(null)}>Continuer la saisie</button>
-    <button type="button" className="btn secondary" onClick={()=>{const pending=leave;setLeave(null);pending();}}>Quitter sans enregistrer</button></div>
+  {leave&&<Dialog title={tx("Quitter le nouveau colis ?")} close={()=>setLeave(null)}><div className="body flow">
+   <p>{tx("Les informations saisies dans ce formulaire ne sont pas encore enregistrées.")}</p>
+   <div className="row"><button type="button" className="btn primary" onClick={()=>setLeave(null)}>{tx("Continuer la saisie")}</button>
+    <button type="button" className="btn secondary" onClick={()=>{const pending=leave;setLeave(null);pending();}}>{tx("Quitter sans enregistrer")}</button></div>
   </div></Dialog>}
-  {scan&&<Dialog title="Scanner un colis partagé" close={()=>setScan(false)}><div className="body">
-   {scanError&&<p role="alert">{scanError}</p>}
+  {scan&&<Dialog title={tx("Scanner un colis partagé")} close={()=>setScan(false)}><div className="body">
+   {scanError&&<p role="alert">{tx(scanError)}</p>}
    <Scanner key={scanAttempt} onRead={scanParcel} connected/>
   </div></Dialog>}
  </section>;

@@ -46,7 +46,7 @@ try{
   await page.getByRole('link',{name:'الدخول',exact:true}).click();
   await page.getByRole('link',{name:'رجع للتتبّع'}).waitFor();
   await page.getByRole('button',{name:'دخل',exact:true}).waitFor();
-  assert.equal(await page.locator('#contenu').getAttribute('lang'),'fr');
+  assert.equal(await page.locator('#contenu').getAttribute('lang'),'ary-MA');
   assert.deepEqual(errors,[]);
   await context.close();
   console.log(width+'px : suggestion locale, choix persistant, RTL, saisie et suivi darija, aucun débordement');

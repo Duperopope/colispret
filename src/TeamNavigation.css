@@ -34,3 +34,8 @@
  .cp-work-settings button{font-size:.86rem;padding-inline:.45rem}
 }
 @media print{.cp-work{display:none}}
+.cp-work-code{unicode-bidi:isolate}
+.cp-work[dir=rtl] .cp-work-code:before,[dir=rtl] .cp-work .cp-work-code:before{content:none}
+[dir=rtl] .cp-work .cp-work-bar h1{letter-spacing:normal}
+[dir=rtl] .cp-work button{line-height:1.4}
+[dir=rtl] .cp-work-bar button:last-child svg{transform:scaleX(-1)}

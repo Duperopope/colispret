@@ -59,3 +59,23 @@
 .cp-transport-summary{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem 1.4rem;padding:.65rem .85rem;border:1px solid #d8e3de;border-radius:.7rem;background:#f3f8f5}
 .cp-transport-summary small{color:#4d6260}
 @media(max-width:600px){.cp-create-actions{display:grid;grid-template-columns:1fr 1.7fr}.cp-create-actions:has(> :only-child){grid-template-columns:1fr}}
+
+/* Same layout rhythm in both languages; keep shipping identifiers isolated. */
+.tg-team .cp-team-action-header{background:linear-gradient(128deg,#edf5ef,#fff 78%);padding-block:1rem}
+.tg-team .cp-team-action-header p{margin-block:0;color:#405b59}
+.tg-team .cp-parcel-row{display:flex;justify-content:space-between;align-items:center;text-align:start;gap:.65rem}
+.tg-team .cp-parcel-copy{min-width:0;display:grid;gap:.16rem}
+.tg-team .cp-parcel-copy strong{font-size:.98rem}
+.tg-team .cp-parcel-reference{font-size:.76rem;color:#436363;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tg-team .cp-parcel-row .status{max-width:45%;text-align:center;line-height:1.28}
+.tg-team[dir=rtl] :is(h1,h2,h3,.cp-team-kicker,.cp-work-user){letter-spacing:normal}
+.tg-team[dir=rtl] :is(.record,.field,.cp-team-nav-btn,.cp-contact-results,.cp-team-navs){text-align:start}
+.tg-team[dir=rtl] :is(input[type=email],input[type=tel],input[type=number],input[autocomplete=one-time-code]){direction:ltr}
+.tg-team[dir=rtl] .cp-route-hint{border-left:0;border-inline-start:3px solid #a2542e}
+.tg-team[dir=rtl] .cp-preview-toolbar .btn.secondary svg:first-child{transform:scaleX(-1)}
+@media(max-width:600px){
+ .tg-team .cp-team-action-header{display:grid;gap:.75rem}
+ .tg-team .cp-new-parcel{min-height:44px;width:100%}
+ .tg-team .cp-team-action-header p{font-size:.9rem}
+ .tg-team .cp-parcel-row{padding-inline:.75rem}
+}

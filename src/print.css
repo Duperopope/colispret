@@ -90,10 +90,28 @@
 .cp-sorted .cp-heading{gap:2mm;border:0;padding:0}
 .cp-sorted .cp-heading>div{flex:1}
 .cp-sorted .cp-heading h1{font-size:15px;}
-.cp-sorted .cp-heading:not(.cp-handling) p{display:none}
-.cp-label .cp-handling p{font-size:10px;font-weight:bold;line-height:13px;margin-top:.5mm;text-transform:uppercase}
 .cp-sorted:not(.cp-label-roomy){gap:.8mm}
 .cp-sorted:not(.cp-label-roomy) .cp-address{line-height:10px;font-size:9.5px}
 .cp-sorted:not(.cp-label-roomy) .cp-address-small{line-height:8px;font-size:7.5px}
 .cp-sorted:not(.cp-label-roomy) .cp-field{font-size:8.5px;line-height:9px}
 .cp-sorted:not(.cp-label-roomy) .cp-logo{width:7mm;height:7mm}
+
+/* These are physical handling symbols, not emoji and not carrier labels.
+   Keep the drawing monochrome, including when a printer drops backgrounds. */
+.cp-handling-marks{
+  display:flex;align-items:flex-start;justify-content:flex-end;gap:.45mm;
+  list-style:none;margin:0 0 0 auto;padding:0;flex:0 1 auto;
+}
+.cp-handling-mark{
+  display:flex;flex-direction:column;align-items:center;gap:.25mm;
+  width:12mm;color:#111;min-width:0;text-align:center;
+}
+.cp-handling-mark svg{
+  width:7mm;height:7mm;padding:.3mm;display:block;
+  border:.2mm solid #111;border-radius:.45mm;flex:none;
+}
+.cp-handling-mark span{
+  font:700 6px/1.05 Arial,Helvetica,sans-serif;
+  text-wrap:balance;max-width:100%;
+}
+.cp-label .cp-heading:has(.cp-handling-marks){align-items:center;gap:1.75mm;}

@@ -1,3 +1,4 @@
+import {useTeamText} from './TeamLanguage';
 import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import {enrollmentView,otpCode,totpFactors} from './admin-mfa.js';
 import * as cloud from './cloud.js';
@@ -9,6 +10,7 @@ export function AdminMfa({onVerified,loginFactors}){
 }
 
 export function AdminMfaView({onVerified,list,enroll,verify,remove,loginFactors}){
+ const tx=useTeamText();
  const heading=useId(), codeId=useId(), selectId=useId(), codeRef=useRef(null), active=useRef(0);
  const [factors,setFactors]=useState(null), [factor,setFactor]=useState(''), [setup,setSetup]=useState(null);
  const [busy,setBusy]=useState('list'), [error,setError]=useState(''), [code,setCode]=useState(''), [accepted,setAccepted]=useState(false);
@@ -78,43 +80,42 @@ export function AdminMfaView({onVerified,list,enroll,verify,remove,loginFactors}
  }
  const verified=factors?.filter(f=>f.status==='verified')??[], unfinished=factors?.some(f=>f.status==='unverified');
  return <section className="cp-admin-mfa box" aria-labelledby={heading}>
-  <h2 id={heading}>Double vérification administrateur</h2>
-  {accepted&&!error&&<p role="status">Code accepté. Ouverture de l’espace…</p>}
-  {!accepted&&!factors&&<>{busy==='list'?<p role="status">Vérification de la configuration…</p>:
-    !busy&&<button type="button" className="btn secondary" onClick={()=>void load(active.current)}>Réessayer</button>}</>}
+  <h2 id={heading}>{tx("Double vérification administrateur")}</h2>
+  {accepted&&!error&&<p role="status">{tx("Code accepté. Ouverture de l’espace…")}</p>}
+  {!accepted&&!factors&&<>{busy==='list'?<p role="status">{tx("Vérification de la configuration…")}</p>:
+    !busy&&<button type="button" className="btn secondary" onClick={()=>void load(active.current)}>{tx("Réessayer")}</button>}</>}
   {!accepted&&factors&&!verified.length&&!setup&&!loginFactors&&<>
-   <p>Configurez votre application d’authentification une seule fois. Ensuite, il suffira de saisir son code à chaque nouvelle connexion à l’espace administrateur.</p>
+   <p>{tx("Configurez votre application d’authentification une seule fois. Ensuite, il suffira de saisir son code à chaque nouvelle connexion à l’espace administrateur.")}</p>
    <ol className="cp-mfa-steps">
-    <li><strong>Sur votre téléphone</strong>, ouvrez une application d’authentification, par exemple Google Authenticator ou Microsoft Authenticator.</li>
-    <li><strong>Sur cette page</strong>, lancez la configuration. Dans l’application du téléphone, ajoutez un compte en scannant le QR code qui s’affiche.</li>
-    <li><strong>Revenez sur cette page</strong> et entrez les 6 chiffres affichés dans l’application du téléphone. Vous ne recevrez ni SMS ni e-mail pour cette étape.</li>
+    <li><strong>{tx("Sur votre téléphone")}</strong>{tx(", ouvrez une application d’authentification, par exemple Google Authenticator ou Microsoft Authenticator.")}</li>
+    <li><strong>{tx("Sur cette page")}</strong>{tx(", lancez la configuration. Dans l’application du téléphone, ajoutez un compte en scannant le QR code qui s’affiche.")}</li>
+    <li><strong>{tx("Revenez sur cette page")}</strong>{' '+tx("et entrez les 6 chiffres affichés dans l’application du téléphone. Vous ne recevrez ni SMS ni e-mail pour cette étape.")}</li>
    </ol>
-   {unfinished&&<p>Une configuration est restée inachevée. Reprenez-la pour obtenir un nouveau QR code.</p>}
+   {unfinished&&<p>{tx("Une configuration est restée inachevée. Reprenez-la pour obtenir un nouveau QR code.")}</p>}
    <button type="button" className="btn primary" disabled={!!busy} onClick={start}>
-    {busy==='setup'?'Préparation…':unfinished?'Reprendre la configuration':'Configurer mon application'}
+    {busy==='setup'?tx("Préparation…"):unfinished?tx("Reprendre la configuration"):tx("Configurer mon application")}
    </button>
   </>}
   {setup&&<>
-   <p><strong>2. Ajoutez le compte sur votre téléphone.</strong> Dans votre application d’authentification, choisissez « Ajouter un compte » ou « + », puis scannez ce QR code. Ne le partagez pas.</p>
+   <p><strong>{tx("2. Ajoutez le compte sur votre téléphone.")}</strong>{' '+tx("Dans votre application d’authentification, choisissez « Ajouter un compte » ou « + », puis scannez ce QR code. Ne le partagez pas.")}</p>
    <img src={setup.image} width="240" height="240" alt="QR code de configuration pour l’application d’authentification"/>
-   <details><summary>Je ne peux pas scanner le QR code</summary>
-    <p>Si vous êtes sur le même téléphone, choisissez « Saisir une clé » dans l’application d’authentification. Nommez le compte « ColisPrêt », choisissez le type « Basé sur l’heure » et saisissez cette clé sans espaces. Gardez cette clé privée.</p>
+   <details><summary>{tx("Je ne peux pas scanner le QR code")}</summary>
+    <p>{tx("Si vous êtes sur le même téléphone, choisissez « Saisir une clé » dans l’application d’authentification. Nommez le compte « ColisPrêt », choisissez le type « Basé sur l’heure » et saisissez cette clé sans espaces. Gardez cette clé privée.")}</p>
     <code className="cp-mfa-key" dir="ltr">{setup.secret}</code>
    </details>
   </>}
-  {!accepted&&!setup&&verified.length>0&&<p>Ouvrez le compte ColisPrêt dans votre application d’authentification et saisissez ici son code actuel. Il ne vous sera pas envoyé par SMS ou par e-mail.</p>}
+  {!accepted&&!setup&&verified.length>0&&<p>{tx("Ouvrez le compte ColisPrêt dans votre application d’authentification et saisissez ici son code actuel. Il ne vous sera pas envoyé par SMS ou par e-mail.")}</p>}
   {!accepted&&(setup||verified.length>0)&&<form onSubmit={submit}>
-   {setup&&<p><strong>3. Saisissez ici le code affiché sur votre téléphone.</strong></p>}
-   {verified.length>1&&<label htmlFor={selectId}>Application enregistrée
-    <select id={selectId} value={factor} disabled={!!busy} onChange={event=>{setFactor(event.target.value);setCode('');setError('');}}>
+   {setup&&<p><strong>{tx("3. Saisissez ici le code affiché sur votre téléphone.")}</strong></p>}
+   {verified.length>1&&<label htmlFor={selectId}>{tx("Application enregistrée")}<select id={selectId} value={factor} disabled={!!busy} onChange={event=>{setFactor(event.target.value);setCode('');setError('');}}>
      {verified.map((item,i)=><option value={item.id} key={item.id}>{item.friendly_name||'Compte '+(i+1)}</option>)}
     </select>
    </label>}
-   <label htmlFor={codeId}>Code à 6 chiffres de l’application</label>
+   <label htmlFor={codeId}>{tx("Code à 6 chiffres de l’application")}</label>
    <input ref={codeRef} id={codeId} dir="ltr" inputMode="numeric" autoComplete="one-time-code"
     type="text" required pattern="[0-9]{6}" value={code} disabled={!!busy} onChange={event=>setCode(otpCode(event.target.value))}/>
-   <button type="submit" className="btn primary" disabled={!!busy||code.length!==6}>{busy==='verify'?'Vérification…':'Valider le code'}</button>
+   <button type="submit" className="btn primary" disabled={!!busy||code.length!==6}>{busy==='verify'?tx("Vérification…"):tx("Valider le code")}</button>
   </form>}
-  {error&&<p role="alert">{error}</p>}
+  {error&&<p role="alert">{tx(error)}</p>}
  </section>;
 }

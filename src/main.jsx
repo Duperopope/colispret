@@ -14,7 +14,7 @@ if(new URLSearchParams(location.search).has('code')){
  history.replaceState(history.state,'',location.pathname+'#equipe');
 }
 function App(){
- const {t,dir}=usePublicLanguage();
+ const {t,dir,language}=usePublicLanguage();
  const installation=useWebInstall();
  const [team,setTeam]=useState(()=>location.hash==='#equipe');
  useEffect(()=>{
@@ -46,7 +46,7 @@ function App(){
    <div className="tg-header-actions"><LanguageSwitch/>
    <a className="tg-login" href={APP}><ArrowLeft size={18} aria-hidden="true"/>{t.back}</a></div>
   </div></header>
-  <main className="main tg-team" id="contenu" lang="fr" dir="ltr"><Connected close={close}/></main>
+  <main className="main tg-team" id="contenu" lang={language==='ary'?'ary-MA':'fr'} dir={dir}><Connected close={close}/></main>
  </>;
 }
 createRoot(document.getElementById('root')).render(<PublicLanguage><App/></PublicLanguage>);

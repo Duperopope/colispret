@@ -1,3 +1,4 @@
+import {useTeamText} from './TeamLanguage';
 import {useId,useMemo,useState} from 'react';
 import {cityColor,cityKey,inkFor,validateCityColors} from './labels';
 import './labels.css';
@@ -7,6 +8,7 @@ function cityTitle(key){
 }
 
 export function CitySettings({colors={},destinations=[],onSave}){
+ const tx=useTeamText();
  const id=useId();
  const [city,setCity]=useState(''),[selection,setSelection]=useState(null),[notice,setNotice]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[limit,setLimit]=useState(12);
  const known=useMemo(()=>{
@@ -30,31 +32,31 @@ export function CitySettings({colors={},destinations=[],onSave}){
   finally{setBusy(false)}
  }
  return <section className="cp-city-settings" aria-labelledby={id+'-heading'}>
-  <h2 id={id+'-heading'}>Couleurs de tri par ville</h2>
-  <p>Cette couleur apparaît sur la bande verticale des étiquettes. Elle s’applique aussi aux réimpressions. Sans réglage, la ville garde une couleur automatique.</p>
+  <h2 id={id+'-heading'}>{tx("Couleurs de tri par ville")}</h2>
+  <p>{tx("Cette couleur apparaît sur la bande verticale des étiquettes. Elle s’applique aussi aux réimpressions. Sans réglage, la ville garde une couleur automatique.")}</p>
   <form onSubmit={event=>{event.preventDefault();void save(color)}}>
    <fieldset disabled={busy}>
-    <label htmlFor={id+'-city'}>Chercher ou ajouter une ville</label>
-    <input id={id+'-city'} value={city} placeholder="Ex. Fès" maxLength={40} onChange={event=>choose(event.target.value)} />
+    <label htmlFor={id+'-city'}>{tx("Chercher ou ajouter une ville")}</label>
+    <input id={id+'-city'} value={city} placeholder={tx("Ex. Fès")} maxLength={40} onChange={event=>choose(event.target.value)} />
     {key&&<div className="cp-city-edit">
      <strong className="cp-city-swatch" dir="auto" style={{backgroundColor:color,color:inkFor(color)}}>{city}</strong>
-     <label>Couleur de la bande <input type="color" value={color}
+     <label>{tx("Couleur de la bande")+' '}<input type="color" value={color}
       onChange={event=>setSelection({key,color:event.target.value,expectedColor:selection?.key===key?selection.expectedColor:override})}/></label>
-     <button className="btn primary" disabled={color===override}>Enregistrer la couleur</button>
-     {override&&<button type="button" className="btn secondary" onClick={()=>void save(null)}>Rétablir la couleur automatique</button>}
+     <button className="btn primary" disabled={color===override}>{tx("Enregistrer la couleur")}</button>
+     {override&&<button type="button" className="btn secondary" onClick={()=>void save(null)}>{tx("Rétablir la couleur automatique")}</button>}
     </div>}
     {!!filtered.length&&<div className="cp-city-list">
-     <ul aria-label="Villes connues">{filtered.slice(0,limit).map(([k,name])=>{
+     <ul aria-label={tx("Villes connues")}>{filtered.slice(0,limit).map(([k,name])=>{
       const selected=Object.hasOwn(colors,k);
       return <li key={k}><button type="button" className="btn secondary" onClick={()=>choose(name)}>
-       <span className="cp-city-dot" style={{backgroundColor:cityColor(name,colors)}} aria-hidden="true"/><span dir="auto">{name}</span><small>{selected?'Personnalisée':'Automatique'}</small>
+       <span className="cp-city-dot" style={{backgroundColor:cityColor(name,colors)}} aria-hidden="true"/><span dir="auto">{name}</span><small>{selected?tx("Personnalisée"):tx("Automatique")}</small>
       </button></li>;
      })}</ul>
-     {filtered.length>limit&&<button type="button" className="btn secondary" onClick={()=>setLimit(limit+12)}>Voir plus de villes ({filtered.length-limit})</button>}
+     {filtered.length>limit&&<button type="button" className="btn secondary" onClick={()=>setLimit(limit+12)}>{tx("Voir plus de villes (")}{filtered.length-limit})</button>}
     </div>}
    </fieldset>
   </form>
-  {notice&&<p role="status">{notice}</p>}
-  {error&&<p role="alert">{error}</p>}
+  {notice&&<p role="status">{tx(notice)}</p>}
+  {error&&<p role="alert">{tx(error)}</p>}
  </section>;
 }

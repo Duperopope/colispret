@@ -1,3 +1,4 @@
+import {useTeamText} from './TeamLanguage';
 import {Package, ScanLine, ContactRound, Truck, KeyRound, Settings, LogOut, RefreshCw, ShieldCheck, ShieldAlert} from 'lucide-react';
 import './TeamNavigation.css';
 
@@ -9,6 +10,7 @@ const titles = {
 };
 
 export function TeamNavigation({actor,admin,elevated,panel,busy,onPanel,onScan,onRefresh,onSignOut}) {
+ const tx=useTeamText();
   const role = actor?.role;
   const settings = ['offices'];
   if (admin || role==='agency') settings.push('cities');
@@ -29,32 +31,32 @@ export function TeamNavigation({actor,admin,elevated,panel,busy,onPanel,onScan,o
   return <div className="cp-work">
     <div className="cp-work-bar">
       <div>
-        <h1>{title}</h1>
-        <div className="cp-work-user" aria-label="Compte connecté">
-          <span>{identity}</span>
-          {admin && <span className={elevated?'is-secure':'is-pending'} role="img" aria-label={security} title={security}><Shield aria-hidden size={16}/></span>}
-          {actor?.operator_id && <span className="cp-work-code">{actor.operator_id}</span>}
+        <h1>{tx(title)}</h1>
+        <div className="cp-work-user" aria-label={tx("Compte connecté")}>
+          <span>{tx(identity)}</span>
+          {admin && <span className={elevated?'is-secure':'is-pending'} role="img" aria-label={tx(security)} title={tx(security)}><Shield aria-hidden size={16}/></span>}
+          {actor?.operator_id && <span className="cp-work-code" dir="ltr">{actor.operator_id}</span>}
         </div>
       </div>
-      <button type="button" aria-label="Actualiser" title="Actualiser" disabled={busy} onClick={onRefresh}>
-        <RefreshCw aria-hidden size={18}/><span>Actualiser</span>
+      <button type="button" aria-label={tx("Actualiser")} title={tx("Actualiser")} disabled={busy} onClick={onRefresh}>
+        <RefreshCw aria-hidden size={18}/><span>{tx("Actualiser")}</span>
       </button>
-      <button type="button" aria-label="Se déconnecter" title="Se déconnecter" disabled={busy} onClick={onSignOut}>
-        <LogOut aria-hidden size={18}/><span>Se déconnecter</span>
+      <button type="button" aria-label={tx("Se déconnecter")} title={tx("Se déconnecter")} disabled={busy} onClick={onSignOut}>
+        <LogOut aria-hidden size={18}/><span>{tx("Se déconnecter")}</span>
       </button>
     </div>
-    <div role="navigation" aria-label="Espace équipe" className={'cp-work-links count-'+actions.length}>
+    <div role="navigation" aria-label={tx("Espace équipe")} className={'cp-work-links count-'+actions.length}>
       {actions.map(({key,label,name,icon:Icon,action})=>
-        <button key={key??'parcels'} type="button" aria-label={name} title={name || titles[key] || label}
+        <button key={key??'parcels'} type="button" aria-label={tx(name)} title={tx(name || titles[key] || label)}
           disabled={busy} aria-current={(key==='offices'?configuring:panel===key)?'page':undefined}
           onClick={action || (()=>onPanel(key))}>
-          <Icon aria-hidden size={19}/>{label}
+          <Icon aria-hidden size={19}/>{tx(label)}
         </button>
       )}
     </div>
-    {configuring && settings.length>1 && <div role="group" aria-label="Réglages" className="cp-work-settings">
+    {configuring && settings.length>1 && <div role="group" aria-label={tx("Réglages")} className="cp-work-settings">
       {settings.map(key=><button type="button" key={key} disabled={busy} aria-pressed={key===panel}
-        onClick={()=>onPanel(key)}>{titles[key]}</button>)}
+        onClick={()=>onPanel(key)}>{tx(titles[key])}</button>)}
     </div>}
   </div>;
 }

@@ -1,3 +1,4 @@
+import {useTeamText} from './TeamLanguage';
 import {useEffect,useRef,useState} from 'react';
 import {cloudRPC} from './cloud.js';
 import './TransportProfiles.css';
@@ -16,6 +17,7 @@ const normalize=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase(
 const vehicleList=p=>p.vehicles??[];
 
 export function TransportProfiles({canEdit=false,originSiteId,onManageAccounts,onChanged,onClose,returnToParcel=false,returnToExisting=false,initialProfileId=''}){
+ const tx=useTeamText();
  const [sites,setSites]=useState(null),[site,setSite]=useState(originSiteId||'');
  const [data,setData]=useState(null),[attempt,retry]=useState(0);
  const [selected,select]=useState(initialProfileId),[query,search]=useState('');
@@ -77,69 +79,69 @@ export function TransportProfiles({canEdit=false,originSiteId,onManageAccounts,o
  }
  const title=mode==='profile'?(profile?'Modifier la fiche':'Nouveau transporteur'):mode==='vehicle'?(vehicle?'Modifier le véhicule':'Ajouter un véhicule'):mode==='account'?'Compte de connexion':profile?fullName(profile):'Transporteurs';
  const noSite=canEdit&&sites&&!site;
- return <section className="cp-fleet" aria-label="Fiches transporteurs">
+ return <section className="cp-fleet" aria-label={tx("Fiches transporteurs")}>
   <div className="cp-fleet-head">
-   <div><h2 ref={heading} tabIndex={-1}>{title}</h2>
-    {mode&&profile?<p>{fullName(profile)}</p>:profile?<p>{[profile.company,profile.phone].filter(Boolean).join(' · ')}</p>:<p>La fiche décrit le transporteur et ses véhicules. Elle ne crée aucun accès à l’application.</p>}
+   <div><h2 ref={heading} tabIndex={-1}>{tx(title)}</h2>
+    {mode&&profile?<p>{fullName(profile)}</p>:profile?<p>{[profile.company,profile.phone].filter(Boolean).join(' · ')}</p>:<p>{tx("La fiche décrit le transporteur et ses véhicules. Elle ne crée aucun accès à l’application.")}</p>}
    </div>
-   {!mode&&profile&&<button type="button" className="btn secondary" onClick={()=>show()}>Tous les transporteurs</button>}
-   {canEdit&&data&&!mode&&!profile&&<button type="button" className="btn primary" onClick={()=>show('','profile')}>Créer une fiche transporteur</button>}
+   {!mode&&profile&&<button type="button" className="btn secondary" onClick={()=>show()}>{tx("Tous les transporteurs")}</button>}
+   {canEdit&&data&&!mode&&!profile&&<button type="button" className="btn primary" onClick={()=>show('','profile')}>{tx("Créer une fiche transporteur")}</button>}
   </div>
   {canEdit&&site&&sites&&(!mode&&!profile&&sites.length>1&&!returnToParcel?
-   <label className="field">Bureau de départ<select value={site} onChange={e=>{show();search('');setSite(e.target.value);reload();}}>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>:
-   <small>Bureau : {sites.find(s=>s.id===site)?.name}</small>)}
-  {notice&&<p role="status">{notice}</p>}
-  {noSite?<p>Ajoutez d’abord un bureau de départ actif dans la rubrique Bureaux.</p>:!data?
-   error?<div className="cp-fleet-actions"><p role="alert">{error}</p><button className="btn secondary" type="button" onClick={reload}>Réessayer</button></div>:<p>Chargement des fiches…</p>:
+   <label className="field">{tx("Bureau de départ")}<select value={site} onChange={e=>{show();search('');setSite(e.target.value);reload();}}>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>:
+   <small>{tx("Bureau :")+' '}{sites.find(s=>s.id===site)?.name}</small>)}
+  {notice&&<p role="status">{tx(notice)}</p>}
+  {noSite?<p>{tx("Ajoutez d’abord un bureau de départ actif dans la rubrique Bureaux.")}</p>:!data?
+   error?<div className="cp-fleet-actions"><p role="alert">{tx(error)}</p><button className="btn secondary" type="button" onClick={reload}>{tx("Réessayer")}</button></div>:<p>{tx("Chargement des fiches…")}</p>:
    mode&&canEdit?<form key={mode} className="cp-fleet-card" autoComplete="off" onSubmit={save}>
     {mode==='profile'&&<div className="cp-fleet-grid">
-     <label className="field">Prénom<input name="first_name" required pattern=".*\S.*" maxLength={80} defaultValue={profile?.first_name}/></label>
-     <label className="field">Nom<input name="last_name" required pattern=".*\S.*" maxLength={80} defaultValue={profile?.last_name}/></label>
-     <label className="field">Téléphone (facultatif)<input type="tel" name="phone" maxLength={32} defaultValue={profile?.phone}/></label>
-     <label className="field">Entreprise (facultatif)<input name="company" maxLength={120} defaultValue={profile?.company}/></label>
+     <label className="field">{tx("Prénom")}<input name="first_name" required pattern=".*\S.*" maxLength={80} defaultValue={profile?.first_name}/></label>
+     <label className="field">{tx("Nom")}<input name="last_name" required pattern=".*\S.*" maxLength={80} defaultValue={profile?.last_name}/></label>
+     <label className="field">{tx("Téléphone (facultatif)")}<input type="tel" name="phone" maxLength={32} defaultValue={profile?.phone}/></label>
+     <label className="field">{tx("Entreprise (facultatif)")}<input name="company" maxLength={120} defaultValue={profile?.company}/></label>
     </div>}
     {mode==='vehicle'&&<div className="cp-fleet-grid">
-     <label className="field">Identifiant du véhicule<input name="identifier" required pattern=".*\S.*" placeholder="Immatriculation ou n° de parc" maxLength={40} defaultValue={vehicle?.identifier}/></label>
-     <label className="field">Description (facultatif)<input name="label" placeholder="Ex. Fourgon blanc" maxLength={80} defaultValue={vehicle?.label}/></label>
+     <label className="field">{tx("Identifiant du véhicule")}<input name="identifier" required pattern=".*\S.*" placeholder={tx("Immatriculation ou n° de parc")} maxLength={40} defaultValue={vehicle?.identifier}/></label>
+     <label className="field">{tx("Description (facultatif)")}<input name="label" placeholder={tx("Ex. Fourgon blanc")} maxLength={80} defaultValue={vehicle?.label}/></label>
     </div>}
     {mode==='account'&&<>
-     <p>Choisissez le compte du conducteur qui effectuera les scans. Ce changement ne concerne que les prochains envois.</p>
-     <label className="field">Compte du conducteur<select value={account} onChange={e=>setAccount(e.target.value)}>
-      <option value="">Aucun compte</option>
-      {profile.carrier_user_id&&!linked&&<option value={profile.carrier_user_id} disabled>Compte indisponible</option>}
+     <p>{tx("Choisissez le compte du conducteur qui effectuera les scans. Ce changement ne concerne que les prochains envois.")}</p>
+     <label className="field">{tx("Compte du conducteur")}<select value={account} onChange={e=>setAccount(e.target.value)}>
+      <option value="">{tx("Aucun compte")}</option>
+      {profile.carrier_user_id&&!linked&&<option value={profile.carrier_user_id} disabled>{tx("Compte indisponible")}</option>}
       {available.map(c=><option value={c.user_id} key={c.user_id}>{c.operator_id}</option>)}
      </select></label>
     </>}
-    {error&&<p role="alert">{error}</p>}
+    {error&&<p role="alert">{tx(error)}</p>}
     <div className="cp-fleet-actions">
-     <button type="submit" className="btn primary" disabled={busy||(mode==='account'&&account===(profile.carrier_user_id||''))}>{busy?'Enregistrement…':mode==='account'?(account?'Confirmer le lien':'Dissocier le compte'):'Enregistrer'}</button>
-     <button type="button" className="btn secondary" disabled={busy} onClick={()=>show(selected)}>Annuler</button>
+     <button type="submit" className="btn primary" disabled={busy||(mode==='account'&&account===(profile.carrier_user_id||''))}>{busy?tx("Enregistrement…"):mode==='account'?(account?'Confirmer le lien':'Dissocier le compte'):tx("Enregistrer")}</button>
+     <button type="button" className="btn secondary" disabled={busy} onClick={()=>show(selected)}>{tx("Annuler")}</button>
     </div>
    </form>:profile?<div className="cp-fleet-grid">
     <div className="cp-fleet-card">
-     <h3>Véhicules</h3>
-     {!vehicleList(profile).length&&<p>Aucun véhicule enregistré.</p>}
+     <h3>{tx("Véhicules")}</h3>
+     {!vehicleList(profile).length&&<p>{tx("Aucun véhicule enregistré.")}</p>}
      {vehicleList(profile).map(v=><div key={v.id} className="cp-fleet-line">
       <div><strong className="cp-fleet-plate">{v.identifier}</strong>{v.label&&<small>{v.label}</small>}</div>
-      {canEdit&&<button type="button" className="btn secondary" aria-label={'Modifier le véhicule '+v.identifier} onClick={()=>show(selected,'vehicle',v)}>Modifier</button>}
+      {canEdit&&<button type="button" className="btn secondary" aria-label={'Modifier le véhicule '+v.identifier} onClick={()=>show(selected,'vehicle',v)}>{tx("Modifier")}</button>}
      </div>)}
-     {canEdit&&<button type="button" className="btn primary" onClick={()=>show(selected,'vehicle')}>Ajouter un véhicule</button>}
+     {canEdit&&<button type="button" className="btn primary" onClick={()=>show(selected,'vehicle')}>{tx("Ajouter un véhicule")}</button>}
     </div>
     {canEdit&&<div className="cp-fleet-card">
-     <h3>Compte de connexion</h3>
-     <p>{linked?'Compte lié : '+linked.operator_id:profile.carrier_user_id?'Compte indisponible.':'Aucun compte lié. Le conducteur a besoin d’un compte pour scanner les colis.'}</p>
-     {(available.length>0||profile.carrier_user_id)&&<button type="button" className="btn secondary" onClick={()=>show(selected,'account')}>{profile.carrier_user_id?'Gérer le lien':'Lier un compte existant'}</button>}
-     {onManageAccounts&&<button type="button" className="btn text" onClick={()=>onManageAccounts(site)}>Gérer les comptes conducteurs</button>}
+     <h3>{tx("Compte de connexion")}</h3>
+     <p>{linked?'Compte lié : '+linked.operator_id:profile.carrier_user_id?tx("Compte indisponible."):tx("Aucun compte lié. Le conducteur a besoin d’un compte pour scanner les colis.")}</p>
+     {(available.length>0||profile.carrier_user_id)&&<button type="button" className="btn secondary" onClick={()=>show(selected,'account')}>{profile.carrier_user_id?tx("Gérer le lien"):tx("Lier un compte existant")}</button>}
+     {onManageAccounts&&<button type="button" className="btn text" onClick={()=>onManageAccounts(site)}>{tx("Gérer les comptes conducteurs")}</button>}
     </div>}
-    {canEdit&&<button type="button" className="btn secondary" onClick={()=>show(selected,'profile')}>Modifier les coordonnées</button>}
+    {canEdit&&<button type="button" className="btn secondary" onClick={()=>show(selected,'profile')}>{tx("Modifier les coordonnées")}</button>}
    </div>:profiles.length?<div className="cp-fleet-list">
-    <label className="field">Rechercher un transporteur<input type="search" value={query} placeholder={canEdit?'Nom, téléphone, véhicule…':'Nom, entreprise, véhicule…'} onChange={e=>search(e.target.value)}/></label>
-    {!filtered.length&&<p>Aucune fiche ne correspond à la recherche.</p>}
+    <label className="field">{tx("Rechercher un transporteur")}<input type="search" value={query} placeholder={canEdit?tx("Nom, téléphone, véhicule…"):tx("Nom, entreprise, véhicule…")} onChange={e=>search(e.target.value)}/></label>
+    {!filtered.length&&<p>{tx("Aucune fiche ne correspond à la recherche.")}</p>}
     {filtered.map(p=><button type="button" className="cp-fleet-item" key={p.id} onClick={()=>show(p.id)}>
      <span><strong>{fullName(p)}</strong><small>{[p.company,p.phone].filter(Boolean).join(' · ')}</small>
-      <small>{vehicleList(p).map(v=>v.identifier).join(' · ')||'Aucun véhicule'}</small></span><span aria-hidden="true">›</span>
+      <small>{vehicleList(p).map(v=>v.identifier).join(' · ')||tx("Aucun véhicule")}</small></span><span aria-hidden="true">›</span>
     </button>)}
-   </div>:<p>{canEdit?'Aucune fiche dans ce bureau. Créez la première, puis ajoutez un véhicule.':'Aucune fiche dans ce bureau. Un administrateur peut en créer une.'}</p>}
-  {!mode&&onClose&&<div className="cp-fleet-actions"><button type="button" className="btn secondary" onClick={onClose}>{returnToExisting?'Retour au colis':returnToParcel?'Retour au nouveau colis':'Fermer'}</button></div>}
+   </div>:<p>{canEdit?tx("Aucune fiche dans ce bureau. Créez la première, puis ajoutez un véhicule."):tx("Aucune fiche dans ce bureau. Un administrateur peut en créer une.")}</p>}
+  {!mode&&onClose&&<div className="cp-fleet-actions"><button type="button" className="btn secondary" onClick={onClose}>{returnToExisting?tx("Retour au colis"):returnToParcel?tx("Retour au nouveau colis"):tx("Fermer")}</button></div>}
  </section>;
 }

@@ -15,3 +15,15 @@
 @media (min-width:761px) and (max-width:1200px) and (orientation:portrait) and (hover:none) and (any-pointer:coarse){
  #root .tg-introfilm a{min-height:var(--tg-wide-touch-tap)}
 }
+
+.tg-introfilm-card{row-gap:clamp(12px,2.4vw,25px);background:#f8faf4}
+.tg-introfilm-facts{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:13px 0 0}
+.tg-introfilm-facts li{display:inline-flex;align-items:center;gap:5px;border:1px solid #d5e0d5;background:#edf3e9;color:#264744;border-radius:20px;padding:4px 8px;line-height:1.35;font-size:.81em}
+.tg-introfilm-facts svg{flex:none}
+.tg-introfilm-footer{grid-column:1/-1;border-block-start:1px solid #d5e0d5}
+#root .tg-introfilm-footer a{margin-top:0}
+[dir=rtl] .tg-introfilm-copy h2{line-height:1.45;letter-spacing:normal}
+@media (max-width:760px),(max-width:1200px) and (orientation:portrait) and (hover:none) and (any-pointer:coarse){
+ .tg-introfilm-card{row-gap:14px}
+ .tg-introfilm-media{margin-inline:calc(-1 * clamp(6px,1.8vw,15px))}
+}

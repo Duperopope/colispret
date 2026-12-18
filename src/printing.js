@@ -3,6 +3,7 @@ import './print.css';
 import './receipt.css';
 import {agency,company,registeredOffice,labelLegal,receiptDetails} from './receipt.js';
 import {qrDataUrl} from './qr.js';
+import {handlingMarks} from './handling-marks.js';
 const limits={name:64,company:64,address:64,address2:64,postalCode:16,city:40,region:40,country:40,phone:32,email:100,ref:64,order:64,carrier:40,tracking:64,sku:40};
 function text(value,key,max=limits[key]){
   if(value===undefined||value===null)return '';
@@ -34,7 +35,7 @@ function parcel(value,colors,connected){
 function el(tag,className,content){const node=document.createElement(tag);if(className)node.className=className;if(content!==undefined)node.textContent=String(content);return node;}
 function append(parent,...children){parent.append(...children);return parent;}
 function logo(){const image=el('img','cp-logo');image.src='/colispret/logo.svg';image.alt='TATA GOLDEN';return image;}
-function header(title,sub){return append(el('header','cp-heading'),logo(),append(el('div'),el('h1',null,title),el('p',null,sub)));}
+function header(title,sub){return append(el('header','cp-heading'),logo(),append(el('div'),el('h1',null,title),...(sub?[el('p',null,sub)]:[])));}
 function addressLines(person){return [person.name,person.company,person.address,person.address2,[person.postalCode,person.city].filter(Boolean).join(' '),person.region,person.country,person.phone].filter(Boolean);}
 function lineEstimate(person,columns){return addressLines(person).reduce((sum,line)=>sum+Math.ceil(line.length/columns),0);}
 function addressBlock(person,title,compact=false){
@@ -74,7 +75,9 @@ function label(p,defaultSender,url){
   const sender=p.sender||defaultSender;
   const roomy=lineEstimate(p.recipient,18)*22+Math.max(1,lineEstimate(sender,32))*12<=170 && [p.ref,p.order,p.carrier,p.tracking].every(value=>value.length<=32);
   const label=el('article','cp-label'+(roomy?' cp-label-roomy':''));
-  const heading=header('COLIS',p.handling.length?p.handling.map(code=>handlingLabels[code]).join(' · '):p.date);
+  const marks=handlingMarks(p.handling);
+  const heading=header('COLIS',marks||p.color?undefined:p.date);
+  if(marks)heading.append(marks);
   if(p.color){
     label.classList.add('cp-sorted');
     label.style.setProperty('--cp-city',p.color);
@@ -84,7 +87,6 @@ function label(p,defaultSender,url){
     city.style.fontSize=Math.min(25,440/Array.from(p.recipient.city.toUpperCase()).length)+'px';
     label.append(append(el('div','cp-city-stripe'),city));
   }
-  if(p.handling.length)heading.classList.add('cp-handling');
   label.append(heading,addressBlock(sender,'Expéditeur',true),addressBlock(p.recipient,'Destinataire'),fields(p));
   const bottom=el('div','cp-label-bottom');
   bottom.append(qr(url),p.connected?
@@ -151,7 +153,7 @@ export async function preparePrint({parcels,sender,format,offset=0,cityColors,co
   if(!Array.isArray(parcels)||!parcels.length||parcels.length>500)throw new TypeError('Sélectionnez de 1 à 500 colis.');
   const colors=validateCityColors(cityColors);
   const shipments=parcels.map(item=>parcel(item,colors,connected)),from=address(sender);
-  const root=el('div','cp-print-root');root.dataset.format=format;
+  const root=el('div','cp-print-root');root.dataset.format=format;root.dir='ltr';
   if(format==='manifest'){
     const count=Math.ceil(shipments.length/6);
     for(let i=0;i<count;i++){

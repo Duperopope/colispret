@@ -1,3 +1,4 @@
+import {useTeamText} from './TeamLanguage';
 import {useEffect,useRef,useState} from 'react';
 import {ArrowLeft,Printer,RotateCcw} from 'lucide-react';
 import {preparePrint} from './printing.js';
@@ -6,6 +7,8 @@ import './Preview.css';
 
 const formats=[['a4','Étiquettes A4 · 4 par page'],['thermal','Étiquettes thermiques · 100 × 150 mm'],['receipt','Bons de dépôt · CG en projet · A4'],['slip','Bons de livraison · A4'],['manifest','Liste de remise groupée · A4']];
 export function Preview({parcels,sender,cityColors,close,initialFormat='a4',initialOffset=0,demo=false,connected=false}){
+ const tx=useTeamText();
+ const darija=tx("Format")!=="Format";
  const [format,setFormat]=useState(initialFormat),[offset,setOffset]=useState(initialOffset),[attempt,setAttempt]=useState(0);
  const [state,setState]=useState({loading:true,pages:0,error:''});
  const toolbar=useRef(null),back=useRef(null),documentRoot=useRef(null),closeRef=useRef(close);
@@ -54,19 +57,19 @@ export function Preview({parcels,sender,cityColors,close,initialFormat='a4',init
   }catch{setState(current=>({...current,error:'La fenêtre d’impression n’a pas pu être ouverte. Réessayez ou revenez aux colis.'}));}
  }
  return <>
-  <header className="cp-preview-toolbar" ref={toolbar} aria-label="Réglages et impression">
+  <header className="cp-preview-toolbar" ref={toolbar} aria-label={tx("Réglages et impression")}>
    <div className="cp-preview-topline">
-    <button ref={back} type="button" className="btn secondary" onClick={close}><ArrowLeft size={20} aria-hidden="true"/>Retour</button>
-    <div className="cp-preview-title"><h1>Aperçu avant impression</h1><p role="status" aria-live="polite">{state.loading?'Préparation des documents…':`${state.pages} page${state.pages>1?'s':''} · ${parcels.length} colis`}</p></div>
-    <button type="button" className="btn primary cp-preview-print" onClick={print} disabled={state.loading||!!state.error||!state.pages}><Printer size={20} aria-hidden="true"/>Imprimer / PDF</button>
+    <button ref={back} type="button" className="btn secondary" onClick={close}><ArrowLeft size={20} aria-hidden="true"/>{tx("Retour")}</button>
+    <div className="cp-preview-title"><h1>{tx("Aperçu avant impression")}</h1><p role="status" aria-live="polite">{state.loading?tx("Préparation des documents…"):darija?`${state.pages} صفحة · ${parcels.length} كولي`:`${state.pages} page${state.pages>1?'s':''} · ${parcels.length} colis`}</p></div>
+    <button type="button" className="btn primary cp-preview-print" onClick={print} disabled={state.loading||!!state.error||!state.pages}><Printer size={20} aria-hidden="true"/>{tx("Imprimer / PDF")}</button>
    </div>
    <div className="cp-preview-settings">
-    <label htmlFor="cp-print-format">Format<select id="cp-print-format" value={format} onChange={event=>setFormat(event.target.value)}>{formats.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-    {format==='a4'&&<label htmlFor="cp-print-offset">Emplacements déjà utilisés<select id="cp-print-offset" value={offset} onChange={event=>setOffset(Number(event.target.value))}><option value={0}>0 · commencer en haut à gauche</option><option value={1}>1 · commencer en haut à droite</option><option value={2}>2 · commencer en bas à gauche</option><option value={3}>3 · commencer en bas à droite</option></select></label>}
-    <p className="cp-preview-guidance">{format==='thermal'?'Papier 100 × 150 mm.':'Papier A4.'} Taille réelle / 100 %, sans marges ni en-têtes ajoutés. Choisissez « Enregistrer au format PDF » dans la fenêtre d’impression pour télécharger le document.</p>
+    <label htmlFor="cp-print-format">{tx("Format")}<select id="cp-print-format" value={format} onChange={event=>setFormat(event.target.value)}>{formats.map(([value,label])=><option key={value} value={value}>{tx(label)}</option>)}</select></label>
+    {format==='a4'&&<label htmlFor="cp-print-offset">{tx("Emplacements déjà utilisés")}<select id="cp-print-offset" value={offset} onChange={event=>setOffset(Number(event.target.value))}><option value={0}>{tx("0 · commencer en haut à gauche")}</option><option value={1}>{tx("1 · commencer en haut à droite")}</option><option value={2}>{tx("2 · commencer en bas à gauche")}</option><option value={3}>{tx("3 · commencer en bas à droite")}</option></select></label>}
+    <p className="cp-preview-guidance">{format==='thermal'?tx("Papier 100 × 150 mm."):tx("Papier A4.")}{' '+tx("Taille réelle / 100 %, sans marges ni en-têtes ajoutés. Choisissez « Enregistrer au format PDF » dans la fenêtre d’impression pour télécharger le document.")}</p>
    </div>
-   <p className="cp-preview-disclaimer">{demo?'Exemple fictif, non enregistré. ':''}{format==='receipt'&&'Projet à valider par TATA GOLDEN avant utilisation. '}Ces documents ne constituent pas un affranchissement.</p>
-   {state.error&&<div className="cp-preview-error" role="alert"><p>{state.error}</p><button type="button" className="btn secondary" onClick={()=>setAttempt(value=>value+1)}><RotateCcw size={20} aria-hidden="true"/>Réessayer</button></div>}
+   <p className="cp-preview-disclaimer">{demo?tx('Exemple fictif, non enregistré.')+' ':''}{format==='receipt'&&tx('Projet à valider par TATA GOLDEN avant utilisation.')+' '}{tx("Ces documents ne constituent pas un affranchissement.")}</p>
+   {state.error&&<div className="cp-preview-error" role="alert"><p>{tx(state.error)}</p><button type="button" className="btn secondary" onClick={()=>setAttempt(value=>value+1)}><RotateCcw size={20} aria-hidden="true"/>{tx("Réessayer")}</button></div>}
   </header>
  </>;
 }
