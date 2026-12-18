@@ -38,16 +38,26 @@ try{
  await p.goto('http://127.0.0.1:'+server.httpServer.address().port+'/colispret/#equipe');
  await field('Courriel').fill('admin@example.invalid');await field('Mot de passe').fill('fixture');await btn('Se connecter').click();
  await btn('Comptes et accès').click();await btn('Comptes conducteurs').click();
+ await btn('Ajouter un compte').click();
+ assert.equal(await p.locator('#cp-create-account').evaluate(el=>el===document.activeElement),true);
  await field('Nom').fill('El Exemple');await field('Prénom').fill('Ali');await field('Adresse e-mail').fill('ali@example.invalid');
  await p.getByRole('combobox',{name:'Agence de rattachement'}).selectOption('site');await btn('Créer l’invitation').click();
  await p.getByText(/Ali El Exemple · TR-0001/).waitFor();
  await p.getByText(/Accès préparé pour ali@example.invalid/).waitFor();
+ assert(await p.getByRole('link',{name:'Ouvrir le lien à partager'}).isVisible());
  assert.equal(await field("Lien commun à toute l’équipe").inputValue(),"https://duperopope.github.io/colispret/#equipe");
  assert.equal(await field("Code d’invitation à copier").isVisible(),false);
  await p.getByText("Code de secours à usage unique").click();
  assert.equal(await field("Code d’invitation à copier").inputValue(),"fictif");
  await btn('Modifier l’affectation').click();
- const edit=p.locator('form').filter({hasText:'Modifier l’affectation'});
+ const edit=p.locator('.cp-account-record form').filter({hasText:'Modifier l’affectation'});
+ assert.equal(await edit.count(),1);
+ assert(await edit.getByRole('radio',{name:'Conducteur (compte de scan)'}).isChecked());
+ assert(await edit.getByRole('radio',{name:'Employé à l’arrivée'}).isVisible());
+ const actions=p.locator('.cp-account-record .cp-account-actions').first();
+ const actionBox=await actions.boundingBox(), editButton=await actions.getByRole('button',{name:'Modifier l’affectation'}).boundingBox();
+ assert(editButton.width>=actionBox.width-2&&editButton.height>=44);
+
  assert.equal(await edit.getByLabel('Nom',{exact:true}).inputValue(),'El Exemple');
  await edit.getByLabel('Prénom',{exact:true}).fill('Amir');await btn('Enregistrer').click();
  await p.getByText(/Amir El Exemple · TR-0001/).waitFor();

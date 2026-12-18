@@ -569,5 +569,13 @@ export const darija = Object.freeze({
  "Inviter sans compte d’équipe": "دعي شخص بلا حساب ديال الفريق",
  "Aucun compte actif disponible à inviter.": "ما كاين حتى حساب خدام متاح للدعوة.",
  "Le compte choisi n’est plus disponible. Actualisez la liste.": "الحساب اللي ختاريتي ما بقاش متاح. حدّث اللائحة.",
- "La personne garde son compte actuel et ouvre « J’ai un code d’invitation » depuis Mon compte.": "الشخص كيبقى بنفس الحساب. من « الحساب ديالي » يفتح « عندي كود الدعوة »."
+ "La personne garde son compte actuel et ouvre « J’ai un code d’invitation » depuis Mon compte.": "الشخص كيبقى بنفس الحساب. من « الحساب ديالي » يفتح « عندي كود الدعوة ».",
+ "Comptes et invitations": "الحسابات والدعوات",
+ "Gérer les bureaux": "سيّر المكاتب",
+ "Ajouter un compte": "زيد حساب",
+ "Créer un accès utilisateur": "عطِ الولوج لمستخدم",
+ "Fonction opérationnelle": "الدور فالخدمة",
+ "Ouvrir le lien à partager": "حلّ الرابط اللي غادي تشارك",
+ "Cette fonction concerne le travail au bureau ou le scan. Elle ne donne pas de droits administrateur.": "هاد الدور خاص بالخدمة فالمكتب ولا بالسكان. ما كيعطيش صلاحيات الإدارة.",
+ "Après avoir créé l’invitation, partagez le lien ci-dessous. La personne se connecte avec l’adresse renseignée. Si elle n’a pas encore de compte, elle s’inscrit et confirme son adresse. Aucun e-mail d’invitation n’est envoyé.": "من بعد ما تصاوب الدعوة، شارك الرابط اللي لتحت. الشخص كيدخل بنفس الإيميل اللي دخلتي. إلا ما عندوش حساب، كيتسجّل وكيأكد الإيميل ديالو. ما كيتصيفط حتى إيميل ديال الدعوة."
 });

@@ -246,3 +246,29 @@ dt{font-weight:600;margin-top:8px}
  .shell>aside .aside-end .install{padding-inline:1px}
  nav button,nav .team-link{font-size:.68rem}
 }
+
+/* Account controls keep whole labels and an inline editor on narrow touch screens. */
+[data-team-admin] .cp-account-record{
+ display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px;padding:12px 16px;overflow-wrap:anywhere
+}
+[data-team-admin] .cp-account-actions{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+[data-team-admin] .cp-account-actions .btn,[data-team-admin] .cp-account-team-link{
+ min-height:44px;width:auto;white-space:normal;overflow-wrap:normal;word-break:normal;text-align:center
+}
+[data-team-admin] .cp-account-form{min-width:0}
+[data-team-admin] .cp-account-record>.cp-account-form{border-block-start:1px solid #d5dad6;padding-block-start:12px}
+[data-team-admin] .cp-account-form :is(input:not([type=checkbox],[type=radio]),select){width:100%;min-width:0;min-height:44px}
+[data-team-admin] .cp-account-roles{min-width:0;padding:0;border:0;margin:0}
+[data-team-admin] .cp-account-roles legend{padding:0 0 7px;font-size:.88rem;font-weight:650}
+[data-team-admin] .cp-account-role-list{display:flex;flex-wrap:wrap;gap:7px}
+[data-team-admin] .cp-account-role{
+ display:flex;align-items:center;gap:9px;min-height:44px;padding:7px 11px;border:1px solid #aebdb6;
+ border-radius:8px;cursor:pointer;background:#fff
+}
+[data-team-admin] .cp-account-role:has(input:checked){border-color:#9c4a26;background:#fff3e7}
+[data-team-admin] .cp-account-role:focus-within{outline:2px solid #964421;outline-offset:2px}
+[data-team-admin] .cp-account-role input{width:18px;height:18px;flex:none;margin:0;accent-color:#974823}
+@media(max-width:540px){
+ [data-team-admin] :is(.cp-account-actions,.cp-account-role-list){display:grid;grid-template-columns:minmax(0,1fr)}
+ [data-team-admin] .cp-account-actions .btn{width:100%}
+}

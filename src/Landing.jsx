@@ -120,11 +120,8 @@ export function Landing({installation,openTeam,goHome,teamAvailable=false}){
        {view?.data?<Result data={view.data}/>:view?.message&&<p className="tg-message">{t[view.message]}</p>}
       </div>
   </dialog>
-  <footer className="tg-footer"><div className="tg-inner">
-   <strong dir="ltr">TATA GOLDEN</strong>
-   <div className="tg-footer-actions">
-    <InstallAction installation={installation}/>
-   </div>
-  </div></footer>
+  <div className="tg-home-install">
+   <InstallAction installation={installation}/>
+  </div>
  </div>;
 }

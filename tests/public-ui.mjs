@@ -38,7 +38,19 @@ try{
   assert.equal(await page.locator('.tg-introfilm select').count(),0,'Le lecteur utilise le seul choix de langue du site');
   assert.equal(await page.locator('.tg-introfilm button').count(),1,'Un seul bouton de lecture sur le décor');
   assert.equal(await page.locator('.tg-header select').count(),1);
-  assert.equal(await page.locator('.tg-footer').count(),1);
+  assert.equal(await page.locator('.tg-footer').count(),0,'Pas de signature répétée dans un pied de page');
+  if(width<=412){
+   const brand=page.locator('.tg-header .tg-brand strong');
+   assert.equal(await brand.evaluate(el=>getComputedStyle(el.parentElement.parentElement).whiteSpace),'nowrap');
+   const [header,hero,scene,play]=await Promise.all([
+    page.locator('.tg-header').boundingBox(),page.locator('.tg-visual-hero').boundingBox(),
+    page.locator('.tg-fondu').boundingBox(),page.locator('.tg-fondu-play').boundingBox()
+   ]);
+   assert(hero.y+hero.height>=height-2,'Le visuel et son fond occupent l’écran');
+   assert(play.y+play.height<=height,'Lecture visible sans défiler');
+   assert(scene.width>=width-2&&scene.y>=header.y+header.height,'Visuel bord à bord sans masquer l’en-tête');
+   assert(height-(scene.y+scene.height)<height*.27,'Pas de grande bande vide sous le visuel');
+  }
   await track.click();
   await dialog.waitFor();
   assert.equal(new URL(page.url()).hash,'#suivi');

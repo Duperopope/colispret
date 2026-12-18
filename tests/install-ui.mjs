@@ -26,7 +26,7 @@ try{
   await p.goto(base);
   await p.getByRole('link',{name:'Connexion',exact:true}).waitFor();
   assert.equal(await p.locator('.tg-install-hint').count(),0);
-  assert.equal((await p.locator('.tg-footer-actions').textContent()).trim(),'');
+  assert.equal((await p.locator('.tg-home-install').textContent()).trim(),'');
   assert.equal(await p.getByText('Sur Android, ouvrez ce site dans Chrome pour l’installer.').count(),0);
   assert.equal(await p.getByRole('button',{name:'Installer l’application',exact:true}).count(),0);
   assert.equal(await p.getByRole('dialog').count(),0);

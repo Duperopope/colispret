@@ -21,6 +21,20 @@ function AccountName({value={},onChange}){
 const nameArgs=v=>({p_first_name:v.first_name.trim(),p_last_name:v.last_name.trim()});
 const fullName=v=>v.first_name&&v.last_name?v.first_name+' '+v.last_name+' · ':'';
 
+const focusAccountHeading=node=>node?.focus();
+function AccountRole({value,onChange}){
+ const tx=useTeamText();
+ return <fieldset className="cp-account-roles">
+  <legend>{tx('Fonction opérationnelle')}</legend>
+  <div className="cp-account-role-list">
+   {Object.entries(roles).map(([id,label])=><label key={id} className="cp-account-role">
+    <input type="radio" name="operator-role" value={id} checked={value===id} onChange={()=>onChange(id)}/>
+    <span>{tx(label)}</span>
+   </label>)}
+  </div>
+ </fieldset>;
+}
+
 export function ClaimTeamInvite({onClaim}){
  const tx=useTeamText();
  const [token,setToken]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -176,9 +190,9 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    setTeam(await cloudRPC('cp_admin_team'));
   });
  }
- return <section className="flow" aria-label={tx("Administration de l’équipe")}>
+ return <section className="flow" data-team-admin aria-label={tx("Administration de l’équipe")}>
   <div className="cp-admin-intro">
-   <div><h2>{tx(({sites:'Bureaux',carrier:'Comptes conducteurs',people:'Équipe et invitations',security:'Droits administrateur',overview:'Administration'})[view])}</h2>
+   <div><h2>{tx(({sites:'Bureaux',carrier:'Comptes conducteurs',people:'Comptes et invitations',security:'Droits administrateur',overview:'Administration'})[view])}</h2>
     <p>{tx("Préparez vos bureaux et les accès de l’équipe.")}</p></div>
    <button className="btn secondary" onClick={onClose} disabled={busy}>{initialView==='carrier'?tx("Retour au transport"):initialView?tx("Retour au nouveau colis"):tx("Retour aux colis")}</button>
   </div>
@@ -192,6 +206,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    {secret&&<div className="cp-setup flow" role="status">
     {secret.staff?<>
      <strong>{tx("Accès préparé pour")+' '}<bdi dir='ltr'>{secret.email}</bdi></strong>
+     <a className="btn secondary cp-account-team-link" href={teamLink} target="_blank" rel="noopener noreferrer">{tx("Ouvrir le lien à partager")}</a>
      <p>{tx("La personne doit se connecter avec cette adresse confirmée avant le")+' '}{dateTime(secret.expires_at)}{tx(". Si elle est déjà connectée, elle peut choisir « Vérifier mon accès ». Aucun code à transmettre ni e-mail d’invitation à attendre.")}</p>
     </>:<>
      <strong>{tx("Code à transmettre uniquement à")+' '}<bdi dir='ltr'>{secret.email}</bdi></strong>
@@ -231,19 +246,22 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
      <button type="button" className="btn primary" onClick={()=>enableDual(dual.id)} disabled={busy}>{tx("Confirmer départ et arrivée")}</button></div>
    </div>}
    </>}
-   {(view==='carrier'||view==='people')&&<><form className="flow" onSubmit={invite}>
-    <h3>{view==='carrier'?tx("Inviter un conducteur"):tx("Inviter un membre de l’équipe")}</h3>
-    <p>{tx("Vérifiez bien l’adresse : son titulaire pourra accéder au bureau choisi dès sa connexion. L’invitation n’envoie pas d’e-mail. Seuls les nouveaux inscrits doivent confirmer leur adresse.")}</p>
+   {(view==='carrier'||view==='people')&&<>
+   <div className="cp-account-actions">
+    <button className="btn primary" type="button" onClick={()=>document.getElementById('cp-create-account')?.focus()}>{tx('Ajouter un compte')}</button>
+    {technical&&<button className="btn secondary" type="button" onClick={()=>choose('security')}>{tx('Droits administrateur')}</button>}
+   </div>
+   <form className="flow cp-account-form" onSubmit={invite}>
+    <h3 id="cp-create-account" tabIndex={-1}>{view==='carrier'?tx("Inviter un conducteur"):tx("Créer un accès utilisateur")}</h3>
+    <p>{tx("Après avoir créé l’invitation, partagez le lien ci-dessous. La personne se connecte avec l’adresse renseignée. Si elle n’a pas encore de compte, elle s’inscrit et confirme son adresse. Aucun e-mail d’invitation n’est envoyé.")}</p>
     <label className="field">{tx("Lien commun à toute l’équipe")}<input readOnly dir="ltr" value={teamLink} onFocus={e=>e.target.select()}/></label>
     <AccountName value={person} onChange={setPerson}/>
     <label className="field"><span>{tx("Adresse e-mail")}</span><input type="email" autoComplete="off" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
-    {view==='people'&&<label className="field"><span>Fonction</span><select value={role} onChange={e=>{setRole(e.target.value);setSite('');}}>
-     {Object.entries(roles).map(([id,label])=><option key={id} value={id}>{tx(label)}</option>)}
-    </select></label>}
+    {view==='people'&&<AccountRole value={role} onChange={next=>{setRole(next);setSite('');}}/>}
     <label className="field"><span>{role==='carrier'?tx("Agence de rattachement"):tx('Bureau')}</span><select value={site} required onChange={e=>setSite(e.target.value)}>
       <option value="">{tx("Choisir un bureau")}</option>{activeSites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
     </select></label>
-    {!activeSites.length&&<p>{tx("Aucun bureau actif disponible pour cette fonction.")}</p>}
+    {!activeSites.length&&<div className="flow"><p>{tx("Aucun bureau actif disponible pour cette fonction.")}</p><button className="btn secondary" type="button" onClick={()=>choose('sites')}>{tx("Gérer les bureaux")}</button></div>}
     <details><summary>{tx("Choisir un autre matricule (facultatif)")}</summary>
      <label className="field"><span>{tx("Numéro de matricule")+' '}{prefixes[role]}-</span><input value={number} onChange={e=>setNumber(e.target.value)} inputMode="numeric" pattern="[0-9]{4,8}" maxLength={8} placeholder={suggested}/></label>
     </details>
@@ -272,29 +290,30 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    <h3>{view==='carrier'?tx("Comptes conducteurs enregistrés"):tx("Comptes opérateurs")}</h3>
    {view==='carrier'&&activeInvites.some(i=>i.role==='carrier')&&<p>{tx("Invitation en attente : le conducteur doit se connecter avec son adresse confirmée avant de pouvoir être associé à une fiche pour les scans.")}</p>}
    {!(team.operators??[]).some(a=>view!=='carrier'||a.role==='carrier')?<p>{view==='carrier'?tx("Aucun compte conducteur enregistré."):tx("Aucun compte opérateur.")}</p>:<ul className="records">
-    {team.operators.filter(a=>view!=='carrier'||a.role==='carrier').map(a=><li className="record" key={a.user_id}><span>{fullName(a)}{a.operator_id} · {tx(roles[a.role])} · {siteName(a.site_id)} · {tx(a.active?'Actif':'Inactif')}{a.email?' · '+a.email:''}</span>
+    {team.operators.filter(a=>view!=='carrier'||a.role==='carrier').map(a=><li className="record cp-account-record" key={a.user_id}><span>{fullName(a)}{a.operator_id} · {tx(roles[a.role])} · {siteName(a.site_id)} · {tx(a.active?'Actif':'Inactif')}{a.email?' · '+a.email:''}</span>
+      {!a.protected&&<div className="cp-account-actions">
       {!a.protected&&<button className="btn secondary" disabled={busy} onClick={()=>setEdit({id:a.user_id,first_name:a.first_name,last_name:a.last_name,role:a.role,site:a.site_id,active:a.active,number:a.operator_id.split('-')[1]})}>{tx("Modifier l’affectation")}</button>}
       {a.active&&!a.protected&&<button className="btn secondary" disabled={busy} onClick={()=>setConfirm({type:'account',id:a.user_id,label:a.operator_id})}>{tx("Retirer l’accès")}</button>}
-    </li>)}
-   </ul>}
-   {edit&&<form className="flow" onSubmit={saveOperator}>
-    <h3>{tx("Modifier l’affectation")}</h3>
+      </div>}
+   {edit?.id===a.user_id&&<form className="flow cp-account-form" onSubmit={saveOperator}>
+    <h4 tabIndex={-1} ref={focusAccountHeading}>{tx("Modifier l’affectation")}</h4>
+    <p>{tx("Cette fonction concerne le travail au bureau ou le scan. Elle ne donne pas de droits administrateur.")}</p>
     <AccountName value={edit} onChange={setEdit}/>
-    <label className="field"><span>Fonction</span><select value={edit.role} onChange={e=>setEdit({...edit,role:e.target.value,site:''})}>
-     {Object.entries(roles).map(([id,label])=><option key={id} value={id}>{tx(label)}</option>)}
-    </select></label>
-    <label className="field"><span>Bureau</span><select value={edit.site} required onChange={e=>setEdit({...edit,site:e.target.value})}>
+    <AccountRole value={edit.role} onChange={next=>setEdit({...edit,role:next,site:''})}/>
+    <label className="field"><span>{tx("Bureau")}</span><select value={edit.site} required onChange={e=>setEdit({...edit,site:e.target.value})}>
       <option value="">{tx("Choisir un bureau")}</option>{sites.filter(s=>canUse(s,edit.role)).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
     </select></label>
     <label className="field"><span>{tx("Numéro de matricule")+' '}{prefixes[edit.role]}-</span><input value={edit.number} onChange={e=>setEdit({...edit,number:e.target.value})} required inputMode="numeric" pattern="[0-9]{4,8}" maxLength={8}/></label>
     <label><input type="checkbox" checked={edit.active} onChange={e=>setEdit({...edit,active:e.target.checked})}/>{' '+tx("Accès opérateur actif")}</label>
-    <div className="row"><button type="button" className="btn secondary" onClick={()=>setEdit(null)}>{tx("Annuler")}</button><button className="btn primary" disabled={busy}>{tx("Enregistrer")}</button></div>
+    <div className="cp-account-actions"><button type="button" className="btn secondary" onClick={()=>setEdit(null)}>{tx("Annuler")}</button><button className="btn primary" disabled={busy}>{tx("Enregistrer")}</button></div>
    </form>}
+    </li>)}
+   </ul>}
    <h3>{tx("Invitations récentes")}</h3>
    {!(team.invites??[]).some(i=>view!=='carrier'||i.role==='carrier')?<p>{tx("Aucune invitation.")}</p>:<ul className="records">
     {team.invites.filter(i=>view!=='carrier'||i.role==='carrier').map(i=>{
      const status=i.claimed_at?'Utilisée':i.revoked_at?'Annulée':new Date(i.expires_at)<=Date.now()?'Expirée':'En attente';
-     return <li className="record" key={i.id}><span>{fullName(i)}{i.email} · {i.operator_id} · {siteName(i.site_id)} · {tx(status)}</span>
+     return <li className="record cp-account-record" key={i.id}><span>{fullName(i)}{i.email} · {i.operator_id} · {siteName(i.site_id)} · {tx(status)}</span>
       {status==='En attente'&&<button className="btn secondary" disabled={busy} onClick={()=>setConfirm({type:'invite',id:i.id,label:i.email})}>{tx("Annuler l’invitation")}</button>}
      </li>;
     })}
