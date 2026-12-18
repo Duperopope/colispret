@@ -72,7 +72,6 @@
 .tg-team[dir=rtl] :is(.record,.field,.cp-team-nav-btn,.cp-contact-results,.cp-team-navs){text-align:start}
 .tg-team[dir=rtl] :is(input[type=email],input[type=tel],input[type=number],input[autocomplete=one-time-code]){direction:ltr}
 .tg-team[dir=rtl] .cp-route-hint{border-left:0;border-inline-start:3px solid #a2542e}
-.tg-team[dir=rtl] .cp-preview-toolbar .btn.secondary svg:first-child{transform:scaleX(-1)}
 @media(max-width:600px){
  .tg-team .cp-team-action-header{display:grid;gap:.75rem}
  .tg-team .cp-new-parcel{min-height:44px;width:100%}

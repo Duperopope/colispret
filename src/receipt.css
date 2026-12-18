@@ -30,3 +30,11 @@
 .cp-shared-slip{gap:3mm}
 .cp-connected-label .cp-field strong{display:block;font-size:12px;line-height:15px}
 .cp-connected-label>p{font-size:8px;line-height:10px;overflow-wrap:anywhere}
+/* A restrained receipt layout, legible in grayscale without losing legal content. */
+.cp-receipt .cp-heading{gap:4mm;padding-bottom:3mm}
+.cp-receipt .cp-heading p{color:#405354}
+.cp-receipt .cp-public-tracking{border-color:#b9c9c5;border-left:1.2mm solid #1b383b;padding-block:2.4mm}
+.cp-receipt .cp-fields{border-color:#c3cdca}
+.cp-receipt .cp-addresses{border-bottom:1px solid #d6dedd;padding-bottom:2mm}
+.cp-receipt .cp-receipt-terms{border-color:#c6a889;border-left-color:#995226}
+.cp-receipt .cp-signatures section{border-color:#859593}
