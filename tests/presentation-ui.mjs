@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {chromium,devices} from 'playwright';
 const base=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--autoplay-policy=no-user-gesture-required']});
+const dock='.tg-fondu-controls';
 try{
  for(const [profile,fallback,arabic] of [[devices['Pixel 7'],false,false],[{viewport:{width:1440,height:920}},false,false],[{viewport:{width:1440,height:920}},true,false],[devices['Pixel 7'],false,true],[{viewport:{width:320,height:600},isMobile:true,hasTouch:true},false,true],[{viewport:{width:1440,height:920}},true,true]]){
   const context=await browser.newContext({...profile,locale:arabic?'ar-MA':'fr-FR',reducedMotion:'reduce'});
@@ -36,8 +37,9 @@ try{
   await play.focus();await page.keyboard.press('Enter');
   await page.waitForFunction(()=>document.querySelector('.tg-fondu-player video')?.currentTime>.2);
   await play.waitFor({state:'detached'});
-  assert(await player.evaluate(v=>v.controls));
-  assert(await player.evaluate(v=>document.activeElement===v));
+  await section.locator(dock).waitFor();
+  assert.deepEqual(await player.evaluate(v=>[v.controls,v.muted]),[false,false]);
+  assert(await section.locator(dock).evaluate(v=>v.contains(document.activeElement)));
   assert(requests.length>0);
   assert.equal((await player.evaluate(v=>v.currentSrc)).includes('-ary.'),arabic);
   if(fallback)assert.match(await player.evaluate(v=>v.currentSrc),/\.webm(?:\?|$)/);
@@ -54,13 +56,15 @@ try{
    assert.equal(await page.locator('html').getAttribute('lang'),'fr');
   }
   if(!profile.isMobile||arabic){
+   const jingle=page.waitForRequest(/tata-golden-signature.*\.mp3/,{timeout:8000});
    await player.evaluate(v=>{v.currentTime=v.duration-.4;});
    await play.waitFor({state:'visible'});
    assert(await player.evaluate(v=>v.paused&&!v.controls&&v.readyState===0&&!v.querySelector("source")));
    assert(await play.evaluate(el=>document.activeElement===el));
+   await jingle;
    assert.equal(await section.locator('.tg-fondu-ambient img').isVisible(),true);
    await play.click();
-   await page.waitForFunction(()=>{const v=document.querySelector('.tg-fondu-player video');return v.controls&&v.currentTime>0&&v.currentTime<5;});
+   await page.waitForFunction(()=>{const v=document.querySelector('.tg-fondu-player video');return !v.paused&&v.currentTime>0&&v.currentTime<5;});
   }
   if(process.env.CP_FILM_CAPTURE&&arabic)await section.screenshot({path:process.env.CP_FILM_CAPTURE+'/film-'+(profile.isMobile?'mobile-'+profile.viewport.width:'desktop')+'.png'});
   await context.close();
@@ -68,7 +72,7 @@ try{
  // A normal arrival opts in once. A preference or blocked autoplay leaves the same manual entry.
  const videos=/\/presentation-trajet-mascotte(?:-ary)?\.(mp4|webm)(?:\?|$)/;
  const visual='.tg-fondu-player video';
- for(const [profile,mode] of [[devices['Pixel 7'],'normal'],[{viewport:{width:1440,height:920},locale:'ar-MA'},'normal'],
+ for(const [profile,mode] of [[devices['Pixel 7'],'muted'],[{viewport:{width:1440,height:920},locale:'ar-MA'},'with-sound'],
                              [{viewport:{width:1440,height:920}},'saveData'],[devices['Pixel 7'],'blocked'],
                              [devices['Pixel 7'],'cancel'],[devices['Pixel 7'],'broken']]){
   const context=await browser.newContext({...profile,serviceWorkers:'block'});
@@ -78,13 +82,13 @@ try{
   if(mode==='saveData')await page.addInitScript(()=>Object.defineProperty(navigator,'connection',{
    configurable:true,value:{saveData:true,addEventListener(){},removeEventListener(){}}
   }));
-  if(mode==='blocked')await page.addInitScript(()=>{
+  if(['blocked','muted','with-sound'].includes(mode))await page.addInitScript(mode=>{
    const play=HTMLMediaElement.prototype.play;
    HTMLMediaElement.prototype.play=function(){
-    if(!navigator.userActivation.isActive)return Promise.reject(new DOMException('Autoplay off','NotAllowedError'));
+    if(this instanceof HTMLVideoElement && !navigator.userActivation.isActive && (mode==='blocked'||(mode==='muted'&&!this.muted)))return Promise.reject(new DOMException('Autoplay off','NotAllowedError'));
     return play.call(this);
    };
-  });
+  },mode);
   let releaseRoute;
   const gate=new Promise(resolve=>{releaseRoute=resolve;});
   if(mode==='cancel')await page.route(videos,async route=>{await gate;await route.continue().catch(()=>{});});
@@ -94,16 +98,24 @@ try{
   const french=profile.locale!=='ar-MA';
   const play=page.getByRole('button',{name:french?'Lire la vidéo de présentation':'شغّل الفيديو التعريفي',exact:true});
   const stop=page.getByRole('button',{name:french?'Arrêter la vidéo':'حبس الفيديو',exact:true});
-  if(mode==='normal'){
-   await page.waitForFunction(selector=>{const v=document.querySelector(selector);return v?.controls&&v.currentTime>.2;},visual);
-   assert.deepEqual(await player.evaluate(v=>[v.muted,v.playsInline,v.loop,document.activeElement===v]),[true,true,false,false]);
+  if(mode==='muted'||mode==='with-sound'){
+   await page.waitForFunction(selector=>{const v=document.querySelector(selector);return v&&!v.paused&&v.currentTime>.2;},visual);
+   assert.deepEqual(await player.evaluate(v=>[v.muted,v.playsInline,v.loop,document.activeElement===v]),[mode==='muted',true,false,false]);
    assert.equal((await player.evaluate(v=>v.currentSrc)).includes('-ary.'),!french);
-   const sound=page.getByRole('button',{name:french?'Activer le son':'شعّل الصوت',exact:true});
-   await sound.click();
+   if(mode==='muted'){
+    const sound=page.getByRole('button',{name:french?'Activer le son':'شعّل الصوت',exact:true});
+    await player.evaluate(v=>{v.currentTime=5});
+    await sound.click();
+    assert(await player.evaluate(v=>v.currentTime<2),'Activer le son reprend la narration depuis le début');
+   }
    assert.equal(await player.evaluate(v=>v.muted),false);
-   await player.evaluate(v=>v.pause());
+   const bar=page.locator(dock);await bar.waitFor();
+   const frame=await player.boundingBox(),control=await bar.boundingBox();
+   assert(Math.abs(frame.y+frame.height-control.y)<2 && Math.abs(frame.width-control.width)<2,'Les commandes partagent les bords du film et ne le recouvrent pas');
+   for(const button of await bar.getByRole('button').all()){const b=await button.boundingBox();assert(b.width>=44&&b.height>=44);}
+   await bar.getByRole('button',{name:french?'Mettre en pause':'وقّف الفيديو شوية',exact:true}).click();
    await page.waitForTimeout(420);
-   assert(await player.evaluate(v=>v.paused&&v.controls),'Pause via commandes natives ne redémarre pas');
+   assert(await player.evaluate(v=>v.paused&&!v.controls),'Pause ne redémarre pas');
    await stop.click();
    await play.waitFor();
    await page.waitForTimeout(250);
@@ -129,11 +141,11 @@ try{
    if(mode==='saveData')assert.equal(events.length,0);
    assert.equal(await player.locator('source').count(),0);
    await play.click();
-   await page.waitForFunction(selector=>{const v=document.querySelector(selector);return v.controls&&v.currentTime>.2;},visual);
+   await page.waitForFunction(selector=>{const v=document.querySelector(selector);return !v.paused&&v.currentTime>.2;},visual);
    assert.equal(await player.evaluate(v=>v.muted),false);
   }
   releaseRoute();
   await context.close();
  }
- console.log('Présentation FR/darija : démarrage silencieux unique, opt-outs, retour au poster, annulation et secours WebM vérifiés.');
+ console.log('Présentation FR/darija : démarrage avec son si permis et repli silencieux, opt-outs, retour au poster, annulation et secours WebM vérifiés.');
 }finally{await browser.close();}

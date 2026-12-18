@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 330">
+ <defs>
+  <linearGradient id="navy" x2="0.84" y2="1"><stop stop-color="#142958"/><stop offset=".47" stop-color="#4273b5"/><stop offset=".73" stop-color="#24528e"/><stop offset="1" stop-color="#102c3c"/></linearGradient>
+  <linearGradient id="linen" x2=".66" y2="1"><stop stop-color="#aba9ad"/><stop offset=".48" stop-color="#fff5df"/><stop offset=".68" stop-color="#dcd6c7"/><stop offset="1" stop-color="#a99179"/></linearGradient>
+  <linearGradient id="red" x2=".72" y2="1"><stop stop-color="#6e222f"/><stop offset=".38" stop-color="#bd4249"/><stop offset=".64" stop-color="#dc6257"/><stop offset=".84" stop-color="#922a36"/><stop offset="1" stop-color="#641e29"/></linearGradient>
+  <linearGradient id="crease" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#f9dab3" stop-opacity=".30"/><stop offset=".22" stop-color="#f9dab3" stop-opacity="0"/><stop offset=".57" stop-color="#0b1c2a" stop-opacity=".21"/><stop offset=".8" stop-color="#fff0cb" stop-opacity=".14"/><stop offset="1" stop-color="#131a26" stop-opacity=".25"/></linearGradient>
+  <linearGradient id="gold"><stop stop-color="#f6ce86" stop-opacity="0"/><stop offset=".22" stop-color="#eac081" stop-opacity=".53"/><stop offset=".72" stop-color="#f4d396" stop-opacity=".72"/><stop offset="1" stop-color="#f6ce86" stop-opacity="0"/></linearGradient>
+  <clipPath id="silk"><path d="M-25 240C111 259 200 227 332 166c121-57 188-71 301-43C802 166 890 101 1006 73c76-18 159-17 230 7v124c-89-17-153-6-222 19-128 45-223 63-381 27-118-27-196-24-306 29-112 54-233 66-352 51Z"/></clipPath>
+  <pattern id="grain" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 .7h4" stroke="#fff4e0" opacity=".21" stroke-width=".34"/><path d="M1 0v4" stroke="#111b22" opacity=".30" stroke-width=".3"/></pattern>
+ </defs>
+ <g clip-path="url(#silk)">
+  <path fill="url(#navy)" d="M-40 0h196c15 109 33 216 85 330H-40Z"/>
+  <path fill="url(#linen)" d="M156 0h160c-4 108 25 218 96 330H240C196 221 170 114 156 0Z"/>
+  <path fill="url(#red)" d="M316 0h888v330H410C350 242 312 114 316 0Z"/>
+  <path fill="url(#crease)" opacity=".8" d="M-20 240C121 265 197 223 335 164c106-46 191-76 301-41 173 54 247-26 374-51 88-17 153-18 215 5l1 143c-89-33-167-22-217 4-122 52-232 55-377 25-122-25-196-24-306 28-123 58-233 65-346 47Z"/>
+  <path fill="url(#grain)" d="M0 0h1200v330H0Z" opacity=".51"/>
+  <path d="M901 118l23 74-63-45 78-2-62 47Z" fill="none" stroke="#126850" stroke-width="8" stroke-linejoin="round" transform="rotate(-11 900 153)"/>
+  <path d="M901 118l23 74-63-45 78-2-62 47Z" fill="none" stroke="#8bc68c" stroke-opacity=".46" stroke-width="1.15" stroke-linejoin="round" transform="rotate(-11 900 153)"/>
+ </g>
+ <path d="M-30 241C120 261 200 222 332 167c114-48 188-75 303-43C804 171 890 98 1007 73c79-17 149-21 221 3M-30 327c122 18 250 0 357-48 116-53 186-63 302-30 165 44 274 13 383-25 77-27 157-37 214-16" fill="none" stroke="url(#gold)" stroke-width="1.3"/>
+ <path d="M224 234C404 97 517 146 639 169c124 24 198 18 278-28" fill="none" stroke="#ffe0a2" stroke-opacity=".57" stroke-linecap="round" stroke-width="1.35" stroke-dasharray="2 7"/>
+</svg>

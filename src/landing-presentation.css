@@ -19,7 +19,24 @@
 }
 @media(prefers-reduced-motion:reduce){.tg-fondu-player video{transition:none}}
 
-/* These shortcuts are additions to the native pause, progress and volume controls. */
-.tg-fondu-controls{position:absolute;inset-block-start:5px;inset-inline-end:5px;display:flex;gap:4px;padding:2px;max-width:calc(100% - 10px)}
-#root .tg-fondu .tg-fondu-controls button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;padding:0 7px;border:1px solid #fff9e591;border-radius:8px;background:#102725df;color:#fff4d8;font-size:.73rem;font-weight:650;white-space:nowrap}
-#root .tg-fondu .tg-fondu-controls button:hover{background:#102725}
+/* One flush control strip, level with the film. Nothing covers its image or subtitles. */
+#root .tg-visual .tg-hero .tg-fondu:has(.is-playing){overflow:visible;margin-block-end:46px}
+#root .tg-visual .tg-fondu .is-playing video{border-radius:11px 11px 0 0;background:#102d2c}
+.tg-fondu-controls{
+ position:absolute;inset:100% 0 auto;min-height:44px;
+ display:flex;align-items:center;gap:12px;padding-inline:12px 3px;
+ background:#112e2c;border:1px solid #e8c38c38;border-block-start:0;
+ border-radius:0 0 11px 11px;color:#f7d8a4
+}
+.tg-fondu-timeline{position:relative;flex:1;height:2px;background:#ffeac240;border-radius:4px;overflow:hidden}
+.tg-fondu-timeline i{display:block;width:100%;height:100%;transform-origin:left center;background:#edbd79;transition:transform .2s linear}
+[dir=rtl] .tg-fondu-timeline i{transform-origin:right center}
+.tg-fondu-actions{display:flex;align-items:center;flex:none}
+#root .tg-fondu .tg-fondu-controls button{
+ min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+ padding:0 8px;color:#f5dcad;font-size:.73rem;font-weight:650;white-space:nowrap;border-radius:7px
+}
+#root .tg-fondu .tg-fondu-controls .is-muted{color:#ffe6b5}
+#root .tg-fondu .tg-fondu-controls button:focus-visible{outline-offset:-3px}
+@media(hover:hover){#root .tg-fondu .tg-fondu-controls button:hover{background:#e8c38c1b}}
+@media(prefers-reduced-motion:reduce){.tg-fondu-timeline i{transition:none}}

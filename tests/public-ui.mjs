@@ -58,8 +58,11 @@ try{
    ]);
    assert(hero.y+hero.height>=height-2,'Le visuel et son fond occupent l’écran');
    assert(play.y+play.height<=height,'Lecture visible sans défiler');
-   assert(scene.width>=width-2&&scene.y>=header.y+header.height,'Visuel bord à bord sans masquer l’en-tête');
-   assert(height-(scene.y+scene.height)<height*.27,'Pas de grande bande vide sous le visuel');
+   assert(scene.width>=width-44&&scene.y>=header.y+header.height,'Film presque pleine largeur, sans masquer le décor ni l’en-tête');
+   const ribbon=await page.locator('.tg-visual-hero').evaluate(el=>{const style=getComputedStyle(el,'::after');return [style.backgroundImage,parseFloat(style.height)]});
+   assert(ribbon[0].includes('drapeaux-tisses')||ribbon[0].includes('image/svg+xml'));
+   assert(ribbon[1]>=74,'Le tissu des deux drapeaux doit être visible sur téléphone');
+   assert(height-(scene.y+scene.height)<height*.38,'Le film reste dans la partie haute du premier écran');
   }
   await track.click();
   await dialog.waitFor();
