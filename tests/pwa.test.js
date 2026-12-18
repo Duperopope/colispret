@@ -11,7 +11,7 @@ const root=resolve(import.meta.dirname,'..');
 async function fixture(t){
  const dir=await mkdtemp(join(tmpdir(),'colispret-pwa-'));t.after(()=>rm(dir,{recursive:true,force:true}));
  await mkdir(join(dir,'assets'));
- for(const name of ['logo.svg','icon-192.png','icon-512.png','parcel.svg','manifest.webmanifest','install-ready.js'])await writeFile(join(dir,name),await readFile(join(root,'public',name)));
+ for(const name of ['logo.svg','logo-mascotte.svg','icon-192.png','icon-512.png','parcel.svg','manifest.webmanifest','install-ready.js'])await writeFile(join(dir,name),await readFile(join(root,'public',name)));
  await writeFile(join(dir,'index.html'),'<!doctype html><html lang="fr"><title>Fixture</title><body>ColisPrêt</body></html>');
  await writeFile(join(dir,'assets','app.js'),'console.log("fixture");');
  await writeFile(join(dir,'private.json'),'{"recipient":"Never cached"}');
