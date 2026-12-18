@@ -16,7 +16,7 @@ try{
    got.push({body:route.request().postDataJSON(),headers:route.request().headers()});
    await route.fulfill({status:responseStatus,headers:{'Access-Control-Allow-Origin':'*'},json:response});
   });
-  const filmRequests=[];page.on('request',req=>{if(/presentation-(?:raccord|maison)(?:-ary)?\.(mp4|webm)/.test(req.url()))filmRequests.push(req.url());});
+  const filmRequests=[];page.on('request',req=>{if(/presentation-(?:raccord|maison|trajet)(?:-ary)?\.(mp4|webm)/.test(req.url()))filmRequests.push(req.url());});
   await page.goto(base);
   const track=page.getByRole('button',{name:'Suivre mon colis',exact:true});
   const field=page.getByLabel('Numéro de suivi'), submit=page.getByRole('button',{name:'Rechercher mon colis'});

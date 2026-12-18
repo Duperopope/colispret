@@ -1,0 +1,16 @@
+<g><circle cx="287" cy="213" r="162" fill="url(#gold)" opacity=".83"/><circle cx="287" cy="213" r="181" fill="none" stroke="#f4c888" opacity=".40"/>
+<g transform="translate(152 37) rotate(-5 128 195)">
+ <rect x="0" y="0" width="247" height="403" rx="39" fill="#102f2a" stroke="#a9d0b1" stroke-width="4"/>
+ <rect x="10" y="10" width="227" height="383" rx="31" fill="#f3edda"/>
+ <path d="M22 98h203V46q0-24-24-24H46q-24 0-24 24z" fill="#1e513f"/>
+ <rect x="91" y="26" width="66" height="7" rx="3.5" fill="#152d29"/>
+ <image href="__LOGO__" x="37" y="45" width="33" height="33"/>
+ <text x="81" y="65" fill="#fff5dc" font-family="Inter,sans-serif" font-size="12" font-weight="700">TATA GOLDEN</text>
+ <text x="124" y="136" fill="#1e513f" font-family="Noto Sans Arabic,Inter,sans-serif" text-anchor="middle" font-size="19" font-weight="700">__TRACK__</text>
+ <rect x="30" y="160" width="187" height="39" rx="7" fill="#fffaf0" stroke="#758e7c"/>
+ <text x="124" y="187" fill="#324d44" font-family="Inter,sans-serif" text-anchor="middle" font-size="14" font-weight="600">TG-••••-••••-••••</text>
+ <rect x="30" y="213" width="187" height="38" rx="7" fill="#1c5747"/>
+ <text x="124" y="239" fill="#fff4dd" font-family="Noto Sans Arabic,Inter,sans-serif" text-anchor="middle" font-size="12" font-weight="700">__SEARCH__</text>
+ <path d="M54 282v66" stroke="#7ea994" stroke-width="2.5"/><circle cx="54" cy="285" r="7" fill="#639d7d"/><circle cx="54" cy="316" r="7" fill="#639d7d"/><circle cx="54" cy="345" r="7" fill="#efb26f"/>
+ <path d="M77 285h69m-69 31h83m-83 29h108" stroke="#8da19a" stroke-width="4" stroke-linecap="round"/>
+</g></g>

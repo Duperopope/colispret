@@ -4,7 +4,8 @@ Les textes ci-dessous proviennent des paquets installés et verrouillés dans `p
 
 ## Voix de synthèse des présentations
 
-- Version française : modèle Piper `fr_FR-siwis-medium`, corpus [SIWIS](https://datashare.is.ed.ac.uk/handle/10283/2353), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Version française actuelle du film « Trajet » : voix Estelle, [Kyutai Pocket TTS](https://github.com/kyutai-labs/pocket-tts), modèle `french_24l`.
+- Anciennes versions françaises conservées dans le dépôt : modèle Piper `fr_FR-siwis-medium`, corpus [SIWIS](https://datashare.is.ed.ac.uk/handle/10283/2353), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Version en darija marocaine : modèle [Piper `ary_MA-darija_m1-medium-v2` de maromoya](https://huggingface.co/maromoya/piper-darija), corpus [DODa d’AtlasIA et préparation Jip7e](https://huggingface.co/datasets/Jip7e/doda-darija-cosyvoice2), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Les textes ont été synthétisés, puis synchronisés et mixés avec la musique originale. Les modèles et corpus ne sont pas inclus dans le site.
 

@@ -7,8 +7,8 @@ try{
   const context=await browser.newContext({...profile,locale:arabic?'ar-MA':'fr-FR',reducedMotion:'reduce'});
   const page=await context.newPage();
   const requests=[];
-  page.on('request',req=>{if(/\/presentation-raccord(?:-ary)?\.(mp4|webm)(?:\?|$)/.test(req.url()))requests.push(req.url());});
-  if(fallback)await page.route(/\/presentation-raccord(?:-ary)?\.mp4(?:\?|$)/,route=>route.abort());
+  page.on('request',req=>{if(/\/presentation-trajet(?:-ary)?\.(mp4|webm)(?:\?|$)/.test(req.url()))requests.push(req.url());});
+  if(fallback)await page.route(/\/presentation-trajet(?:-ary)?\.mp4(?:\?|$)/,route=>route.abort());
   await page.goto(base);
   const section=page.getByRole('region',{name:arabic?'الفيديو التعريفي ديال طاطا گولدن':'Présentation vidéo de Tata Golden'});
   await section.scrollIntoViewIfNeeded();
@@ -43,12 +43,12 @@ try{
   if(profile.isMobile&&!arabic){
    await language.selectOption('ary');
    const localized=page.locator('.tg-fondu-player video');
-   assert.match(await localized.locator('source').first().getAttribute('src'),/presentation-raccord-ary\.mp4\?/);
+   assert.match(await localized.locator('source').first().getAttribute('src'),/presentation-trajet-ary\.mp4\?/);
    assert.equal(await localized.evaluate(v=>v.paused),true);
    assert(!requests.some(url=>url.includes('-ary.')),'Selecting Darija does not preload the video');
    assert.equal(await page.locator('html').getAttribute('lang'),'ary-MA','Le même choix change la page et la vidéo');
    await language.selectOption('fr');
-   assert.match(await localized.locator('source').first().getAttribute('src'),/presentation-raccord\.mp4\?/);
+   assert.match(await localized.locator('source').first().getAttribute('src'),/presentation-trajet\.mp4\?/);
    assert.equal(await page.locator('html').getAttribute('lang'),'fr');
   }
   if(!profile.isMobile||arabic){
