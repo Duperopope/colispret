@@ -1,5 +1,6 @@
+import {KangarooBackdrop} from './KangarooBackdrop';
 import {useEffect,useRef,useState} from 'react';
-import {ArrowLeftRight,ArrowRight,Check,Clock3,Search,X} from 'lucide-react';
+import {ArrowLeftRight,ArrowRight,Check,ChevronDown,Clock3,Search,X} from 'lucide-react';
 import {trackPublic} from './cloud';
 import {InstallAction} from './WebInstall';
 import {LandingPresentation} from './LandingPresentation';
@@ -87,7 +88,7 @@ export function Landing({installation,openTeam,goHome,teamAvailable=false}){
    if(ticket===serial.current)setView({message:error.status===429?'rate':'offline'});
   }finally{if(ticket===serial.current)setWaiting(false);}
  }
- return <div className="tg-site tg-vitrine tg-essentiel" dir={dir}>
+ return <div className="tg-site tg-vitrine tg-visual" dir={dir}>
   <a className="skip" href="#contenu">{t.skipContent}</a>
   <header className="tg-header"><div className="tg-inner tg-header-line">
    <PublicBrand onNavigate={goHome}/>
@@ -95,19 +96,23 @@ export function Landing({installation,openTeam,goHome,teamAvailable=false}){
    <a className="tg-login" href="#equipe" onClick={openTeam}>{teamAvailable?t.team:t.login}</a></div>
   </div></header>
   <main id="contenu">
-   <section className="tg-ess-hero tg-inner" aria-labelledby="tg-route-title">
-    <h1 id="tg-route-title" aria-label={t.route}><span>{t.france}</span><ArrowLeftRight aria-hidden="true"/><span>{t.morocco}</span></h1>
-    <p className="tg-ess-lead">{t.transportLead}</p>
-    <p className="tg-departure"><strong>{t.saturday}</strong></p>
-    <button ref={trigger} className="tg-track-trigger" type="button" onClick={openTracking} aria-haspopup="dialog">{t.track}<ArrowRight size={15} aria-hidden="true"/></button>
+   <section className="tg-hero tg-visual-hero" aria-labelledby="tg-route-title">
+    <div className="tg-inner tg-hero-grid">
+     <div className="tg-intro">
+      <h1 id="tg-route-title" aria-label={t.route}><span className="tg-title-place">{t.france}</span><ArrowLeftRight className="tg-title-arrow" aria-hidden="true"/><span className="tg-title-place">{t.morocco}</span></h1>
+      <p className="tg-departure"><strong>{t.saturday}</strong></p>
+      <button ref={trigger} className="tg-track-trigger" type="button" onClick={openTracking} aria-haspopup="dialog">{t.track}<ArrowRight size={15} aria-hidden="true"/></button>
+     </div>
+     <div className="tg-route-art"><KangarooBackdrop/></div>
+    </div>
    </section>
-   <section className="tg-ess-guide tg-inner" aria-labelledby="tg-journey-title">
-    <h2 id="tg-journey-title">{t.filmTitle}</h2>
-    <ol className="tg-ess-steps">{steps.map((key,index)=><li key={key}>
-     <span aria-hidden="true" dir="ltr">0{index+1}</span><div><h3>{t[key]}</h3><p>{t[key+'Text']}</p></div>
-    </li>)}</ol>
-    <LandingPresentation/>
-   </section>
+   <LandingPresentation/>
+   <div className="tg-inner tg-visual-guide">
+    <details className="tg-journey">
+     <summary><span>{t.journeyTitle}</span><ChevronDown size={17} aria-hidden="true"/></summary>
+     <ol>{steps.map(key=><li key={key}><h3>{t[key]}</h3><p>{t[key+'Text']}</p></li>)}</ol>
+    </details>
+   </div>
   </main>
   <dialog ref={dialog} className="tg-card tg-tracking-dialog" id="suivi" aria-labelledby="tg-track-title"
    onCancel={event=>{event.preventDefault();closeTracking();}} onClose={afterTracking}>

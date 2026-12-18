@@ -10,11 +10,7 @@ try{
   page.on('request',req=>{if(/\/presentation-colispret(?:-ary)?\.(mp4|webm)(?:\?|$)/.test(req.url()))requests.push(req.url());});
   if(fallback)await page.route(/\/presentation-colispret(?:-ary)?\.mp4(?:\?|$)/,route=>route.abort());
   await page.goto(base);
-  assert.equal(await page.locator('video').count(),0);
-  assert.equal(requests.length,0);
-  const disclosure=page.locator('.tg-ess-film summary');
-  await disclosure.focus();await page.keyboard.press('Enter');
-  const section=page.getByRole('region',{name:arabic?'شوف العرض فالفيديو':'Voir la présentation en vidéo'});
+  const section=page.getByRole('region',{name:arabic?'كيفاش كيدوز الكولي؟':'Comment ça marche ?'});
   await section.scrollIntoViewIfNeeded();
   const player=section.locator('video');
   const box=await player.boundingBox();
@@ -50,8 +46,6 @@ try{
    assert.equal(await page.locator('html').getAttribute('lang'),'ary-MA');
   }
   if(process.env.CP_FILM_CAPTURE&&arabic)await section.screenshot({path:process.env.CP_FILM_CAPTURE+'/film-'+(profile.isMobile?'mobile-'+profile.viewport.width:'desktop')+'.png'});
-  await disclosure.click();
-  await player.waitFor({state:'detached'});
   await context.close();
  }
  console.log('Présentation FR et darija : sélection du bon film, lecteur natif, chargement volontaire, audio et secours WebM vérifiés.');
