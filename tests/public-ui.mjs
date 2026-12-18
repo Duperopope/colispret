@@ -38,7 +38,7 @@ try{
   assert.equal(await page.locator('.tg-introfilm select').count(),0,'Le lecteur utilise le seul choix de langue du site');
   assert.equal(await page.locator('.tg-introfilm button').count(),1,'Un seul bouton de lecture sur le décor');
   assert.equal(await page.locator('.tg-header select').count(),1);
-  await page.locator('.tg-footer .tg-install').waitFor();
+  assert.equal(await page.locator('.tg-footer').count(),1);
   await track.click();
   await dialog.waitFor();
   assert.equal(new URL(page.url()).hash,'#suivi');

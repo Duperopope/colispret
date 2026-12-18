@@ -41,7 +41,9 @@
 .tg-vitrine .tg-footer{background:var(--deep)}
 .tg-vitrine .tg-footer>.tg-inner{flex-direction:column;text-align:center}
 .tg-vitrine .tg-footer-actions{justify-content:center;text-align:center}
-.tg-vitrine .tg-install-hint{margin:0;color:#e9dfc7;font-size:.81rem}
+.tg-vitrine .tg-footer-actions:empty{display:none}
+.tg-vitrine .tg-install-hint{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;color:#e9dfc7;font-size:.81rem}
+.tg-vitrine .tg-install-hint svg{flex:none}
 .tg-vitrine .tg-footer .tg-inner>span{display:grid;gap:4px}
 .tg-vitrine .tg-footer small{color:#e9dfc7;font-size:.8rem}
 .tg-footer-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
