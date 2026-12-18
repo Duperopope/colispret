@@ -1,6 +1,5 @@
-import {useEffect,useState} from 'react';
+import {useState} from 'react';
 import {usePublicLanguage} from './PublicLanguage';
-import {CountryFlag} from './CountryFlag';
 import './landing-presentation.css';
 
 const base=import.meta.env.BASE_URL;
@@ -9,11 +8,6 @@ const mediaFor=language=>{
  const stem=base+'presentation-colispret'+(language==='ary'?'-ary':'');
  return {film:stem+'.mp4'+version,fallback:stem+'.webm'+version,poster:stem+'-vitrine.webp?v=20261218'};
 };
-const filmOptions=[
- {code:'fr',lang:'fr',country:'FR',label:'Français',name:'Vidéo en français'},
- {code:'ary',lang:'ary-MA',country:'MA',label:'الدارجة',name:'الدارجة، لغة الفيديو'}
-];
-
 function PresentationPlayer({t,film,fallback,poster,code}){
  const [unavailable,setUnavailable]=useState(false);
  const label=code==='ary'?'فيديو ديال طاطا گولدن بالدارجة':'Vidéo de présentation de Tata Golden en français';
@@ -29,16 +23,7 @@ function PresentationPlayer({t,film,fallback,poster,code}){
 
 export function LandingPresentation(){
  const {t,language}=usePublicLanguage();
- const [chosen,setChosen]=useState(language);
- useEffect(()=>{setChosen(language);},[language]);
- return <section className="tg-introfilm tg-inner" aria-labelledby="tg-introfilm-title">
-  <div className="tg-introfilm-head">
-   <h2 id="tg-introfilm-title">{t.filmTitle}</h2>
-   <div className="tg-film-language" role="group" aria-label={t.filmLanguage} dir="ltr">
-    {filmOptions.map(({code,lang,country,label,name})=><button key={code} type="button" lang={lang}
-     aria-label={name} aria-pressed={chosen===code} onClick={()=>setChosen(code)}><CountryFlag country={country}/>{label}</button>)}
-   </div>
-  </div>
-  <PresentationPlayer key={chosen} t={t} code={chosen} {...mediaFor(chosen)}/>
+ return <section className="tg-introfilm tg-inner" aria-label={t.filmRegion}>
+  <PresentationPlayer key={language} t={t} code={language} {...mediaFor(language)}/>
  </section>;
 }

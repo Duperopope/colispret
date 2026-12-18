@@ -34,12 +34,9 @@ try{
   assert(box.width<250||width===980&&mobile,'Le suivi reste un petit bouton');
   assert(departure.y+departure.height<height&&box.y+box.height<height,'Départ et suivi visibles à l’arrivée');
   assert(box.height*(width===980&&mobile?390/980:1)>=44,'Cible tactile');
-  const journey=page.locator('.tg-visual-guide details');
-  assert.equal(await journey.locator('li:visible').count(),0,'Les étapes ne chargent pas la page au repos');
-  await journey.locator('summary').click();
-  assert.equal(await journey.locator('li:visible').count(),3,'Les étapes restent accessibles');
-  await journey.locator('summary').click();
-  await page.evaluate(()=>window.scrollTo(0,0));
+  assert.equal(await page.getByRole('heading',{name:'Comment ça marche ?'}).count(),0);
+  assert.equal(await page.locator('.tg-introfilm :is(select,button)').count(),0,'Le lecteur utilise le seul choix de langue du site');
+  assert.equal(await page.locator('.tg-header select').count(),1);
   await page.getByRole('button',{name:'Installer l’application'}).waitFor();
   await track.click();
   await dialog.waitFor();

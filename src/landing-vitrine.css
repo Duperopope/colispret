@@ -11,7 +11,6 @@
 #root .tg-vitrine .tg-hero .tg-intro{margin:0;padding:0}
 #root .tg-vitrine .tg-hero .tg-intro h1{font-size:clamp(2.5rem,5vw,4.7rem);line-height:1.04;letter-spacing:-.065em;margin:12px 0 16px}
 #root .tg-vitrine[dir=rtl] .tg-hero .tg-intro h1{letter-spacing:normal;line-height:1.18}
-.tg-vitrine .tg-kicker,.tg-introfilm-kicker{font-size:.72rem;font-weight:730;letter-spacing:.14em}
 .tg-vitrine .tg-title-arrow{color:var(--amber);width:.65em;height:.65em}
 .tg-vitrine .tg-lead{font-size:clamp(1rem,1.5vw,1.15rem);line-height:1.55;color:#e6e8df;max-width:43ch}
 .tg-vitrine .tg-departure{color:#ffe0a6;font-size:1rem;margin:18px 0 0}
@@ -29,13 +28,6 @@
 .tg-vitrine[dir=rtl] .tg-art-route{inset:auto 12px 12px auto}
 #root .tg-vitrine[dir=rtl] .tg-route-art .tg-scene-toggle{inset:auto auto 5px 5px}
 .tg-vitrine .tg-introfilm{max-width:1220px;display:grid;grid-template-columns:.73fr 1.27fr;align-items:center;gap:clamp(32px,8vw,114px);padding-block:clamp(40px,6vw,78px)}
-.tg-vitrine .tg-introfilm-head{display:block;margin:0}
-.tg-introfilm-kicker,.tg-vitrine .tg-journey-title p{color:#824019;font-size:.72rem;letter-spacing:.13em;font-weight:760;margin:0 0 8px}
-.tg-vitrine[dir=rtl] :is(.tg-kicker,.tg-introfilm-kicker,.tg-journey-title p){letter-spacing:normal}
-.tg-vitrine .tg-introfilm-head h2,.tg-vitrine .tg-journey-title h2{color:#163735;font-size:clamp(1.7rem,3.8vw,3rem);line-height:1.12;letter-spacing:-.045em;text-wrap:balance}
-.tg-vitrine[dir=rtl] :is(.tg-introfilm-head,.tg-journey-title) h2{letter-spacing:normal;line-height:1.35}
-.tg-introfilm-lead{margin:12px 0 18px;font-size:1rem;line-height:1.65;color:#425650;max-width:37ch}
-.tg-vitrine .tg-film-language{border-color:#c5ccc1;border-radius:8px;background:#fffdf8}
 .tg-vitrine .tg-introfilm video{border-radius:12px;background:#102d2c;box-shadow:0 1px 0 1px #16373526}
 .tg-vitrine .tg-journey{padding-block:34px 46px;position:relative}
 .tg-vitrine .tg-journey:before{content:'';position:absolute;top:0;inset-inline:24px;border-top:1px solid var(--line)}
@@ -72,7 +64,6 @@ body:has(.tg-tracking-dialog[open]){overflow:hidden}
  #root .tg-vitrine .tg-track-trigger{margin-top:14px}
  .tg-vitrine .tg-route-art{aspect-ratio:2.08;border-radius:11px}
  .tg-vitrine .tg-introfilm{padding-block:31px 29px;gap:14px}
- .tg-introfilm-lead{margin:7px 0 11px;font-size:.93rem;line-height:1.55}
  .tg-vitrine .tg-journey{padding-block:27px 33px}
  .tg-vitrine .tg-journey:before{inset-inline:18px}
  .tg-vitrine .tg-journey ol{margin-top:13px}
@@ -87,9 +78,6 @@ body:has(.tg-tracking-dialog[open]){overflow:hidden}
  .tg-vitrine .tg-hero-grid,.tg-vitrine .tg-introfilm{grid-template-columns:1fr;gap:4vw}
  .tg-vitrine .tg-hero-grid{padding-block:5vw}
  #root .tg-vitrine .tg-hero .tg-intro h1{font-size:8vw}
- .tg-vitrine .tg-introfilm-head h2,.tg-vitrine .tg-journey-title h2{font-size:6vw}
- .tg-vitrine :is(.tg-lead,.tg-departure,.tg-introfilm-lead,.tg-journey li h3){font-size:1em}
- .tg-vitrine :is(.tg-art-route,.tg-kicker,.tg-introfilm-kicker,.tg-journey-title p){font-size:.65em}
  #root .tg-vitrine :is(.tg-track-trigger,.tg-track-close,.tg-route-art .tg-scene-toggle){min-height:var(--tg-wide-touch-tap);font-size:.85em}
  #root .tg-vitrine :is(.tg-track-close,.tg-route-art .tg-scene-toggle){width:var(--tg-wide-touch-tap)}
  .tg-vitrine .tg-tracking-dialog{width:90vw}
@@ -116,16 +104,8 @@ body:has(.tg-tracking-dialog[open]){overflow:hidden}
 #root .tg-visual .tg-login{border:0;background:transparent;padding-inline:6px}
 #root .tg-visual :is(.tg-login,.tg-ess-language select):focus-visible{outline:2px solid #ffcf77;outline-offset:3px}
 #root .tg-visual .tg-login:hover{text-decoration:underline;text-underline-offset:3px}
-.tg-visual .tg-introfilm{grid-template-columns:.66fr 1.34fr;gap:clamp(22px,5.25vw,72px);padding-block:clamp(25px,4vw,56px)}
-.tg-visual .tg-introfilm-head h2{margin-bottom:13px;font-size:clamp(1.34rem,3.2vw,2.7rem);text-wrap:initial}
+.tg-visual .tg-introfilm{display:block;max-width:890px;padding-block:clamp(23px,3vw,42px)}
 .tg-visual .tg-introfilm video{border-radius:11px}
-.tg-visual-guide{padding-bottom:24px}
-.tg-visual-guide .tg-journey{border-top:1px solid var(--line);padding-block:0}
-.tg-visual-guide .tg-journey::before{display:none}
-.tg-visual-guide summary{display:flex;align-items:center;justify-content:space-between;list-style:none;min-height:44px;cursor:pointer;font-size:.9rem;font-weight:650}
-.tg-visual-guide summary::-webkit-details-marker{display:none}
-.tg-visual-guide details[open] summary svg{transform:rotate(180deg)}
-.tg-visual-guide .tg-journey ol{margin:8px 0 0}
 @media(max-width:760px){
  .tg-visual .tg-hero-grid{gap:7px;padding-block:19px 0}
  #root .tg-visual .tg-hero .tg-intro h1{margin-block:0 6px}
@@ -133,21 +113,14 @@ body:has(.tg-tracking-dialog[open]){overflow:hidden}
  #root .tg-visual .tg-track-trigger{margin-top:10px}
  .tg-visual .tg-route-art{aspect-ratio:2.4;margin-inline:-18px}
  #root .tg-visual .tg-route-art .tg-scene{mask-image:none}
- .tg-visual .tg-introfilm{grid-template-columns:1fr;gap:7px;padding-block:17px 18px}
- .tg-visual .tg-introfilm-head{display:flex;align-items:center;justify-content:space-between;gap:3px 8px;flex-wrap:wrap}
- .tg-visual .tg-introfilm-head h2{margin:0;font-size:clamp(1.17rem,4.4vw,1.55rem)}
- #root .tg-visual .tg-film-language button{gap:4px;padding-inline:5px;font-size:.7rem}
- #root .tg-visual .tg-film-language .tg-country-flag{width:15px;height:10px}
+ .tg-visual .tg-introfilm{padding-block:14px 20px}
 }
 @media(max-width:380px){
- .tg-visual .tg-introfilm-head{align-items:flex-start;flex-direction:column}
- #root .tg-visual .tg-introfilm-head h2{margin-bottom:1px}
  .tg-ess-language{gap:2px}
  .tg-ess-language select{padding-inline:1px}
 }
 @media (min-width:761px) and (max-width:1200px) and (orientation:portrait) and (hover:none) and (any-pointer:coarse){
  .tg-visual .tg-introfilm{grid-template-columns:1fr;gap:2vw}
- .tg-visual .tg-introfilm-head h2{font-size:5.7vw}
  .tg-visual .tg-departure{font-size:1em}
  #root .tg-visual .tg-track-trigger,#root .tg-visual .tg-ess-language select,.tg-visual .tg-journey summary{min-height:var(--tg-wide-touch-tap);font-size:.85em}
 }

@@ -1,6 +1,6 @@
 import {KangarooBackdrop} from './KangarooBackdrop';
 import {useEffect,useRef,useState} from 'react';
-import {ArrowLeftRight,ArrowRight,Check,ChevronDown,Clock3,Search,X} from 'lucide-react';
+import {ArrowLeftRight,ArrowRight,Check,Clock3,Search,X} from 'lucide-react';
 import {trackPublic} from './cloud';
 import {InstallAction} from './WebInstall';
 import {LandingPresentation} from './LandingPresentation';
@@ -10,7 +10,6 @@ import './landing.css';
 import './landing-vitrine.css';
 
 const base=import.meta.env.BASE_URL;
-const steps=['deposit','transit','handover'];
 function clean(value,max){return typeof value==='string'?value.trim().slice(0,max):'';}
 function stage(value,t){const key=clean(value,60);return Object.hasOwn(t.stages,key)?t.stages[key]:t.progress;}
 function time(value,language){
@@ -107,12 +106,6 @@ export function Landing({installation,openTeam,goHome,teamAvailable=false}){
     </div>
    </section>
    <LandingPresentation/>
-   <div className="tg-inner tg-visual-guide">
-    <details className="tg-journey">
-     <summary><span>{t.journeyTitle}</span><ChevronDown size={17} aria-hidden="true"/></summary>
-     <ol>{steps.map(key=><li key={key}><h3>{t[key]}</h3><p>{t[key+'Text']}</p></li>)}</ol>
-    </details>
-   </div>
   </main>
   <dialog ref={dialog} className="tg-card tg-tracking-dialog" id="suivi" aria-labelledby="tg-track-title"
    onCancel={event=>{event.preventDefault();closeTracking();}} onClose={afterTracking}>
