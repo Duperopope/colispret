@@ -272,3 +272,7 @@ dt{font-weight:600;margin-top:8px}
  [data-team-admin] :is(.cp-account-actions,.cp-account-role-list){display:grid;grid-template-columns:minmax(0,1fr)}
  [data-team-admin] .cp-account-actions .btn{width:100%}
 }
+[data-team-admin] .cp-offices-archived>summary{
+ display:list-item;min-height:44px;padding-block:12px;cursor:pointer;font-weight:650
+}
+[data-team-admin] .cp-offices-archived>.records{margin-block:8px 0}

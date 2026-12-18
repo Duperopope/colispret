@@ -10,6 +10,17 @@ const prefixes={agency:'TG',carrier:'TR',depot:'DP'};
 const teamError=e=>e?.code==='23505'?'Un bureau, une affectation ou une invitation existe déjà pour cette saisie.':e?.message||'Une erreur a empêché l’opération.';
 const dateTime=value=>new Date(value).toLocaleString('fr-FR');
 
+const siteBlockers={
+ CP_SITE_HAS_OPEN_PARCELS:'Ce bureau a des colis en cours. Terminez leur traitement avant de le retirer.',
+ CP_SITE_HAS_ACTIVE_ACCOUNTS:'Des comptes actifs sont rattachés à ce bureau. Réaffectez-les avant de le retirer.',
+ CP_SITE_HAS_PENDING_INVITES:'Des invitations sont en attente pour ce bureau. Annulez-les avant de le retirer.',
+ CP_SITE_HAS_LINKED_TRANSPORT:'Déliez les comptes conducteurs des fiches transport de ce bureau avant de le retirer.',
+ CP_SITE_NAME_CONFLICT:'Un bureau actif porte déjà ce nom pour le même type de trajet.',
+ CP_SITE_NOT_FOUND:'Ce bureau n’est plus disponible. Actualisez la liste.',
+ CP_SITE_RETRY:'Le bureau est en cours de modification. Réessayez.',
+};
+const siteError=e=>siteBlockers[e?.reason]??(e?.code==='PGRST202'?'La gestion du retrait des bureaux n’est pas encore disponible.':teamError(e));
+
 function AccountName({value={},onChange}){
  const tx=useTeamText();
  return <div className="cp-name-pair">
@@ -89,6 +100,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
  const [email,setEmail]=useState(''),[role,setRole]=useState(initialView==='carrier'?'carrier':'agency'),[site,setSite]=useState(initialView==='carrier'?(originSiteId||''):''),[number,setNumber]=useState('');
  const [siteLabel,setSiteLabel]=useState(''),[siteKind,setSiteKind]=useState(initialView==='sites'?'depot':'both');
  const [adminEmail,setAdminEmail]=useState(''),[edit,setEdit]=useState(null),[dual,setDual]=useState(null);
+ const [officeAction,setOfficeAction]=useState(null),[officeError,setOfficeError]=useState('');
  const [secret,setSecret]=useState(null),[confirm,setConfirm]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const tata=admin?.role==='tata_admin', technical=admin?.role==='dev_admin';
  const allowed=tata||technical;
@@ -99,7 +111,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
  while(used.has(prefixes[role]+'-'+String(nextNumber).padStart(4,'0')))nextNumber++;
  const suggested=String(nextNumber).padStart(4,'0');
  function choose(next){
-  setView(next);setNotice('');setPerson({});setEmail('');setAdminEmail('');setOwnerName({});setError('');setConfirm(null);setEdit(null);setDual(null);
+  setView(next);setNotice('');setPerson({});setEmail('');setAdminEmail('');setOwnerName({});setError('');setConfirm(null);setEdit(null);setDual(null);setOfficeAction(null);setOfficeError('');
   if(next==='carrier'||next==='people'){
    setRole(next==='carrier'?'carrier':'agency');
    setSite(next==='carrier'?(originSiteId||''):'');setNumber('');
@@ -179,6 +191,22 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    setNotice('Ce bureau peut maintenant servir au départ et à l’arrivée. Les droits des comptes n’ont pas changé.');
   });
  }
+
+ async function setOfficeActive(){
+  if(!officeAction||busy)return;
+  const {id,active}=officeAction;
+  const nextActive=!active;
+  setBusy(true);setError('');setOfficeError('');setNotice('');
+  try{
+   const result=await cloudRPC('cp_admin_set_site_active',{p_site_id:id,p_active:nextActive});
+   if(result!==true)throw new Error('Le changement du bureau n’a pas été confirmé.');
+   setTeam(previous=>previous&&({...previous,sites:previous.sites.map(s=>s.id===id?{...s,active:nextActive}:s)}));
+   setOfficeAction(null);
+   setNotice(nextActive?'Bureau réactivé.':'Bureau retiré. L’historique est conservé.');
+   try{setTeam(await cloudRPC('cp_admin_team'));}catch{/* Confirmation reçue ; conserver le résultat affiché. */}
+  }catch(e){setOfficeError(siteError(e));}
+  finally{setBusy(false);}
+ }
  async function revoke(){
   const target=confirm;
   await perform(async()=>{
@@ -234,11 +262,34 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
     </select></label>
     <button className="btn secondary" disabled={busy||!siteLabel.trim()}>{tx("Ajouter le bureau")}</button>
    </form>
-   <h3>{tx("Bureaux existants")}</h3>
-   {!sites.length?<p>{tx("Aucun bureau.")}</p>:<ul className="records">{sites.map(s=><li className="record" key={s.id}>
-    <span><strong>{s.name}</strong> · {tx(kinds[s.kind])??s.kind}{!s.active?' '+tx('· Inactif'):''}</span>
-    {s.active&&s.kind!=='both'&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>setDual(s)}>{tx("Activer départ et arrivée")}</button>}
-   </li>)}</ul>}
+   <h3>{tx("Bureaux actifs")}</h3>
+   {!sites.some(s=>s.active)?<p>{tx("Aucun bureau actif.")}</p>:<ul className="records">
+    {sites.filter(s=>s.active).map(s=><li className="record cp-account-record" key={s.id}>
+     <span><strong>{s.name}</strong> · {tx(kinds[s.kind])??s.kind}</span>
+     <div className="cp-account-actions">
+      {s.kind!=='both'&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>{setOfficeAction(null);setOfficeError('');setDual(s);}}>{tx("Activer départ et arrivée")}</button>}
+      <button type="button" className="btn secondary" disabled={busy} onClick={()=>{setDual(null);setOfficeError('');setOfficeAction(s);}}>{tx("Retirer le bureau")}</button>
+     </div>
+    </li>)}
+   </ul>}
+   {sites.some(s=>!s.active)&&<details className="cp-offices-archived">
+    <summary>{tx("Bureaux retirés")}</summary>
+    <ul className="records">{sites.filter(s=>!s.active).map(s=><li className="record cp-account-record" key={s.id}>
+     <span><strong>{s.name}</strong> · {tx(kinds[s.kind])??s.kind}</span>
+     <div className="cp-account-actions">
+      <button type="button" className="btn secondary" disabled={busy} onClick={()=>{setDual(null);setOfficeError('');setOfficeAction(s);}}>{tx("Réactiver le bureau")}</button>
+     </div>
+    </li>)}</ul>
+   </details>}
+   {officeAction&&<section className="cp-setup flow" aria-label={tx(officeAction.active?"Confirmer le retrait du bureau":"Confirmer la réactivation du bureau")}>
+    <h3 tabIndex={-1} ref={focusAccountHeading}>{officeAction.name}</h3>
+    <p>{tx(officeAction.active?"Le bureau ne sera plus proposé pour les nouveaux colis ou comptes. L’historique reste consultable.":"Le bureau sera de nouveau disponible dans les sélections.")}</p>
+    {officeError&&<p role="alert">{tx(officeError)}</p>}
+    <div className="cp-account-actions">
+     <button type="button" className="btn secondary" disabled={busy} onClick={()=>{setOfficeAction(null);setOfficeError('');}}>{tx("Annuler")}</button>
+     <button type="button" className={officeAction.active?"btn danger":"btn primary"} disabled={busy} onClick={setOfficeActive}>{tx(officeAction.active?"Confirmer le retrait du bureau":"Confirmer la réactivation du bureau")}</button>
+    </div>
+   </section>}
    {dual&&<div className="cp-setup flow" role="group" aria-label={tx("Confirmer les fonctions du bureau")}>
     <strong>{dual.name}{' '+tx("servira au départ et à l’arrivée.")}</strong>
     <p>{tx("Les comptes déjà rattachés gardent leur rôle actuel.")}</p>
