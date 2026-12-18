@@ -47,6 +47,15 @@ try{
    assert.match(await localized.locator('source').first().getAttribute('src'),/presentation-raccord\.mp4\?/);
    assert.equal(await page.locator('html').getAttribute('lang'),'fr');
   }
+  if(!profile.isMobile||arabic){
+   await player.evaluate(v=>{v.currentTime=v.duration-.4;});
+   await play.waitFor({state:'visible'});
+   assert(await player.evaluate(v=>v.ended&&!v.controls));
+   assert(await play.evaluate(el=>document.activeElement===el));
+   assert.equal(await section.locator('.tg-fondu-ambient img').isVisible(),true);
+   await play.click();
+   await page.waitForFunction(()=>{const v=document.querySelector('.tg-fondu-player video');return v.controls&&v.currentTime>0&&v.currentTime<5;});
+  }
   if(process.env.CP_FILM_CAPTURE&&arabic)await section.screenshot({path:process.env.CP_FILM_CAPTURE+'/film-'+(profile.isMobile?'mobile-'+profile.viewport.width:'desktop')+'.png'});
   await context.close();
  }
