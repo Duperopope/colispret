@@ -7,7 +7,7 @@ const token='fixture.'+Buffer.from(JSON.stringify({aal:'aal2'})).toString('base6
 const fixture={
  token:{access_token:token,refresh_token:'fixture',expires_in:3600,user:{id:user}},
  user:{id:user,factors:[]},cp_my_actor:{role:'agency',operator_id:'TG-9901',site_id:site},
- cp_my_admin:{role:'dev_admin'},cp_my_city_colors:{},cp_city_colors:{},cp_admin_health:{schema_version:'fixture'},
+ cp_search_contacts:{contacts:[],next:null},cp_transport_directory:{profiles:[],carriers:[]},cp_my_admin:{role:'dev_admin'},cp_my_city_colors:{},cp_city_colors:{},cp_admin_health:{schema_version:'fixture'},
  cp_page_parcels:{parcels:[{id,tracking_number:ref,status:'draft',created_at:'2026-12-18T10:00:00Z',data:{recipient:{city:'Meknès'}},events:[]}],next_cursor:null},
  cp_office_profiles:[{id:site,name:'Bureau fictif',kind:'both',city:'Meknès',address:'Rue fictive',country:'Maroc'}],
  cp_admin_team:{sites:[{id:site,name:'Bureau fictif',kind:'both',active:true}],invites:[],operators:[]}
@@ -33,12 +33,17 @@ try{
   if(process.env.TEAM_DIR&&profile.viewport.width===360)await p.screenshot({path:process.env.TEAM_DIR+'/colispret-gestion-mobile.png',scale:'css'});
   await p.getByRole('button',{name:'الدارجة المغربية',exact:true}).click();
   const nav=p.getByRole('navigation',{name:'فضاء الفريق'});
-  if(profile.viewport.width===360){
-   const dock=await nav.boundingBox();
-   assert(dock&&dock.y+dock.height>=profile.viewport.height-2,'Navigation tactile fixée en bas');
-   for(const hit of await nav.getByRole('button').all()){
+  async function checkDock(){
+   if(profile.viewport.width===360){
+    assert.equal(await p.locator('.cp-mobile-dock .cp-work-links').count(),1);
+    const dock=await p.locator('.cp-mobile-dock .cp-work-links').boundingBox(), screen=await p.locator('#contenu').boundingBox();
+    assert(dock&&dock.y+dock.height>=profile.viewport.height-2,'Navigation tactile fixée en bas');
+    assert(screen.y+screen.height<=dock.y+2,'Le contenu s’arrête au-dessus de la barre');
+   }else assert.equal(await p.locator('.cp-work .cp-work-links').count(),1);
+  }
+  await checkDock();
+  if(profile.viewport.width===360)for(const hit of await nav.getByRole('button').all()){
     const box=await hit.boundingBox();assert(box&&box.width>=44&&box.height>=44,'Cible tactile au moins 44 px');
-   }
   }
   for(const name of ['الكوليات','قرا QR ديال الكولي','دفتر الزبناء','النقل','الحسابات والصلاحيات','الإعدادات'])
    await nav.getByRole('button',{name,exact:true}).waitFor();
@@ -53,6 +58,7 @@ try{
   if(process.env.TEAM_DIR)await p.screenshot({path:process.env.TEAM_DIR+'/team-darija-'+profile.viewport.width+'.png'});
   await nav.getByRole('button',{name:'الحسابات والصلاحيات',exact:true}).click();
   await p.getByRole('heading',{name:'التسيير',exact:true}).waitFor();
+  await checkDock();
   if(profile.viewport.width===360){
    const tabs=p.getByRole('group',{name:'أقسام التسيير'});
    assert(await tabs.evaluate(el=>el.scrollWidth>el.clientWidth),'Le menu de gestion déborde dans sa propre zone');
@@ -69,13 +75,24 @@ try{
   }
   await p.getByRole('group',{name:'أقسام التسيير'}).getByRole('button',{name:'المكاتب',exact:true}).click();
   await p.getByRole('heading',{name:'زيد مكتب',exact:true}).waitFor();
+  await checkDock();
   await nav.getByRole('button',{name:'الإعدادات',exact:true}).click();
   await p.getByRole('heading',{name:'معلومات الاتصال ديال المكاتب',exact:true}).waitFor();
+  await checkDock();
   await p.getByRole('button',{name:'المدن والألوان',exact:true}).click();
   await p.getByRole('heading',{name:'ألوان الفرز حسب المدينة',exact:false}).waitFor();
   const fr=p.getByRole('button',{name:'Français',exact:true});
   await fr.click();
   await p.getByRole('heading',{name:'Couleurs de tri par ville',exact:true}).waitFor();
+  await checkDock();
+  await p.getByRole('button',{name:'Carnet clients',exact:true}).click();
+  await p.getByRole('heading',{name:'Carnet clients',exact:true}).last().waitFor();
+  await p.getByRole('button',{name:'Nouvelle fiche',exact:true}).click();
+  await p.getByRole('button',{name:'Enregistrer la fiche',exact:true}).waitFor();
+  await checkDock();
+  await p.getByRole('button',{name:'Transport',exact:true}).click();
+  await p.getByRole('heading',{name:'Transporteurs',exact:true}).waitFor();
+  await checkDock();
   assert.equal(await p.locator('#contenu').getAttribute('dir'),'ltr');
   assert.equal(connections,1,'Changing language must not reconnect or discard the active screen');
   assert.deepEqual(errors,[]);

@@ -56,21 +56,33 @@
  .cp-work .cp-explicit-logout{padding-inline:.65rem}
 }
 @media(max-width:600px){
- .cp-connected:not([data-inline-nav]) .cp-work-links{
-  position:fixed;inset:auto 0 0;z-index:15;display:flex;align-items:stretch;gap:0;
-  overflow-x:auto;overscroll-behavior-inline:contain;touch-action:pan-x;
+ /* Reserve the dock as a real row outside the scrollable screen. */
+ #root:has(>.cp-mobile-dock:not(:empty)){
+  display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;
+ }
+ #root:has(>.cp-mobile-dock:not(:empty))>.tg-team-header{flex:none}
+ #root:has(>.cp-mobile-dock:not(:empty))>.tg-team.main{
+  flex:1 1 0;min-height:0;width:100%;overflow:auto;overscroll-behavior-y:contain;
+  scroll-padding-block:12px;
+ }
+ .cp-mobile-dock{flex:none;color:#153a3b}
+ .cp-mobile-dock .cp-work-links{
+  display:flex;align-items:stretch;gap:0;overflow-x:auto;overscroll-behavior-inline:contain;touch-action:pan-x;
   scroll-snap-type:x proximity;border-radius:16px 16px 0 0;border:1px solid #d5e0dc;
   border-bottom:0;background:#fff;padding:5px max(3px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(3px,env(safe-area-inset-left));
   box-shadow:0 -4px 22px #143b3314;
  }
- .cp-connected:not([data-inline-nav]) .cp-work-links button{
-  flex:1 0 46px;min-width:46px;min-height:54px;padding-inline:0;flex-direction:column;gap:3px;
-  font-size:clamp(.63rem,2.1vw,.77rem);scroll-snap-align:start
+ .cp-mobile-dock .cp-work-links button{
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;
+  flex:1 0 46px;min-width:46px;min-height:54px;padding:4px 0;border-radius:10px;
+  font-size:clamp(.63rem,2.1vw,.77rem);font-weight:650;line-height:1.2;scroll-snap-align:start;
  }
  .cp-work-link-label{max-width:100%;text-align:center;line-height:1.13}
- .cp-connected:not([data-inline-nav]):has(.cp-work-links){padding-block-end:calc(86px + env(safe-area-inset-bottom))}
  .cp-work-settings{
   flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x proximity
  }
  .cp-work-settings button{flex:none;scroll-snap-align:start}
 }
+
+.cp-mobile-dock:empty{display:none}
+@media print{.cp-mobile-dock{display:none}}

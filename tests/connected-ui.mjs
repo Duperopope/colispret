@@ -81,12 +81,18 @@ try{
  await p.goto(url+'#equipe');
  await login('agency');
  await click('Créer un colis');
+ if(await p.evaluate(()=>matchMedia('(max-width:600px)').matches)){
+  assert.equal(await p.locator('.cp-mobile-dock .cp-work-links').count(),1);
+  const dock=await p.locator('.cp-mobile-dock').boundingBox(), scroller=await p.locator('#contenu').boundingBox();
+  assert(scroller.y+scroller.height<=dock.y+2,'Le formulaire ne passe pas sous la barre');
+ }
  for(const [name,value] of Object.entries({'sender.firstName':'Test','sender.lastName':'Paris','sender.address':'1 rue Fictive','sender.city':'Paris','recipient.firstName':'Test','recipient.lastName':'Rabat','recipient.address':'2 rue Fictive','recipient.city':'Rabat',ref:'CP-CLOUD'}))
    await p.locator('[name="'+name+'"]').fill(value);
  await p.getByLabel('Bureau d’arrivée').selectOption(site);await p.locator('select[name=profile]').selectOption(profile);await p.locator('select[name=vehicle]').selectOption(vehicle);
  await p.getByLabel('Fragile').check();
  await click('Enregistrer le colis');
  await p.getByText('FOURGON-07',{exact:true}).waitFor();
+ if(await p.evaluate(()=>matchMedia('(max-width:600px)').matches))assert.equal(await p.locator('.cp-mobile-dock .cp-work-links').count(),1);
  // Reload while on a draft, even if it is now outside page one.
  firstPage=false;
  await p.reload();

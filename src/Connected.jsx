@@ -193,7 +193,7 @@ function ParcelDetail({parcel,actor,busy,deleteDraft,advance,scannedId,startScan
   {actor.role==='depot'&&proof&&<ProofReader key={proof.archiveSha256} proof={proof}/>}
  </section>;
 }
-export function Connected({navigationRef}) {
+export function Connected({navigationRef,mobileDock}) {
  const tx=useTeamText();
  const [session,setSession]=useState(null), [actor,setActor]=useState(null), [rows,setRows]=useState([]);
  const [notice,setNotice]=useState('');
@@ -264,7 +264,7 @@ export function Connected({navigationRef}) {
  useEffect(()=>{
   if(!session||awaitingCode||!rail.current)return;
   const heading=rail.current.querySelector('.cp-work-bar h1');
-  if(heading){heading.focus({preventScroll:true});window.scrollTo(0,0);}
+  if(heading){heading.focus({preventScroll:true});rail.current.closest('main')?.scrollTo(0,0);window.scrollTo(0,0);}
  },[routeKey,session,awaitingCode]);
  useEffect(()=>{
   if(!options||!createDirty)return;
@@ -440,8 +440,8 @@ export function Connected({navigationRef}) {
  const onPanel=name=>guard(()=>openPanel(name));
  const onSignOut=()=>guard(()=>perform(logOut));
  const onScan=()=>guard(()=>{if(options||panel)openPanel(null);beginScan();});
- return <section ref={rail} className="cp-connected body flow" data-inline-nav={options||parcel||panel?true:undefined} aria-label={tx("Suivi partagé")}>
-  {teamNav?<TeamNavigation actor={actor} admin={admin} elevated={elevated} panel={panel} busy={busy} onPanel={onPanel} onScan={onScan}
+ return <section ref={rail} className="cp-connected body flow" aria-label={tx("Suivi partagé")}>
+  {teamNav?<TeamNavigation mobileDock={mobileDock} actor={actor} admin={admin} elevated={elevated} panel={panel} busy={busy} onPanel={onPanel} onScan={onScan}
    onRefresh={()=>perform(refresh,{clearRows:true})} onSignOut={onSignOut} onAccount={actor&&!admin?()=>onPanel('my-access'):undefined}/>:<header className="cp-team-head">
     <div><p className="cp-team-kicker">{tx("TATA GOLDEN · TRANSPORT FRANCE ↔ MAROC")}</p><h1>{tx(heading)}</h1>
      {session&&!busy&&!error&&<p>{tx("Aucun accès actif pour ce compte.")}</p>}</div>

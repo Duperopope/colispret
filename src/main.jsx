@@ -20,6 +20,7 @@ function App(){
  const installation=useWebInstall();
  const [team,setTeam]=useState(()=>location.hash==='#equipe');
  const teamNavigation=useRef(null);
+ const [mobileDock,setMobileDock]=useState(null);
  const [teamAvailable,setTeamAvailable]=useState(false);
  useEffect(()=>{
   if(team)return;
@@ -38,6 +39,7 @@ function App(){
   syncAppHistory();
   const showTeam=location.hash==='#equipe';
   setTeam(showTeam);
+  if(showTeam)document.getElementById('contenu')?.scrollTo(0,0);
   if(showTeam||!location.hash)window.scrollTo(0,0);
  },[]);
  const navigate=(screen,event)=>{
@@ -85,7 +87,8 @@ function App(){
    <div className="tg-header-actions"><LanguageSwitch/>
    <a className="tg-login" href={APP} onClick={goHome}><ArrowLeft size={18} aria-hidden="true"/>{t.back}</a></div>
   </div></header>
-  <main className="main tg-team" id="contenu" lang={language==='ary'?'ary-MA':'fr'} dir={dir}><Connected navigationRef={teamNavigation}/></main>
+  <main className="main tg-team" id="contenu" lang={language==='ary'?'ary-MA':'fr'} dir={dir}><Connected navigationRef={teamNavigation} mobileDock={mobileDock}/></main>
+  <div ref={setMobileDock} className="cp-mobile-dock" dir={dir} lang={language==='ary'?'ary-MA':'fr'}/>
  </>;
 }
 createRoot(document.getElementById('root')).render(<PublicLanguage><App/></PublicLanguage>);

@@ -1,6 +1,12 @@
+import {useSyncExternalStore} from 'react';
+import {createPortal} from 'react-dom';
 import {useTeamText} from './TeamLanguage';
 import {Package, ScanLine, ContactRound, Truck, KeyRound, Settings, LogOut, RefreshCw, ShieldCheck, ShieldAlert, UserRound} from 'lucide-react';
 import './TeamNavigation.css';
+
+const phoneWidth=matchMedia('(max-width: 600px)');
+const subscribePhone=listener=>{phoneWidth.addEventListener('change',listener);return ()=>phoneWidth.removeEventListener('change',listener);};
+const isPhoneWidth=()=>phoneWidth.matches;
 
 const roleTitles = {agency:'Expéditions',carrier:'Colis à transporter',depot:'Réception des colis'};
 const roles = {agency:'Agence',carrier:'Conducteur',depot:'Point de dépôt'};
@@ -9,8 +15,9 @@ const titles = {
   offices:'Bureaux', cities:'Villes et couleurs', 'proof-demo':'Essai de remise', 'my-access':'Mon compte d’équipe'
 };
 
-export function TeamNavigation({actor,admin,elevated,panel,busy,onPanel,onScan,onRefresh,onSignOut,onAccount}) {
+export function TeamNavigation({mobileDock,actor,admin,elevated,panel,busy,onPanel,onScan,onRefresh,onSignOut,onAccount}) {
  const tx=useTeamText();
+  const phone=useSyncExternalStore(subscribePhone,isPhoneWidth);
   const role = actor?.role;
   const settings = ['offices'];
   if (admin || role==='agency') settings.push('cities');
@@ -28,6 +35,15 @@ export function TeamNavigation({actor,admin,elevated,panel,busy,onPanel,onScan,o
     admin && {key:'admin',label:'Comptes',name:'Comptes et accès',icon:KeyRound},
     {key:'offices',label:settings.length>1?'Réglages':'Bureaux',icon:Settings}
   ].filter(Boolean);
+  const menu=<div role="navigation" aria-label={tx("Espace équipe")} className={'cp-work-links count-'+actions.length}>
+      {actions.map(({key,label,name,icon:Icon,action})=>
+        <button key={key??'parcels'} type="button" aria-label={tx(name)} title={tx(name || titles[key] || label)}
+          disabled={busy} aria-current={(key==='offices'?configuring:panel===key)?'page':undefined}
+          onClick={action || (()=>onPanel(key))}>
+          <Icon aria-hidden size={20}/><span className="cp-work-link-label">{tx(label)}</span>
+        </button>
+      )}
+    </div>;
   return <div className="cp-work">
     <div className="cp-work-bar">
       <div>
@@ -46,15 +62,7 @@ export function TeamNavigation({actor,admin,elevated,panel,busy,onPanel,onScan,o
       </button>}
       <button type="button" className="cp-explicit-logout" aria-label={tx("Se déconnecter")} title={tx("Se déconnecter")} disabled={busy} onClick={onSignOut}><LogOut aria-hidden size={18}/><span>{tx("Se déconnecter")}</span></button>
     </div>
-    <div role="navigation" aria-label={tx("Espace équipe")} className={'cp-work-links count-'+actions.length}>
-      {actions.map(({key,label,name,icon:Icon,action})=>
-        <button key={key??'parcels'} type="button" aria-label={tx(name)} title={tx(name || titles[key] || label)}
-          disabled={busy} aria-current={(key==='offices'?configuring:panel===key)?'page':undefined}
-          onClick={action || (()=>onPanel(key))}>
-          <Icon aria-hidden size={20}/><span className="cp-work-link-label">{tx(label)}</span>
-        </button>
-      )}
-    </div>
+    {phone&&mobileDock?createPortal(menu,mobileDock):menu}
     {configuring && settings.length>1 && <div role="group" aria-label={tx("Réglages")} className="cp-work-settings">
       {settings.map(key=><button type="button" key={key} disabled={busy} aria-pressed={key===panel}
         onClick={()=>onPanel(key)}>{tx(titles[key])}</button>)}
