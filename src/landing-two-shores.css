@@ -61,9 +61,9 @@
 #root .tg-visual .tg-fondu:has(.tg-fondu-player.is-playing) .tg-fondu-ambient{visibility:hidden}
 @media (max-width:760px){
  .tg-visual .tg-visual-hero::after{
-  inset:4px 0 auto;height:clamp(89px,27vw,170px);
-  background-size:107% 100%;background-position:center top;
-  opacity:.88;mask-image:linear-gradient(to bottom,#000 9%,#000 81%,transparent);
+  inset:0 0 auto;height:clamp(93px,30vw,172px);
+  background:url('./hero-drapeaux-mobile.svg') no-repeat center / 100% 100%;
+  opacity:.97;mask-image:linear-gradient(to bottom,#000 0%,#000 87%,transparent);
  }
  #root .tg-visual .tg-hero-grid{
   align-content:start;grid-template-rows:auto auto;

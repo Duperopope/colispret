@@ -32,7 +32,7 @@ test('print preview fits narrow screens, retains paper size and keeps controls o
    await page.getByRole('button',{name:'Ouvrir'}).click();
    const toolbar=page.locator('.cp-preview-toolbar');
    assert.equal(await toolbar.getAttribute('dir'),rtl?'rtl':'ltr');
-   for(const format of ['receipt','a4','thermal','slip','manifest']){
+   for(const format of ['receipt','counter','a4','thermal','slip','manifest']){
     await page.locator('#cp-print-format').selectOption(format);
     const sheet=page.locator('.cp-sheet').first();
     await sheet.waitFor();
@@ -45,6 +45,20 @@ test('print preview fits narrow screens, retains paper size and keeps controls o
     });
     assert(x.left>=0&&x.right<=x.w&&x.scroll===x.w&&x.top>=x.toolbar,`${width} ${format}: ${JSON.stringify(x)}`);
     assert(x.titleHeight<70,'Title stays readable and does not break into many narrow lines');
+    if(width===320&&format==='counter'){
+     assert.equal(await page.locator('.cp-receipt').count(),1);
+     assert.equal(await page.locator('.cp-a4').count(),1);
+     assert(await page.locator('.cp-receipt + .cp-a4').count(),'Bon avant la planche');
+     const desk=await browser.newPage({viewport:{width:320,height:680}});
+     await desk.goto(page.url());await desk.getByRole('button',{name:'Ouvrir'}).click();
+     await desk.locator('#cp-print-format').selectOption('counter');await desk.locator('.cp-receipt + .cp-a4').waitFor();
+     const pdf=join(output,'counter.pdf');await desk.pdf({path:pdf,preferCSSPageSize:true,printBackground:true});
+     assert.match(execFileSync('pdfinfo',[pdf],{encoding:'utf8'}),/Pages:\s+2\b/);
+     const text=execFileSync('pdftotext',['-layout',pdf,'-'],{encoding:'utf8'});
+     assert.match(text.split('\f')[0],/Bon de dépôt/);assert.match(text.split('\f')[1],/ÉTIQUETTE COLIS/i);
+     assert.doesNotMatch(text,/Aperçu avant impression|Conseils d’impression/);
+     await desk.close();
+    }
     if(width===320&&format==='receipt'){
      await page.screenshot({path:join(output,'mobile.png'),fullPage:true});
      await page.emulateMedia({media:'print'});

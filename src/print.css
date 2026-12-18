@@ -29,7 +29,9 @@
 .cp-carrier{min-width:0;flex:1;display:grid;gap:1mm;}
 .cp-id{font-size:6px;line-height:7px;overflow-wrap:anywhere;}
 .cp-footer{font-size:7px;line-height:9px;color:#222;border-top:.2mm solid #bbb;padding-top:1mm;}
-.cp-thermal{width:100mm;height:150mm;padding:2mm;page:cp-thermal;}
+/* Leave a physical unprinted border independent of driver margins. The paper
+   remains full-size: never use screen zoom or shrink the A4 precut grid. */
+.cp-thermal{--cp-thermal-safe:5mm;width:100mm;height:150mm;padding:var(--cp-thermal-safe);page:cp-thermal;}
 .cp-thermal .cp-label{padding:3mm;}
 .cp-thermal .cp-heading{border-color:#111;}
 .cp-slip,.cp-manifest{padding:12mm;display:flex;flex-direction:column;gap:4mm;}
@@ -49,14 +51,16 @@
 .cp-signatures section{border:.2mm solid #bbb;height:24mm;padding:2mm;}
 .cp-manifest .cp-address-small{font-size:10px;line-height:12px;}
 .cp-manifest .cp-table{font-size:10px;line-height:12px;}
+/* Keep the signatures and legal footer inside the A4 border with six full rows. */
+:is(.cp-slip,.cp-manifest) .cp-table td{padding-block:1.55mm;}
 .cp-manifest-sign{margin-top:auto;padding-top:6mm;font-size:10px;}
 @page cp-a4{size:210mm 297mm;margin:0;}
 @page cp-thermal{size:100mm 150mm;margin:0;}
 @media print{
   html,body{margin:0!important;padding:0!important;background:white!important;}
   body:has(>.cp-print-root)> :not(.cp-print-root){display:none!important;}
-  body>.cp-print-root{display:block!important;padding:0!important;margin:0!important;background:white!important;width:auto!important;max-width:none!important;}
-  .cp-sheet{margin:0!important;box-shadow:none!important;}
+  body>.cp-print-root{display:block!important;position:static!important;padding:0!important;margin:0!important;background:white!important;width:auto!important;max-width:none!important;overflow:visible!important;}
+  .cp-sheet{margin:0!important;box-shadow:none!important;break-inside:avoid-page;page-break-inside:avoid;}
   .cp-print-root{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 }
 .cp-a4 .cp-label{padding:3mm;gap:1mm;}
@@ -137,14 +141,23 @@
 .cp-label-has-marks:not(.cp-label-roomy){gap:.8mm}
 .cp-label-has-marks:not(.cp-label-roomy) .cp-label-brand .cp-logo{width:7.5mm;height:7.5mm}
 .cp-label-has-marks:not(.cp-label-roomy) .cp-label-brand h1{font-size:21px}
-/* When both addresses are at their maximum length, use the whitespace rather
-   than cutting text or shrinking the handling symbols or the QR. */
-.cp-a4 .cp-label-has-marks:not(.cp-label-roomy){gap:.18mm;padding-block:.85mm}
-.cp-a4 .cp-label-has-marks:not(.cp-label-roomy) .cp-label-brand{padding-bottom:.55mm}
-.cp-a4 .cp-label-has-marks:not(.cp-label-roomy) .cp-address h2{margin-bottom:.2mm}
-.cp-a4 .cp-label-has-marks:not(.cp-label-roomy) .cp-fields{row-gap:.7mm}
-.cp-a4 .cp-label-has-marks:not(.cp-label-roomy) .cp-handling-mark{padding-block:.25mm}
-.cp-a4 .cp-label-has-marks:not(.cp-label-roomy) .cp-footer{padding-top:.35mm}
+/* Dense labels use less white space rather than clipping bottom rows or
+   shrinking the QR and handling marks. Keep the 5 mm thermal border empty. */
+:is(.cp-a4 .cp-label-has-marks,.cp-thermal .cp-label):not(.cp-label-roomy){gap:.18mm;padding-block:.85mm}
+:is(.cp-a4 .cp-label-has-marks,.cp-thermal .cp-label):not(.cp-label-roomy) .cp-label-brand{padding-bottom:.55mm}
+:is(.cp-a4 .cp-label-has-marks,.cp-thermal .cp-label):not(.cp-label-roomy) .cp-address h2{margin-bottom:.2mm}
+:is(.cp-a4 .cp-label-has-marks,.cp-thermal .cp-label):not(.cp-label-roomy) .cp-fields{row-gap:.7mm}
+:is(.cp-a4 .cp-label-has-marks,.cp-thermal .cp-label):not(.cp-label-roomy) .cp-handling-mark{padding-block:.25mm}
+:is(.cp-a4 .cp-label-has-marks,.cp-thermal .cp-label):not(.cp-label-roomy) .cp-footer{padding-top:.35mm}
+:is(.cp-a4,.cp-thermal) .cp-label:not(.cp-label-roomy) .cp-address{font-size:8.75px;line-height:9px}
+:is(.cp-a4,.cp-thermal) .cp-label:not(.cp-label-roomy) .cp-address-small{font-size:7.5px;line-height:7.75px}
+:is(.cp-a4,.cp-thermal) .cp-label:not(.cp-label-roomy)>.cp-fields{row-gap:.25mm}
+:is(.cp-a4,.cp-thermal) .cp-label:not(.cp-label-roomy)>.cp-fields .cp-field{font-size:8px;line-height:8px}
+:is(.cp-a4,.cp-thermal) .cp-label:not(.cp-label-roomy) .cp-field span{display:inline;margin-inline-end:.65mm;}
+:is(.cp-a4,.cp-thermal) .cp-label:not(.cp-label-roomy) .cp-carrier .cp-field span{display:block;}
+:is(.cp-a4,.cp-thermal) .cp-label:not(.cp-label-roomy){gap:.12mm;padding-block:.6mm}
+:is(.cp-a4,.cp-thermal) .cp-label:not(.cp-label-roomy) .cp-footer{line-height:8px;padding-top:.12mm}
+
 @media print{
   /* Physical placement: 10 mm margins and 4 mm between the A4 slots. Fixed
      positions keep Chromium from fragmenting a label into a second page. */
@@ -152,6 +165,6 @@
   .cp-a4>.cp-slot{position:absolute;width:93mm;height:136.5mm;left:10mm;top:10mm}
   .cp-a4>.cp-slot:nth-child(even){left:107mm}
   .cp-a4>.cp-slot:nth-child(n+3){top:150.5mm}
-  .cp-thermal>.cp-label{position:absolute;inset:2mm;height:auto}
+  .cp-thermal>.cp-label{position:absolute;inset:var(--cp-thermal-safe);height:auto}
   .cp-thermal>.cp-label.cp-sorted{position:absolute}
 }

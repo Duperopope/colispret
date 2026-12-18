@@ -3,10 +3,11 @@ import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {ArrowLeft,Printer,RotateCcw,Info} from 'lucide-react';
 import {preparePrint} from './printing.js';
+import {prepareCounterPrint} from './CounterPrint.js';
 import {native} from './common.jsx';
 import './Preview.css';
 
-const formats=[['a4','Étiquettes A4 · 4 par page'],['thermal','Étiquettes thermiques · 100 × 150 mm'],['receipt','Bons de dépôt · A4'],['slip','Bons de livraison · A4'],['manifest','Liste de remise groupée · A4']];
+const formats=[['counter','Bons et étiquettes ensemble · A4'],['a4','Étiquettes A4 · 4 par page'],['thermal','Étiquettes thermiques · 100 × 150 mm'],['receipt','Bons de dépôt · A4'],['slip','Bons de livraison · A4'],['manifest','Liste de remise groupée · A4']];
 export function Preview({parcels,sender,cityColors,close,initialFormat='a4',initialOffset=0,demo=false,connected=false}){
  const tx=useTeamText();
  const darija=tx("Format")!=="Format";
@@ -37,7 +38,8 @@ export function Preview({parcels,sender,cityColors,close,initialFormat='a4',init
   window.addEventListener('resize',layout);
   (async()=>{
    try{
-    const pages=await preparePrint({parcels,sender,cityColors:demo?undefined:cityColors,connected,format,offset:format==='a4'?offset:0});
+    const makePages=format==='counter'?prepareCounterPrint:preparePrint;
+    const pages=await makePages({parcels,sender,cityColors:demo?undefined:cityColors,connected,format,offset:format==='a4'?offset:0});
     if(cancelled)return;
     await Promise.all([...pages.querySelectorAll('img')].map(img=>img.decode()));
     await document.fonts?.ready;
@@ -68,7 +70,7 @@ export function Preview({parcels,sender,cityColors,close,initialFormat='a4',init
     <label htmlFor="cp-print-format">{tx("Format")}<select id="cp-print-format" value={format} onChange={event=>setFormat(event.target.value)}>{formats.map(([value,label])=><option key={value} value={value}>{tx(label)}</option>)}</select></label>
     {format==='a4'&&<label htmlFor="cp-print-offset">{tx("Emplacements déjà utilisés")}<select id="cp-print-offset" value={offset} onChange={event=>setOffset(Number(event.target.value))}><option value={0}>{tx("0 · commencer en haut à gauche")}</option><option value={1}>{tx("1 · commencer en haut à droite")}</option><option value={2}>{tx("2 · commencer en bas à gauche")}</option><option value={3}>{tx("3 · commencer en bas à droite")}</option></select></label>}
    </div>
-   {format==='receipt'&&<p className="cp-preview-disclaimer"><Info size={15} aria-hidden="true"/>{tx('Projet à valider par TATA GOLDEN avant utilisation.')}</p>}
+   {['receipt','counter'].includes(format)&&<p className="cp-preview-disclaimer"><Info size={15} aria-hidden="true"/>{tx('Projet à valider par TATA GOLDEN avant utilisation.')}</p>}
    <details className="cp-preview-help">
     <summary>{tx("Conseils d’impression")}</summary>
     <p>{format==='thermal'?tx("Papier 100 × 150 mm."):tx("Papier A4.")}{' '+tx("Taille réelle / 100 %, sans marges ni en-têtes ajoutés. Choisissez « Enregistrer au format PDF » dans la fenêtre d’impression pour télécharger le document.")}</p>

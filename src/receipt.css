@@ -38,3 +38,6 @@
 .cp-receipt .cp-addresses{border-bottom:1px solid #d6dedd;padding-bottom:2mm}
 .cp-receipt .cp-receipt-terms{border-color:#c6a889;border-left-color:#995226}
 .cp-receipt .cp-signatures section{border-color:#859593}
+
+/* Keep the legal block inside the 12 mm A4 inset even with wide addresses. */
+.cp-receipt:not(.cp-receipt-roomy){gap:2.55mm}
