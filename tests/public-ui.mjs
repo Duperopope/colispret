@@ -6,7 +6,7 @@ const sample='TG-C002-ABCD-E012-4567-FACE';
 try{
  for(const [width,height] of [[320,560],[360,600],[390,720],[412,780],[820,390],[980,1750],[980,1751],[1107,820],[1440,820]]){
   const mobile=width<=820||width===980&&height===1750;
-  const context=await browser.newContext({viewport:{width,height},locale:'fr-FR',isMobile:mobile,hasTouch:mobile,deviceScaleFactor:width===1107?1.3:1,...(width===980&&mobile?{userAgent:'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'}:{})});
+  const context=await browser.newContext({viewport:{width,height},locale:'fr-FR',reducedMotion:'reduce',isMobile:mobile,hasTouch:mobile,deviceScaleFactor:width===1107?1.3:1,...(width===980&&mobile?{userAgent:'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'}:{})});
   const page=await context.newPage();
   const got=[],exceptions=[];
   page.on('pageerror',err=>exceptions.push(err.message));
@@ -29,7 +29,8 @@ try{
   assert(await page.locator('.tg-hero .tg-introfilm').isVisible(),'Présentation intégrée à la scène du haut');
   assert(await page.locator('.tg-fondu-ambient img').isVisible(),'Visuel du kangourou visible');
   assert.deepEqual(filmRequests,[],'Lecture de la présentation à la demande');
-  assert.equal(await page.locator('#tg-route-title svg.tg-country-flag').count(),2);
+  assert.equal(await page.locator('#tg-route-title svg.tg-country-flag').count(),0,'Les pays restent dans le décor, pas sous forme de badges');
+  assert.match(await page.locator('.tg-visual-hero').evaluate(el=>getComputedStyle(el,'::before').backgroundImage),/hero-deux-rives/);
   assert(await page.locator('.tg-mascot-mark').evaluate(async image=>{
    await image.decode();
    const c=document.createElement('canvas');c.width=c.height=64;

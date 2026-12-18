@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {ChevronLeft,ChevronRight,Printer} from 'lucide-react';
+import {ArrowLeft,Building2,CalendarDays,ChevronLeft,ChevronRight,ClipboardList,PackagePlus,Printer} from 'lucide-react';
 import './declarations.css';
 import {cloudRPC} from './cloud.js';
 import {useTeamText} from './TeamLanguage';
@@ -28,13 +28,11 @@ const loadError='Impossible de charger le registre. Réessayez.';
 const headings=['Date du signalement','Référence du colis','Objet','Quantité'];
 const stamp=(value,zone)=>new Intl.DateTimeFormat('fr-FR',{timeZone:zone,dateStyle:'short',timeStyle:'short'}).format(new Date(value));
 
-export function ParcelDeclaration({parcelId=null,onAdded}){
+export function ParcelDeclaration({parcelId=null,onAdded,embedded=false}){
  const tx=useTeamText();
  const [item,setItem]=useState(''),[quantity,setQuantity]=useState('1'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[done,setDone]=useState(false);
  const attempt=useRef(null);
- return <details className="cp-setup">
-  <summary>{tx(parcelId?'Signaler un objet':'Signaler un objet sans colis')}</summary>
-  <form className="flow" onSubmit={async e=>{
+ const form=<form className={embedded?"cp-reg-entry":"flow"} onSubmit={async e=>{
    e.preventDefault();if(busy||!item.trim())return;
    const args={p_parcel_id:parcelId,p_label:item.trim(),p_quantity:Number(quantity)};
    if(attempt.current?.key!==JSON.stringify(args))attempt.current={key:JSON.stringify(args),id:crypto.randomUUID()};
@@ -46,11 +44,15 @@ export function ParcelDeclaration({parcelId=null,onAdded}){
    finally{setBusy(false);}
   }}>
    <p>{tx('Ajoutez seulement les objets à signaler. Ne saisissez pas de nom ni de coordonnées.')}</p>
-   <label className="field">{tx('Objet')}<input maxLength={80} required value={item} disabled={busy} onChange={e=>{setDone(false);setItem(e.target.value);}}/></label>
-   <label className="field">{tx('Quantité')}<input type="number" inputMode="numeric" min="1" max="999" required value={quantity} disabled={busy} onChange={e=>{setDone(false);setQuantity(e.target.value);}}/></label>
+   <div className={embedded?"cp-reg-fields":undefined}><label className="field">{tx('Objet')}<input maxLength={80} required value={item} disabled={busy} onChange={e=>{setDone(false);setItem(e.target.value);}}/></label>
+   <label className="field">{tx('Quantité')}<input type="number" inputMode="numeric" min="1" max="999" required value={quantity} disabled={busy} onChange={e=>{setDone(false);setQuantity(e.target.value);}}/></label></div>
    <button className="btn primary" disabled={busy||!item.trim()}>{tx('Ajouter au registre')}</button>
    {error&&<p role="alert">{tx(error)}</p>}{done&&<p role="status">{tx('Objet ajouté au registre.')}</p>}
-  </form>
+  </form>;
+ if(embedded)return form;
+ return <details className="cp-setup">
+  <summary>{tx(parcelId?'Signaler un objet':'Signaler un objet sans colis')}</summary>
+  {form}
  </details>;
 }
 function printReport(tx,results,week,site,timezone){
@@ -85,6 +87,7 @@ export function DeclarationRegister({onClose,agencySiteId}){
  const [sites,setSites]=useState(null),[site,setSite]=useState(''),[week,setWeek]=useState(monday(today('Europe/Paris')));
  const selectedOffice=sites?.find(s=>s.id===site);
  const timezone=selectedOffice?.timezone||'Europe/Paris';
+ const [mode,setMode]=useState(null);
  const [report,setReport]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
 
  useEffect(()=>{
@@ -107,29 +110,54 @@ export function DeclarationRegister({onClose,agencySiteId}){
   }catch{setError(loadError);}
   finally{setBusy(false);}
  }
- return <section className="flow" aria-label={tx(title)}>
-  <h2>{tx(title)}</h2><p>{tx(hint)}</p>
-  <button type="button" className="btn secondary" onClick={onClose}>{tx('Retour aux colis')}</button>
+ const canAdd=site&&site===agencySiteId;
+ const changeMode=next=>setMode(mode===next?null:next);
+ return <section className="cp-reg" aria-label={tx(title)}>
+  <header className="cp-reg-head">
+   <p>{tx('Registre interne')}</p>
+   <button type="button" className="btn secondary cp-reg-back" onClick={onClose}><ArrowLeft size={17} aria-hidden="true"/>{tx('Retour aux colis')}</button>
+  </header>
   {!sites&&!error&&<p role="status">{tx('Communication avec le serveur…')}</p>}
-  {sites?.length>0&&<form className="flow" onSubmit={e=>{e.preventDefault();void load();}}>
-   <label className="field">{tx('Bureau')}<select value={site} disabled={busy} onChange={e=>{
-    const next=sites.find(s=>s.id===e.target.value);if(week===monday(today(timezone)))setWeek(monday(today(next.timezone)));setSite(next.id);reset();
-   }}>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-   <p>{tx('Fuseau horaire')} : {tx(zones[timezone])}{selectedOffice?.timezone_default&&' '+tx('(par défaut)')}</p>
-   <div className="cp-declaration-week">
-    <button type="button" className="btn secondary cp-week-prev" aria-label={tx('Semaine précédente')} disabled={busy||!week} onClick={()=>{setWeek(shiftDate(week,-7));reset()}}><ChevronLeft size={18} aria-hidden="true"/></button>
-    <label className="field">{tx(weekLabel)}<input type="date" required value={week} disabled={busy} onChange={e=>{setWeek(monday(e.target.value));reset();}}/></label>
-    <button type="button" className="btn secondary cp-week-next" aria-label={tx('Semaine suivante')} disabled={busy||!week} onClick={()=>{setWeek(shiftDate(week,7));reset()}}><ChevronRight size={18} aria-hidden="true"/></button>
-   </div>
-   <button className="btn primary" disabled={!week||busy}>{tx('Afficher la semaine')}</button>
-  </form>}
-  {site&&site===agencySiteId&&<ParcelDeclaration key={site} onAdded={reset}/>}
-  {busy&&<p role="status">{tx('Communication avec le serveur…')}</p>}
-  {error&&<p role="alert">{tx(error)}</p>}
-  {report&&(report.rows.length?<ol className="records">{report.rows.map(r=><li key={r.id} className="flow">
-   <strong dir="auto">{r.label} × {r.quantity}</strong><bdi>{r.reference??tx('Sans colis')} · {stamp(r.created_at,timezone)}</bdi>
-  </li>)}</ol>:<p>{tx('Aucun objet signalé cette semaine.')}</p>)}
-  {report?.next_cursor&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>load(true)}>{tx('Charger les objets suivants')}</button>}
-  {!!report?.rows.length&&!report.next_cursor&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>printReport(tx,report.rows,week,sites.find(s=>s.id===site)?.name,timezone)}><Printer size={18} aria-hidden="true"/>{tx('Imprimer le relevé')}</button>}
+  {selectedOffice&&<div className="cp-reg-context">
+   <Building2 size={20} aria-hidden="true"/>
+   <div>{sites.length===1?<strong><bdi>{selectedOffice.name}</bdi></strong>:<label className="field">
+    {tx('Bureau')}<select value={site} disabled={busy} onChange={e=>{
+     const next=sites.find(s=>s.id===e.target.value);if(week===monday(today(timezone)))setWeek(monday(today(next.timezone)));
+     setSite(next.id);if(mode==='entry'&&next.id!==agencySiteId)setMode(null);reset();
+    }}>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
+   </label>}
+   <small>{tx('Fuseau horaire')} : {tx(zones[timezone])}{selectedOffice.timezone_default&&' '+tx('(par défaut)')}</small></div>
+  </div>}
+  {selectedOffice&&<div className="cp-reg-actions">
+   {canAdd&&<button type="button" className="cp-reg-action cp-reg-action-primary" aria-expanded={mode==='entry'} aria-controls="cp-reg-entry" onClick={()=>changeMode('entry')}>
+    <PackagePlus size={23} aria-hidden="true"/><span><strong>{tx('Signaler un objet')}</strong><small>{tx('Sans créer de colis')}</small></span><ChevronRight size={18} aria-hidden="true"/>
+   </button>}
+   <button type="button" className={'cp-reg-action'+(canAdd?'':' cp-reg-action-primary')} aria-expanded={mode==='report'} aria-controls="cp-reg-report" onClick={()=>changeMode('report')}>
+    <ClipboardList size={23} aria-hidden="true"/><span><strong>{tx('Voir le relevé')}</strong><small>{tx('Consulter et imprimer par semaine')}</small></span><ChevronRight size={18} aria-hidden="true"/>
+   </button>
+  </div>}
+  {canAdd&&<section id="cp-reg-entry" className="cp-reg-panel" hidden={mode!=='entry'}>
+   <h3>{tx('Signaler un objet sans colis')}</h3>
+   <ParcelDeclaration key={site} onAdded={reset} embedded/>
+  </section>}
+  {selectedOffice&&<section id="cp-reg-report" className="cp-reg-panel" hidden={mode!=='report'}>
+   <h3><CalendarDays size={20} aria-hidden="true"/>{tx('Relevé de la semaine')}</h3>
+   <form className="cp-reg-report-controls" onSubmit={e=>{e.preventDefault();void load();}}>
+    <div className="cp-declaration-week">
+     <button type="button" className="btn secondary cp-week-prev" aria-label={tx('Semaine précédente')} disabled={busy||!week} onClick={()=>{setWeek(shiftDate(week,-7));reset()}}><ChevronLeft size={18} aria-hidden="true"/></button>
+     <label className="field">{tx(weekLabel)}<input type="date" required value={week} disabled={busy} onChange={e=>{setWeek(monday(e.target.value));reset();}}/></label>
+     <button type="button" className="btn secondary cp-week-next" aria-label={tx('Semaine suivante')} disabled={busy||!week} onClick={()=>{setWeek(shiftDate(week,7));reset()}}><ChevronRight size={18} aria-hidden="true"/></button>
+    </div>
+    <button className="btn primary" disabled={!week||busy}>{tx('Afficher la semaine')}</button>
+   </form>
+   {busy&&<p role="status">{tx('Communication avec le serveur…')}</p>}
+   {error&&<p role="alert">{tx(error)}</p>}
+   {report&&(report.rows.length?<ol className="cp-reg-results">{report.rows.map(r=><li key={r.id}>
+    <strong dir="auto">{r.label} × {r.quantity}</strong><bdi>{r.reference??tx('Sans colis')} · {stamp(r.created_at,timezone)}</bdi>
+   </li>)}</ol>:<p className="cp-reg-empty">{tx('Aucun objet signalé cette semaine.')}</p>)}
+   {report?.next_cursor&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>load(true)}>{tx('Charger les objets suivants')}</button>}
+   {!!report?.rows.length&&!report.next_cursor&&<button type="button" className="btn primary cp-reg-print" disabled={busy} onClick={()=>printReport(tx,report.rows,week,selectedOffice.name,timezone)}><Printer size={18} aria-hidden="true"/>{tx('Imprimer le relevé')}</button>}
+  </section>}
+  {error&&!selectedOffice&&<p role="alert">{tx(error)}</p>}
  </section>;
 }

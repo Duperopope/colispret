@@ -125,7 +125,14 @@ try{
   await p.locator('.cp-city-settings form>fieldset>input').fill('Rabat');
   await p.getByRole('button',{name:'اختار اللون',exact:true}).click();
   const palette=p.getByRole('dialog',{name:'اختار اللون',exact:true});
-  assert.equal(await palette.locator('[data-city-color]').count(),126);
+  const families=palette.getByRole('tablist',{name:'درجات الألوان'});
+  const blue=families.getByRole('tab',{name:'درجات الزرق والفيروزي',exact:true});
+  await blue.click();
+  await p.keyboard.press('ArrowRight');
+  const green=families.getByRole('tab',{name:'درجات الخضر',exact:true});
+  assert.equal(await green.getAttribute('aria-selected'),'true','Flèches miroir en RTL');
+  assert.equal(await palette.locator('[data-city-color]').count(),18);
+  if(process.env.TEAM_DIR)await p.screenshot({path:process.env.TEAM_DIR+'/palette-ary-'+profile.viewport.width+'.png',scale:'css'});
   await palette.getByRole('button',{name:'خضر الغابة #286c59'}).click();
   assert.equal(await p.locator('.cp-city-swatch').evaluate(el=>el.style.backgroundColor),'rgb(40, 108, 89)');
   const fr=p.getByRole('button',{name:'Français',exact:true});

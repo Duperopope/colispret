@@ -21,6 +21,8 @@ try{
   assert.equal(await play.evaluate(el=>getComputedStyle(el).animationName),'none','Le halo ne clignote pas');
   assert.equal(await section.getByRole('button').count(),1);
   assert.equal(await section.locator('select').count(),0);
+  assert.equal(await section.locator('video').count(),1);
+  assert.equal(await section.locator('source').count(),0);
   assert.equal(await page.locator('.tg-hero .tg-introfilm').count(),1);
   assert.equal(await page.locator('.tg-site .tg-introfilm').count(),1);
   const language=page.locator('.tg-header select');
@@ -43,18 +45,18 @@ try{
   if(profile.isMobile&&!arabic){
    await language.selectOption('ary');
    const localized=page.locator('.tg-fondu-player video');
-   assert.match(await localized.locator('source').first().getAttribute('src'),/presentation-trajet-mascotte-ary\.mp4\?/);
+   assert.equal(await localized.locator('source').count(),0);
    assert.equal(await localized.evaluate(v=>v.paused),true);
    assert(!requests.some(url=>url.includes('-ary.')),'Selecting Darija does not preload the video');
    assert.equal(await page.locator('html').getAttribute('lang'),'ary-MA','Le même choix change la page et la vidéo');
    await language.selectOption('fr');
-   assert.match(await localized.locator('source').first().getAttribute('src'),/presentation-trajet-mascotte\.mp4\?/);
+   assert.equal(await localized.locator('source').count(),0);
    assert.equal(await page.locator('html').getAttribute('lang'),'fr');
   }
   if(!profile.isMobile||arabic){
    await player.evaluate(v=>{v.currentTime=v.duration-.4;});
    await play.waitFor({state:'visible'});
-   assert(await player.evaluate(v=>v.ended&&!v.controls));
+   assert(await player.evaluate(v=>v.paused&&!v.controls&&v.readyState===0&&!v.querySelector("source")));
    assert(await play.evaluate(el=>document.activeElement===el));
    assert.equal(await section.locator('.tg-fondu-ambient img').isVisible(),true);
    await play.click();
@@ -63,5 +65,75 @@ try{
   if(process.env.CP_FILM_CAPTURE&&arabic)await section.screenshot({path:process.env.CP_FILM_CAPTURE+'/film-'+(profile.isMobile?'mobile-'+profile.viewport.width:'desktop')+'.png'});
   await context.close();
  }
- console.log('Présentation FR et darija : sélection du bon film, lecteur natif, chargement volontaire, audio et secours WebM vérifiés.');
+ // A normal arrival opts in once. A preference or blocked autoplay leaves the same manual entry.
+ const videos=/\/presentation-trajet-mascotte(?:-ary)?\.(mp4|webm)(?:\?|$)/;
+ const visual='.tg-fondu-player video';
+ for(const [profile,mode] of [[devices['Pixel 7'],'normal'],[{viewport:{width:1440,height:920},locale:'ar-MA'},'normal'],
+                             [{viewport:{width:1440,height:920}},'saveData'],[devices['Pixel 7'],'blocked'],
+                             [devices['Pixel 7'],'cancel'],[devices['Pixel 7'],'broken']]){
+  const context=await browser.newContext({...profile,serviceWorkers:'block'});
+  const page=await context.newPage();
+  const events=[];
+  page.on('request',req=>{if(videos.test(req.url()))events.push(req.url());});
+  if(mode==='saveData')await page.addInitScript(()=>Object.defineProperty(navigator,'connection',{
+   configurable:true,value:{saveData:true,addEventListener(){},removeEventListener(){}}
+  }));
+  if(mode==='blocked')await page.addInitScript(()=>{
+   const play=HTMLMediaElement.prototype.play;
+   HTMLMediaElement.prototype.play=function(){
+    if(!navigator.userActivation.isActive)return Promise.reject(new DOMException('Autoplay off','NotAllowedError'));
+    return play.call(this);
+   };
+  });
+  let releaseRoute;
+  const gate=new Promise(resolve=>{releaseRoute=resolve;});
+  if(mode==='cancel')await page.route(videos,async route=>{await gate;await route.continue().catch(()=>{});});
+  if(mode==='broken')await page.route(videos,route=>route.abort());
+  await page.goto(base,{waitUntil:'domcontentloaded'});
+  const player=page.locator(visual);
+  const french=profile.locale!=='ar-MA';
+  const play=page.getByRole('button',{name:french?'Lire la vidéo de présentation':'شغّل الفيديو التعريفي',exact:true});
+  const stop=page.getByRole('button',{name:french?'Arrêter la vidéo':'حبس الفيديو',exact:true});
+  if(mode==='normal'){
+   await page.waitForFunction(selector=>{const v=document.querySelector(selector);return v?.controls&&v.currentTime>.2;},visual);
+   assert.deepEqual(await player.evaluate(v=>[v.muted,v.playsInline,v.loop,document.activeElement===v]),[true,true,false,false]);
+   assert.equal((await player.evaluate(v=>v.currentSrc)).includes('-ary.'),!french);
+   const sound=page.getByRole('button',{name:french?'Activer le son':'شعّل الصوت',exact:true});
+   await sound.click();
+   assert.equal(await player.evaluate(v=>v.muted),false);
+   await player.evaluate(v=>v.pause());
+   await page.waitForTimeout(420);
+   assert(await player.evaluate(v=>v.paused&&v.controls),'Pause via commandes natives ne redémarre pas');
+   await stop.click();
+   await play.waitFor();
+   await page.waitForTimeout(250);
+   assert(await player.evaluate(v=>v.paused&&!v.controls&&v.readyState===0&&!v.querySelector("source")),'L’arrêt revient à l’aperçu sans redémarrage');
+   const fetched=events.length;
+   await page.locator('.tg-header select').selectOption(french?'ary':'fr');
+   await page.getByRole('button',{name:french?'شغّل الفيديو التعريفي':'Lire la vidéo de présentation',exact:true}).waitFor();
+   await page.waitForTimeout(200);
+   assert.equal(events.length,fetched,'Changer de langue ne lance pas un deuxième film');
+  }else if(mode==='cancel'){
+   await stop.waitFor();
+   await stop.click();
+   releaseRoute();
+   await play.waitFor();
+   await page.waitForTimeout(320);
+   assert(await player.evaluate(v=>v.paused&&v.readyState===0&&!v.querySelector("source")),'Annulation pendant le téléchargement');
+  }else if(mode==='broken'){
+   await play.waitFor();
+   await page.getByRole('link',{name:'Ouvrir le fichier vidéo',exact:true}).waitFor();
+   assert(await player.evaluate(v=>v.paused&&v.readyState===0&&!v.querySelector("source")));
+  }else{
+   await play.waitFor();
+   if(mode==='saveData')assert.equal(events.length,0);
+   assert.equal(await player.locator('source').count(),0);
+   await play.click();
+   await page.waitForFunction(selector=>{const v=document.querySelector(selector);return v.controls&&v.currentTime>.2;},visual);
+   assert.equal(await player.evaluate(v=>v.muted),false);
+  }
+  releaseRoute();
+  await context.close();
+ }
+ console.log('Présentation FR/darija : démarrage silencieux unique, opt-outs, retour au poster, annulation et secours WebM vérifiés.');
 }finally{await browser.close();}

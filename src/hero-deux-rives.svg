@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="880" viewBox="0 0 1440 880" fill="none">
+ <view id="compact" viewBox="0 385 1440 445"/>
+ <defs>
+  <linearGradient id="hills" x1="0" x2="0" y1="430" y2="710" gradientUnits="userSpaceOnUse"><stop stop-color="#685747"/><stop offset="1" stop-color="#685747" stop-opacity="0"/></linearGradient>
+  <linearGradient id="shore" x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#335b86"/><stop offset=".37" stop-color="#334c58"/><stop offset=".58" stop-color="#233c3c"/><stop offset="1" stop-color="#8f584f"/>
+  </linearGradient>
+  <linearGradient id="route" x1="80" y1="645" x2="1389" y2="515" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#5a90cc" stop-opacity="0"/><stop offset=".20" stop-color="#74a2d0" stop-opacity=".8"/>
+   <stop offset=".43" stop-color="#f2dcc2" stop-opacity=".7"/><stop offset=".68" stop-color="#da8e79" stop-opacity=".9"/>
+   <stop offset=".92" stop-color="#ecaf85" stop-opacity=".68"/><stop offset="1" stop-color="#2e8b72" stop-opacity=".1"/>
+  </linearGradient>
+  <linearGradient id="blue" x1="0" x2="0" y1="498" y2="827" gradientUnits="userSpaceOnUse"><stop stop-color="#234f71"/><stop offset="1" stop-color="#102d2c" stop-opacity="0"/></linearGradient>
+  <linearGradient id="red" x1="0" x2="0" y1="465" y2="818" gradientUnits="userSpaceOnUse"><stop stop-color="#7b4d48"/><stop offset=".66" stop-color="#34493c"/><stop offset="1" stop-color="#102d2c" stop-opacity="0"/></linearGradient>
+  <pattern id="star" width="52" height="52" patternUnits="userSpaceOnUse">
+   <path d="M26 3l6.5 16.5L49 26l-16.5 6.5L26 49l-6.5-16.5L3 26l16.5-6.5zM0 0l26 26L52 0M0 52l26-26 26 26" stroke="#dbaf79" stroke-width=".58" opacity=".29"/>
+  </pattern>
+  <radialGradient id="wash" cx="1186" cy="517" r="290" gradientUnits="userSpaceOnUse"><stop stop-color="#ce977d" stop-opacity=".15"/><stop offset="1" stop-color="#ce977d" stop-opacity="0"/></radialGradient>
+ </defs>
+ <!-- Two shores and the water between. The illustration is atmosphere, not a map. -->
+ <path d="M0 546Q118 493 216 538Q333 583 449 551T656 558Q796 592 965 534T1193 514Q1308 489 1440 461V818H0Z" fill="url(#shore)" opacity=".24"/>
+ <path d="M0 605c97-11 138-65 253-43 119 23 157 88 275 72s227-93 361-72 214 6 288-40c78-48 141-58 263-48v312H0z" fill="#204340" opacity=".35"/>
+ <circle cx="1186" cy="517" r="290" fill="url(#wash)"/>
+ <!-- French mansard roofs and a slender landmark, sketch rather than clip art. -->
+ <path d="M0 664v-41l28-28h14v-20h35v20h17l24 28v-25l27-23h10v-20h30v20h15l20 23v39h36v-14l26-26h63l19 26v-21l24-20h24l21 20v56l55 34H0z" fill="url(#blue)"/>
+ <g stroke="#86a8c0" stroke-linecap="round" stroke-width="1.25" opacity=".36">
+  <path d="M0 624h117m1-24h102m38 24h109m2-21h72M28 643v12m26-12v12m26-12v12m69-22v14m24-14v14m25-14v14m96 6v14m23-14v14m24-14v14m47-28v15m24-15v15"/>
+  <path d="M188 549q18-19 27-66l2-30 3 30c5 31 16 53 29 66m-51-14h42m-35-17h28m-46 32h64m-34-97v-13" opacity=".69"/>
+ </g>
+ <!-- Atlas hills and a row of riad arches, finished with a trace of tilework. -->
+ <path d="M913 601l103-101 32 19 76-61 58 47 21-15 80 37 157-117v293H915z" fill="url(#hills)" opacity=".33"/>
+ <path d="M1060 631v-49h20v-12h25v12h17v-49l26-34 25 34v30h22v-33h17v-10h18v10h25v-43h15v-22h14v22h15v43h23v-30h31v13h19v-48l18-16h28v200h-399Z" fill="url(#red)"/>
+ <g stroke="#d3a581" stroke-width="1.3" opacity=".48">
+  <path d="M1134 628v-31q0-12 11-22 11 10 11 22v31m109-4v-44q0-20 16-33 16 13 16 33v44m-108 4v-23q0-10 9-17 9 7 9 17v23m137-1v-37q0-16 13-27 13 11 13 27v37"/>
+  <path d="M1262 489h39m-42 45h43m-22-68v-15m-4 3h7"/>
+ </g>
+ <path d="M1230 315h210v293h-210z" fill="url(#star)" opacity=".32"/>
+ <!-- A single sweep across the water; no flags sit on top of the typography. -->
+ <path d="M-58 764C166 722 274 601 494 648s320 81 505-5 321-169 510-96" stroke="#86bbac" stroke-width="1.15" opacity=".18"/>
+ <path d="M-80 746C161 710 272 581 498 628s326 61 512-18 323-165 509-93" stroke="url(#route)" stroke-width="1.75" vector-effect="non-scaling-stroke"/>
+ <path d="M-55 753C164 716 270 592 495 640s326 67 513-16 323-168 506-94" stroke="url(#route)" stroke-width=".72" opacity=".60" vector-effect="non-scaling-stroke"/>
+ <path d="M-52 777C169 746 277 632 494 667s323 75 510-3 322-161 504-92" stroke="#e1af80" stroke-width=".75" opacity=".22"/>
+ <g fill="#f3ce9f"><circle cx="224" cy="662" r="5.1" opacity=".77"/><circle cx="696" cy="660" r="3.5" opacity=".72"/><circle cx="1188" cy="542" r="5.5" opacity=".78"/></g>
+</svg>

@@ -1,5 +1,10 @@
 // Moroccan Darija for authored UI labels only. Never translate application records.
 export const darija = Object.freeze({
+ "Registre interne": "سجل داخلي",
+ "Sans créer de colis": "بلا ما تسجّل كولي",
+ "Voir le relevé": "شوف اللائحة",
+ "Consulter et imprimer par semaine": "شوف وطبع لائحة السيمانة",
+ "Relevé de la semaine": "لائحة السيمانة",
  "Signaler un objet sans colis": "سجّل شي حاجة بلا كولي",
  "Sans colis": "بلا كولي",
  "(par défaut)": "(افتراضي)",

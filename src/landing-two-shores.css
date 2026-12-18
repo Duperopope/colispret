@@ -1,0 +1,66 @@
+/* A drawn shoreline under the hero, not a panel or a row of flags. */
+.tg-visual .tg-visual-hero::before{
+ inset:0;
+ background:url('./hero-deux-rives.svg') no-repeat center 61%/cover;
+ opacity:.7;
+ mask-image:linear-gradient(to bottom,transparent 1%,#000 38%,#000 89%,transparent 100%);
+}
+#root .tg-visual .tg-track-trigger{
+ background:transparent;
+ border:0;
+ border-block-end:1px solid #ecc18a65;
+ color:#f7e7c9;
+ border-radius:0;
+ padding-inline:0 .1rem;
+ gap:.62rem;
+ box-shadow:none;
+ min-height:44px;
+ font-size:clamp(.85rem,1.45vw,.98rem);
+ text-align:start;
+}
+#root .tg-visual .tg-track-trigger>svg{
+ box-sizing:content-box;
+ padding:5px;
+ border:1px solid #e9b67469;
+ border-radius:50%;
+ color:#f2c586;
+}
+#root .tg-visual .tg-track-trigger:focus-visible{
+ outline-offset:4px;
+ border-radius:4px;
+}
+@media(hover:hover){
+ #root .tg-visual .tg-track-trigger:hover{
+  background:transparent;color:#fff4d8;border-block-end-color:#e9b674;
+ }
+ #root .tg-visual .tg-track-trigger:hover>svg{background:#e8c08f21}
+}
+@media (max-width:760px){
+ .tg-visual .tg-visual-hero::before{
+  inset:clamp(160px,21dvh,235px) 0 auto;
+  height:clamp(128px,36vw,232px);
+  background-image:url('./hero-deux-rives.svg#compact');
+  background-size:112% 100%;
+  background-position:center top;
+  opacity:.92;
+  filter:brightness(1.28);
+  mask-image:linear-gradient(to bottom,transparent 0%,#000 14%,#000 80%,transparent 100%);
+ }
+}
+@media (min-width:761px) and (max-width:1200px) and (orientation:portrait){
+ .tg-visual .tg-visual-hero::before{background-size:120% auto;background-position:center 52%}
+}
+/* Avoid a giant empty player box when the inline film starts on portrait screens. */
+#root .tg-visual .tg-fondu-player.is-playing{background:transparent}
+#root .tg-visual .tg-fondu:has(.tg-fondu-player.is-playing) .tg-fondu-ambient{visibility:hidden}
+#root .tg-visual .tg-fondu-player.is-playing video{border-radius:8px}
+@media (max-width:760px), (min-width:761px) and (max-width:1200px) and (orientation:portrait) and (hover:none) and (any-pointer:coarse){
+ #root .tg-visual .tg-fondu-player.is-playing video{
+  inset:50% auto auto 50%;width:calc(100% - 24px);height:auto;max-height:100%;
+  aspect-ratio:16/9;transform:translate(-50%,-50%);border-radius:8px;background:transparent;
+ }
+ .tg-visual .tg-fondu-controls{
+  inset-inline-end:12px;
+  inset-block-start:max(5px,calc(50% - min(27vw,212px) - 48px));
+ }
+}

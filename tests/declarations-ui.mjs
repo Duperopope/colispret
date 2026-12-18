@@ -43,7 +43,11 @@ try{
  assert.equal(request.p_parcel_id,id);assert.equal(request.p_quantity,2);assert.equal(request.p_label,'Lampe <exemple>');
  await btn('Tous les colis').click();
  await btn('Registre des objets à signaler').click();
- await page.getByLabel('Bureau').waitFor();
+ await page.getByText('Test bureau',{exact:true}).waitFor();
+ assert.equal(await page.getByRole('combobox',{name:'Bureau'}).count(),0);
+ assert.equal(await page.getByLabel('Semaine du lundi').isVisible(),false);
+ assert.equal(calls.filter(x=>x.name==='cp_weekly_declarations').length,0);
+ if(process.env.TEAM_DIR)await page.screenshot({path:process.env.TEAM_DIR+'/registre-fr-actions.png'});
  await btn('Tutoriel vidéo : Objets à signaler').click();
  const tutorial=page.getByRole('dialog',{name:'Tutoriel vidéo : Objets à signaler'});
  assert.match(await tutorial.locator('video').getAttribute('src'),/guides\/v4\/declarations-fr\.mp4$/);
@@ -51,12 +55,16 @@ try{
  await page.waitForFunction(()=>document.querySelector('dialog video')?.currentTime>.15);
  await btn('Fermer').click();
  await tutorial.waitFor({state:'hidden'});
- await page.getByText('Signaler un objet sans colis',{exact:true}).click();
+ await page.getByRole('button',{name:/Signaler un objet Sans créer de colis/i}).click();
+ await page.getByRole('heading',{name:'Signaler un objet sans colis'}).waitFor();
+ if(process.env.TEAM_DIR)await page.screenshot({path:process.env.TEAM_DIR+'/registre-fr-saisie.png'});
  await page.getByLabel('Objet',{exact:true}).fill('Objet refusé');
  await btn('Ajouter au registre').click();
  await page.getByText('Objet ajouté au registre.').waitFor();
  assert.equal(calls.filter(x=>x.name==='cp_add_parcel_declaration').at(-1).args.p_parcel_id,null);
  await page.getByText('Fuseau horaire : Maroc (Casablanca)',{exact:true}).waitFor();
+ await page.getByRole('button',{name:/Voir le relevé Consulter et imprimer par semaine/i}).click();
+ assert.equal(calls.filter(x=>x.name==='cp_weekly_declarations').length,0);
  await page.getByLabel('Semaine du lundi').fill('2026-04-03');
  await btn('Semaine précédente').click();
  assert.equal(await page.getByLabel('Semaine du lundi').inputValue(),'2026-03-23');
@@ -67,6 +75,7 @@ try{
  assert.equal(await btn('Imprimer le relevé').count(),0);
  await btn('Charger les objets suivants').click();
  await btn('Imprimer le relevé').waitFor();
+ if(process.env.TEAM_DIR)await page.screenshot({path:process.env.TEAM_DIR+'/registre-fr-releve.png'});
  await page.evaluate(()=>{
   const original=document.body.append.bind(document.body);
   document.body.append=(...args)=>{
@@ -87,7 +96,10 @@ try{
  }
  assert.equal(calls.find(x=>x.name==='cp_weekly_declarations').args.p_site_id,site);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await page.setViewportSize({width:320,height:760});
  await btn('الدارجة المغربية').click();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ if(process.env.TEAM_DIR)await page.screenshot({path:process.env.TEAM_DIR+'/registre-darija-320.png'});
  await page.getByLabel('السيمانة من نهار الاثنين').waitFor();
  await btn('ڤيديو توضيحي : الحوايج اللي خاصك تبلّغ عليها').click();
  const localized=page.getByRole('dialog').locator('video');

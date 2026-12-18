@@ -23,6 +23,23 @@ const byFamily=paletteFamilies.map(([id,fr,ary,extras],row)=>[
 ]);
 // When showing all colors, offer every family from the first screen.
 export const cityPalette=byFamily[0].flatMap((_,index)=>byFamily.map(family=>family[index]));
+// Keep exact matches in their family; otherwise compare the current sRGB color
+// with all accessible samples using red-mean weighted RGB distance.
+export function nearestColorFamily(value){
+ const hex=customCityColor(String(value??''));
+ if(!hex)return paletteFamilies[0][0];
+ const exact=cityPalette.find(([color])=>color===hex);
+ if(exact)return exact[3];
+ const rgb=color=>[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));
+ const [r,g,b]=rgb(hex);
+ let nearest=paletteFamilies[0][0], best=Infinity;
+ for(const [color,,,family] of cityPalette){
+  const [sr,sg,sb]=rgb(color), redMean=(r+sr)/512;
+  const distance=(2+redMean)*(r-sr)**2+4*(g-sg)**2+(3-redMean)*(b-sb)**2;
+  if(distance<best){nearest=family;best=distance;}
+ }
+ return nearest;
+}
 export function customCityColor(value){
  const hex=value.trim().toLowerCase();
  return /^#?[0-9a-f]{6}$/.test(hex)?'#'+hex.replace(/^#/,''):null;

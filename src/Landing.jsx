@@ -3,12 +3,12 @@ import {ArrowLeftRight,ArrowRight,Check,Clock3,Search,X} from 'lucide-react';
 import {trackPublic} from './cloud';
 import {InstallAction} from './WebInstall';
 import {LandingPresentation} from './LandingPresentation';
-import {CountryFlag} from './CountryFlag';
 import {LanguageSwitch,usePublicLanguage} from './PublicLanguage';
 import {dateLocale} from './public-language.js';
 import './landing.css';
 import './landing-vitrine.css';
 import './landing-hero-promo.css';
+import './landing-two-shores.css';
 
 const base=import.meta.env.BASE_URL;
 function clean(value,max){return typeof value==='string'?value.trim().slice(0,max):'';}
@@ -105,7 +105,7 @@ export function Landing({installation,openTeam,goHome,teamAvailable=false}){
    <section className="tg-hero tg-visual-hero" aria-labelledby="tg-route-title">
     <div className="tg-inner tg-hero-grid">
      <div className="tg-intro">
-      <h1 id="tg-route-title" aria-label={t.route}><span className="tg-title-place"><CountryFlag country="FR"/>{t.france}</span><ArrowLeftRight className="tg-title-arrow" aria-hidden="true"/><span className="tg-title-place"><CountryFlag country="MA"/>{t.morocco}</span></h1>
+      <h1 id="tg-route-title" aria-label={t.route}><span className="tg-title-place">{t.france}</span><ArrowLeftRight className="tg-title-arrow" aria-hidden="true"/><span className="tg-title-place">{t.morocco}</span></h1>
       <p className="tg-hero-lead"><ParcelTrail/><span>{t.heroParcelLead}</span></p>
       <p className="tg-departure"><strong>{t.saturday}</strong></p>
       <button ref={trigger} className="tg-track-trigger" type="button" onClick={openTracking} aria-haspopup="dialog">{t.track}<ArrowRight size={15} aria-hidden="true"/></button>

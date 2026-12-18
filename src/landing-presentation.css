@@ -2,12 +2,11 @@
 .tg-fondu{position:relative;isolation:isolate;width:100%;aspect-ratio:16/9;min-width:0;background:#102d2c}
 .tg-fondu-ambient,.tg-fondu-player{position:absolute;inset:0;width:100%;height:100%}
 .tg-fondu-ambient{pointer-events:none}
-.tg-fondu-ambient :is(img,video),.tg-fondu-player video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
+.tg-fondu-ambient img,.tg-fondu-player video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
 .tg-fondu-player video{opacity:0;pointer-events:none;transition:opacity 170ms ease-out}
 .tg-fondu-player.is-playing video{opacity:1;pointer-events:auto;background:#102d2c}
 #root .tg-fondu .tg-fondu-play{position:absolute;inset:auto 12px 12px auto;width:48px;height:48px;display:grid;place-items:center;border:1px solid #fff9e591;border-radius:50%;background:#102725df;color:#fff4d8;box-shadow:0 0 0 3px #ffdca525,0 0 18px 4px #ffcf7950,0 3px 12px #0b221e65}
 @media(hover:hover){#root .tg-fondu .tg-fondu-play:hover{background:#102725;box-shadow:0 0 0 3px #ffdca536,0 0 20px 5px #ffcf7970,0 3px 12px #0b221e65}}
-#root .tg-fondu .tg-fondu-play[aria-busy=true]{cursor:progress;opacity:.72}
 #root .tg-site[dir=rtl] .tg-fondu .tg-fondu-play{inset:auto auto 12px 12px}
 #root .tg-fondu :is(button,a,video):focus-visible{outline:2px solid #ffda93;outline-offset:3px}
 .tg-fondu-player p{position:absolute;inset:auto 9px 9px 9px;margin:0;padding:7px 10px 49px;border-radius:8px;background:#102725ee;color:#fff4db;font-size:.81rem;pointer-events:none}
@@ -19,3 +18,8 @@
  #root .tg-site .tg-fondu .tg-fondu-play{width:var(--tg-wide-touch-tap);height:var(--tg-wide-touch-tap)}
 }
 @media(prefers-reduced-motion:reduce){.tg-fondu-player video{transition:none}}
+
+/* These shortcuts are additions to the native pause, progress and volume controls. */
+.tg-fondu-controls{position:absolute;inset-block-start:5px;inset-inline-end:5px;display:flex;gap:4px;padding:2px;max-width:calc(100% - 10px)}
+#root .tg-fondu .tg-fondu-controls button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;padding:0 7px;border:1px solid #fff9e591;border-radius:8px;background:#102725df;color:#fff4d8;font-size:.73rem;font-weight:650;white-space:nowrap}
+#root .tg-fondu .tg-fondu-controls button:hover{background:#102725}

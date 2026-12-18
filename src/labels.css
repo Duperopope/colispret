@@ -10,18 +10,67 @@
 .cp-city-settings form>fieldset>label{display:block;font-weight:650;margin-bottom:5px}
 .cp-city-edit{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-block:12px}
 .cp-open-city-palette{gap:.45rem}
-.cp-city-palette{display:grid;gap:14px}
-.cp-city-family{display:grid;grid-template-columns:1fr;gap:5px;font-weight:650}
-.cp-city-family select{width:100%;min-height:44px}
-.cp-city-palette-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:7px;max-height:min(37dvh,320px);overflow-y:auto;overscroll-behavior:contain;padding:4px;scrollbar-gutter:stable}
-#root .cp-city-palette-grid button{display:grid;place-items:center;min-height:44px;min-width:44px;border:1px solid #142b3660;border-radius:8px;padding:0;cursor:pointer}
-#root .cp-city-palette-grid button:focus-visible,#root .cp-city-palette-grid button[aria-pressed=true]{outline:2px solid #263d38;outline-offset:2px}
-.cp-city-custom label{display:block;font-weight:650;margin-bottom:5px}
+/* A single sheet: seven family beads, only one compact set of shades. */
+#root .cp-city-palette{display:grid;gap:12px;padding:12px clamp(12px,4vw,25px) 16px}
+.cp-city-families{
+ display:grid;grid-template-columns:repeat(7,minmax(44px,1fr));gap:2px;
+ border:1px solid #dce8df;border-radius:12px;background:#f2f7f3;padding:2px;min-width:0;
+}
+#root .cp-city-families button{
+ display:grid;place-items:center;min-height:44px;min-width:0;border:0;border-radius:8px;
+ padding:0;background:transparent;cursor:pointer;
+}
+.cp-city-families button>span{
+ display:block;width:25px;height:25px;border:1px solid #233d3752;border-radius:100%;
+ background:var(--family-color);
+}
+#root .cp-city-families button[aria-selected=true]{background:#e2eee7}
+.cp-city-families button[aria-selected=true]>span{outline:2px solid #184c40;outline-offset:3px}
+#root .cp-city-families button:focus-visible,#root .cp-city-palette-grid button:focus-visible{
+ outline:2px solid #143d34;outline-offset:-2px;
+}
+.cp-city-shades{display:grid;gap:7px;min-width:0}
+.cp-city-palette-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:27px}
+.cp-city-palette-head strong{font-size:.92em;line-height:1.28;overflow-wrap:anywhere}
+.cp-city-current{
+ border:1px solid #172e355c;border-radius:5px;font:650 .75rem/1.2 ui-monospace,monospace;
+ padding:4px 7px;white-space:nowrap;flex:none;
+}
+.cp-city-palette-grid{
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;
+ min-width:0;
+}
+#root .cp-city-palette-grid button{
+ display:grid;place-items:center;min-height:44px;min-width:0;
+ border:0;border-radius:8px;background:transparent;padding:3px;cursor:pointer;
+}
+.cp-city-palette-grid button>span{
+ display:grid;place-items:center;width:100%;height:100%;min-height:36px;border-radius:7px;
+ border:1px solid #172e355c;background:var(--swatch);color:inherit;
+}
+.cp-city-palette-grid button[aria-pressed=true]>span{outline:2px solid #184c40;outline-offset:1px}
+.cp-city-custom{border-top:1px solid #dce8df}
+.cp-city-custom>summary{
+ display:flex;align-items:center;justify-content:space-between;gap:7px;list-style:none;
+ min-height:44px;padding-inline:3px;font-size:.88em;font-weight:650;cursor:pointer;
+}
+.cp-city-custom>summary::-webkit-details-marker{display:none}
+.cp-city-custom[open]>summary svg{transform:rotate(180deg)}
 .cp-city-custom-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#root .cp-city-custom-row input{width:7.5rem;font-family:monospace}
-.cp-city-custom-row .cp-city-dot{width:26px;height:26px}
-@media(min-width:385px){.cp-city-palette-grid{grid-template-columns:repeat(6,minmax(44px,1fr))}}
-@media(min-width:560px){.cp-city-family{grid-template-columns:auto minmax(0,1fr);align-items:center}.cp-city-palette-grid{grid-template-columns:repeat(9,minmax(44px,1fr))}}
+#root .cp-city-custom-row input{width:min(7.5rem,100%);min-height:44px;font-family:monospace}
+.cp-city-custom-row .cp-city-dot{width:24px;height:24px}
+@media(min-width:560px){
+ .cp-city-palette-grid{grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}
+}
+@media(max-width:355px){
+ .cp-city-families{grid-template-columns:repeat(8,minmax(0,1fr))}
+ #root .cp-city-families button{grid-column:span 2}
+ #root .cp-city-families button:nth-child(5){grid-column:2/span 2}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .cp-city-palette-grid button>span,.cp-city-families button>span{transition:transform 130ms ease}
+ .cp-city-palette-grid button:hover>span,.cp-city-families button:hover>span{transform:scale(.91)}
+}
 .cp-city-swatch{display:inline-block;max-width:100%;padding:6px 10px;border:1px solid #444;border-radius:4px;overflow-wrap:anywhere}
 .cp-city-list{margin-top:12px}
 .cp-city-list ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:6px;list-style:none;padding:0}

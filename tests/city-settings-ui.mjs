@@ -7,7 +7,7 @@ try{
  await server.listen();
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
  const base='http://127.0.0.1:'+server.httpServer.address().port+'/colispret/';
- for(const profile of [{...devices['Pixel 7'],viewport:{width:320,height:780}},{viewport:{width:1440,height:900}}]){
+ for(const profile of [{...devices['Pixel 7'],viewport:{width:320,height:560}},{viewport:{width:1440,height:900}}]){
  const page=await browser.newPage({...profile,locale:'fr-FR'});
  page.setDefaultTimeout(7500);
  await page.goto(base+'tests/fixtures/city-settings.html');
@@ -21,14 +21,31 @@ try{
  const save=page.getByRole('button',{name:'Enregistrer la couleur'});
  const preview=page.locator('.cp-city-swatch');
  await open.click();
- assert.equal(await dialog.locator('[data-city-color]').count(),126);
- if(process.env.TEAM_DIR)await page.screenshot({path:process.env.TEAM_DIR+'/palette-'+profile.viewport.width+'.png',scale:'css'});
- assert.equal(await color.inputValue(),'#abcd12');
  const group=dialog.getByRole('group',{name:'Palette de couleurs'});
- assert(await group.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'La palette ne défile pas sur les côtés');
- const filter=dialog.getByRole('combobox',{name:'Famille de couleurs'});
- await filter.selectOption('bleus');
+ const families=dialog.getByRole('tablist',{name:'Famille de couleurs'});
+ const blue=families.getByRole('tab',{name:'Bleus et turquoises',exact:true});
+ const custom=dialog.locator('.cp-city-custom summary');
+ const options=families.getByRole('tab');
+ const found=new Set();
+ assert.equal(await options.count(),7);
  assert.equal(await dialog.locator('[data-city-color]').count(),18);
+ assert.equal(await dialog.locator('.cp-city-current').innerText(),'#abcd12');
+ assert(await group.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1),'La grille ne défile pas');
+ assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1),'Tout rentrer dans le dialogue même sur petit écran');
+ for(const tab of await options.all()){
+  const bounds=await tab.boundingBox(); assert(bounds&&bounds.width>=44&&bounds.height>=44);
+  await tab.click();
+  const colors=await dialog.locator('[data-city-color]').evaluateAll(items=>items.map(x=>x.dataset.cityColor));
+  assert.equal(colors.length,18);
+  for(const entry of colors)found.add(entry);
+ }
+ assert.equal(found.size,126,'On conserve les 126 couleurs réparties par famille');
+ await blue.focus();
+ await page.keyboard.press('ArrowLeft');
+ assert.equal(await families.getByRole('tab',{name:'Verts',exact:true}).getAttribute('aria-selected'),'true');
+ await page.keyboard.press('ArrowRight');
+ assert.equal(await blue.getAttribute('aria-selected'),'true');
+ if(process.env.TEAM_DIR)await page.screenshot({path:process.env.TEAM_DIR+'/palette-'+profile.viewport.width+'.png',scale:'css'});
  await dialog.getByRole('button',{name:'Bleus et turquoises 5 #1f80bf'}).waitFor();
  const tile=dialog.getByRole('button',{name:'Bleu royal #326cec'});
  const box=await tile.boundingBox();
@@ -38,12 +55,15 @@ try{
  assert(await open.evaluate(el=>document.activeElement===el));
  assert.deepEqual(await page.evaluate(()=>window.patches),[]);
  await open.click();
- await filter.selectOption('bleus');
+ await blue.click();
  await tile.click();
  assert.equal(await preview.evaluate(el=>el.style.backgroundColor),'rgb(50, 108, 236)');
  assert.deepEqual(await page.evaluate(()=>window.patches),[]);
  await open.click();
+ assert.equal(await blue.getAttribute('aria-selected'),'true');
  assert.equal(await tile.getAttribute('aria-pressed'),'true');
+ await custom.click();
+ assert.equal(await color.inputValue(),'#326cec');
  await color.fill('faulT!');
  assert.equal(await use.isEnabled(),false);
  await color.fill('0000FF');
@@ -56,6 +76,7 @@ try{
  await page.getByRole('status').getByText('Couleur automatique rétablie pour Fès.').waitFor();
  await city.fill('Al Hoceïma');
  await open.click();
+ await custom.click();
  await color.fill('#ff00bb');
  await use.click();
  await save.click();
