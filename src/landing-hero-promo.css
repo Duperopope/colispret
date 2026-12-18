@@ -1,4 +1,35 @@
-/* Only the editorial hero changes: the fused film and tracking stay independent. */
+/* Reflected flag colors, not blocks: blue/ivory and red/green meet in the
+   existing Tata Golden night palette. The movie and its controls stay intact. */
+.tg-visual .tg-visual-hero{
+ background:
+  radial-gradient(ellipse at 2% 28%, #4268ab49 0%, #33558228 30%, transparent 58%),
+  radial-gradient(ellipse at 42% 46%, #f6e8cb14 0%, transparent 43%),
+  radial-gradient(ellipse at 94% 70%, #a6384b49 0%, #8a344728 28%, transparent 55%),
+  radial-gradient(ellipse at 100% 100%, #2d7a544d 0%, transparent 49%),
+  #102d2c;
+}
+#root .tg-visual .tg-hero .tg-fondu{background:transparent}
+@media(min-width:761px){
+ .tg-visual .tg-fondu-ambient{
+  mask-image:
+   linear-gradient(to right,transparent 0%,#000 10%,#000 90%,transparent 100%),
+   linear-gradient(to bottom,transparent 0%,#000 20%,#000 86%,transparent 100%);
+  mask-composite:intersect;
+ }
+}
+@media(max-width:760px){
+ .tg-visual .tg-visual-hero{
+  background:
+   radial-gradient(ellipse at 0% 26%,#4369ab55 0%,#34588b28 34%,transparent 65%),
+   radial-gradient(ellipse at 41% 32%,#f6e8cb16,transparent 47%),
+   radial-gradient(ellipse at 100% 29%,#aa435a63 0%,#83324c35 28%,transparent 56%),
+   radial-gradient(ellipse at 86% 100%,#378e5d60 0%,transparent 58%),
+   #102d2c;
+ }
+ .tg-visual .tg-fondu-ambient{
+  mask-image:linear-gradient(to bottom,transparent 0%,#000 21%,#000 84%,transparent 100%);
+ }
+}
 .tg-visual .tg-intro{
  position:relative;
  isolation:isolate;
@@ -46,7 +77,20 @@
  background:#f5ca7a;
 }
 #root .tg-visual .tg-track-trigger{
- border-color:#eed6a572;
+ width:fit-content;max-width:100%;min-height:44px;
+ padding-inline:clamp(.65rem,2.4vw,.95rem);border-radius:999px;
+ gap:.62rem;font-weight:650;
+ color:#fff2d6;background:#123734b8;border-color:#f5d39952;
+ box-shadow:inset 0 1px 0 #f7e6be15;
+}
+#root .tg-visual .tg-track-trigger>svg{color:#f4c778;flex:none}
+#root .tg-visual .tg-track-trigger:focus-visible{
+ outline:2px solid #ffdc97;outline-offset:3px;
+}
+@media(hover:hover){
+ #root .tg-visual .tg-track-trigger:hover{
+  color:#fff9e8;background:#1a4542;border-color:#f7d99a91;
+ }
 }
 @media(max-width:760px){
  .tg-visual .tg-intro::before{inset:-1.1rem -.45rem -1rem}
