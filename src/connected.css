@@ -79,3 +79,33 @@
  .tg-team .cp-team-action-header p{font-size:.9rem}
  .tg-team .cp-parcel-row{padding-inline:.75rem}
 }
+
+/* Management: reveal secondary help on demand, keep edits and approvals explicit. */
+[data-team-admin] .cp-admin-intro{justify-content:flex-start;flex-wrap:nowrap}
+[data-team-admin] .cp-admin-intro h2{margin:0;min-width:0}
+#root [data-team-admin] .cp-admin-intro>.cp-gest-icon,
+#root [data-team-admin] .cp-account-actions>.cp-gest-icon{
+ display:inline-grid;place-items:center;min-height:44px;min-width:44px;width:44px;padding:0;flex:0 0 44px
+}
+#root [data-team-admin] .cp-admin-intro>.cp-gest-icon{margin:0}
+[dir=rtl] [data-team-admin] .cp-admin-intro svg{transform:scaleX(-1)}
+[data-team-admin] .cp-admin-nav{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-inline:contain;padding:2px 3px 8px}
+#root [data-team-admin] .cp-admin-nav .btn{
+ flex:0 0 auto;min-height:44px;white-space:nowrap;scroll-snap-align:start;gap:6px
+}
+[data-team-admin] .cp-admin-nav svg{flex:none}
+[data-team-admin] .cp-admin-shortcuts{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
+[data-team-admin] .cp-gest-action{gap:.5rem;min-height:44px}
+[data-team-admin] .cp-gest-help summary{display:list-item;padding-block:10px;min-height:44px;cursor:pointer}
+[data-team-admin] .cp-gest-help p{margin-block:0 .45rem}
+@media(max-width:540px){
+ #root [data-team-admin] .cp-account-record>.cp-account-actions:has(>.cp-gest-icon){display:flex;flex-wrap:wrap}
+}
+#root .cp-op-icon{
+ display:inline-grid;place-items:center;min-height:44px;min-width:44px;width:44px;padding:0;flex:0 0 44px
+}
+.cp-op-heading{align-items:center;gap:8px;flex-wrap:wrap}
+.cp-op-heading h2{flex:1;margin:0}
+.cp-op-chevron{flex:none;color:#466d65}
+[dir=rtl] :is(.cp-op-chevron,.cp-op-back){transform:scaleX(-1)}
+.cp-op-disclosure>summary{display:list-item;cursor:pointer;min-height:44px;padding-block:10px}

@@ -56,7 +56,7 @@ try{
  assert(await edit.getByRole('radio',{name:'Employé à l’arrivée'}).isVisible());
  const actions=p.locator('.cp-account-record .cp-account-actions').first();
  const actionBox=await actions.boundingBox(), editButton=await actions.getByRole('button',{name:'Modifier l’affectation'}).boundingBox();
- assert(editButton.width>=actionBox.width-2&&editButton.height>=44);
+ assert(editButton.width>=44&&editButton.height>=44&&editButton.width<=actionBox.width);
 
  assert.equal(await edit.getByLabel('Nom',{exact:true}).inputValue(),'El Exemple');
  await edit.getByLabel('Prénom',{exact:true}).fill('Amir');await btn('Enregistrer').click();

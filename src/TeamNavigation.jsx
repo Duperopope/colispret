@@ -44,13 +44,14 @@ export function TeamNavigation({actor,admin,elevated,panel,busy,onPanel,onScan,o
       {onAccount&&<button type="button" className="cp-account-link" aria-label={tx('Mon compte d’équipe')} title={tx('Mon compte d’équipe')} aria-pressed={panel==='my-access'} disabled={busy} onClick={onAccount}>
        <UserRound aria-hidden size={18}/><span>{tx('Mon compte')}</span>
       </button>}
+      <button type="button" className="cp-explicit-logout" aria-label={tx("Se déconnecter")} title={tx("Se déconnecter")} disabled={busy} onClick={onSignOut}><LogOut aria-hidden size={18}/><span>{tx("Se déconnecter")}</span></button>
     </div>
     <div role="navigation" aria-label={tx("Espace équipe")} className={'cp-work-links count-'+actions.length}>
       {actions.map(({key,label,name,icon:Icon,action})=>
         <button key={key??'parcels'} type="button" aria-label={tx(name)} title={tx(name || titles[key] || label)}
           disabled={busy} aria-current={(key==='offices'?configuring:panel===key)?'page':undefined}
           onClick={action || (()=>onPanel(key))}>
-          <Icon aria-hidden size={19}/>{tx(label)}
+          <Icon aria-hidden size={20}/><span className="cp-work-link-label">{tx(label)}</span>
         </button>
       )}
     </div>
@@ -58,8 +59,6 @@ export function TeamNavigation({actor,admin,elevated,panel,busy,onPanel,onScan,o
       {settings.map(key=><button type="button" key={key} disabled={busy} aria-pressed={key===panel}
         onClick={()=>onPanel(key)}>{tx(titles[key])}</button>)}
     </div>}
-    <div className="cp-work-account-actions">
-     <button type="button" className="cp-explicit-logout" disabled={busy} onClick={onSignOut}><LogOut aria-hidden size={16}/>{tx("Se déconnecter")}</button>
-    </div>
+
   </div>;
 }

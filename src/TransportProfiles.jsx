@@ -1,3 +1,4 @@
+import {ChevronRight,Pencil,Plus} from 'lucide-react';
 import {useTeamText} from './TeamLanguage';
 import {useEffect,useRef,useState} from 'react';
 import {cloudRPC} from './cloud.js';
@@ -82,10 +83,10 @@ export function TransportProfiles({canEdit=false,originSiteId,onManageAccounts,o
  return <section className="cp-fleet" aria-label={tx("Fiches transporteurs")}>
   <div className="cp-fleet-head">
    <div><h2 ref={heading} tabIndex={-1}>{tx(title)}</h2>
-    {mode&&profile?<p>{fullName(profile)}</p>:profile?<p>{[profile.company,profile.phone].filter(Boolean).join(' · ')}</p>:<p>{tx("La fiche décrit le transporteur et ses véhicules. Elle ne crée aucun accès à l’application.")}</p>}
+    {mode&&profile?<p>{fullName(profile)}</p>:profile&&(profile.company||profile.phone)?<p>{[profile.company,profile.phone].filter(Boolean).join(' · ')}</p>:null}
    </div>
    {!mode&&profile&&<button type="button" className="btn secondary" onClick={()=>show()}>{tx("Tous les transporteurs")}</button>}
-   {canEdit&&data&&!mode&&!profile&&<button type="button" className="btn primary" onClick={()=>show('','profile')}>{tx("Créer une fiche transporteur")}</button>}
+   {canEdit&&data&&!mode&&!profile&&<button type="button" className="btn primary" onClick={()=>show('','profile')}><Plus size={18} aria-hidden="true"/>{tx("Créer une fiche transporteur")}</button>}
   </div>
   {canEdit&&site&&sites&&(!mode&&!profile&&sites.length>1&&!returnToParcel?
    <label className="field">{tx("Bureau de départ")}<select value={site} onChange={e=>{show();search('');setSite(e.target.value);reload();}}>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>:
@@ -123,9 +124,9 @@ export function TransportProfiles({canEdit=false,originSiteId,onManageAccounts,o
      {!vehicleList(profile).length&&<p>{tx("Aucun véhicule enregistré.")}</p>}
      {vehicleList(profile).map(v=><div key={v.id} className="cp-fleet-line">
       <div><strong className="cp-fleet-plate">{v.identifier}</strong>{v.label&&<small>{v.label}</small>}</div>
-      {canEdit&&<button type="button" className="btn secondary" aria-label={'Modifier le véhicule '+v.identifier} onClick={()=>show(selected,'vehicle',v)}>{tx("Modifier")}</button>}
+      {canEdit&&<button type="button" className="btn secondary cp-op-icon" aria-label={tx("Modifier le véhicule")+' '+v.identifier} title={tx("Modifier le véhicule")} onClick={()=>show(selected,'vehicle',v)}><Pencil size={18} aria-hidden="true"/></button>}
      </div>)}
-     {canEdit&&<button type="button" className="btn primary" onClick={()=>show(selected,'vehicle')}>{tx("Ajouter un véhicule")}</button>}
+     {canEdit&&<button type="button" className="btn primary" onClick={()=>show(selected,'vehicle')}><Plus size={18} aria-hidden="true"/>{tx("Ajouter un véhicule")}</button>}
     </div>
     {canEdit&&<div className="cp-fleet-card">
      <h3>{tx("Compte de connexion")}</h3>
@@ -133,15 +134,16 @@ export function TransportProfiles({canEdit=false,originSiteId,onManageAccounts,o
      {(available.length>0||profile.carrier_user_id)&&<button type="button" className="btn secondary" onClick={()=>show(selected,'account')}>{profile.carrier_user_id?tx("Gérer le lien"):tx("Lier un compte existant")}</button>}
      {onManageAccounts&&<button type="button" className="btn text" onClick={()=>onManageAccounts(site)}>{tx("Gérer les comptes conducteurs")}</button>}
     </div>}
-    {canEdit&&<button type="button" className="btn secondary" onClick={()=>show(selected,'profile')}>{tx("Modifier les coordonnées")}</button>}
+    {canEdit&&<button type="button" className="btn secondary" onClick={()=>show(selected,'profile')}><Pencil size={18} aria-hidden="true"/>{tx("Modifier les coordonnées")}</button>}
    </div>:profiles.length?<div className="cp-fleet-list">
     <label className="field">{tx("Rechercher un transporteur")}<input type="search" value={query} placeholder={canEdit?tx("Nom, téléphone, véhicule…"):tx("Nom, entreprise, véhicule…")} onChange={e=>search(e.target.value)}/></label>
     {!filtered.length&&<p>{tx("Aucune fiche ne correspond à la recherche.")}</p>}
     {filtered.map(p=><button type="button" className="cp-fleet-item" key={p.id} onClick={()=>show(p.id)}>
-     <span><strong>{fullName(p)}</strong><small>{[p.company,p.phone].filter(Boolean).join(' · ')}</small>
-      <small>{vehicleList(p).map(v=>v.identifier).join(' · ')||tx("Aucun véhicule")}</small></span><span aria-hidden="true">›</span>
+     <span dir="auto"><strong>{fullName(p)}</strong>{(p.company||p.phone)&&<small>{[p.company,p.phone].filter(Boolean).join(' · ')}</small>}
+      <small>{vehicleList(p).map(v=>v.identifier).join(' · ')||tx("Aucun véhicule")}</small></span><ChevronRight size={18} aria-hidden="true" className="cp-op-chevron"/>
     </button>)}
    </div>:<p>{canEdit?tx("Aucune fiche dans ce bureau. Créez la première, puis ajoutez un véhicule."):tx("Aucune fiche dans ce bureau. Un administrateur peut en créer une.")}</p>}
+  {!mode&&!profile&&<details className="cp-op-disclosure"><summary>{tx("Fiche et compte")}</summary><p>{tx("La fiche décrit le transporteur et ses véhicules. Elle ne crée aucun accès à l’application.")}</p></details>}
   {!mode&&onClose&&<div className="cp-fleet-actions"><button type="button" className="btn secondary" onClick={onClose}>{returnToExisting?tx("Retour au colis"):returnToParcel?tx("Retour au nouveau colis"):tx("Fermer")}</button></div>}
  </section>;
 }

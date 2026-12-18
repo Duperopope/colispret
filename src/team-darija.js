@@ -572,6 +572,7 @@ export const darija = Object.freeze({
  "La personne garde son compte actuel et ouvre « J’ai un code d’invitation » depuis Mon compte.": "الشخص كيبقى بنفس الحساب. من « الحساب ديالي » يفتح « عندي كود الدعوة ».",
  "Comptes et invitations": "الحسابات والدعوات",
  "Gérer les bureaux": "سيّر المكاتب",
+ "Comment activer un accès ?": "كيفاش تفعّل الولوج؟",
  "Ajouter un compte": "زيد حساب",
  "Créer un accès utilisateur": "عطِ الولوج لمستخدم",
  "Fonction opérationnelle": "الدور فالخدمة",
@@ -597,5 +598,7 @@ export const darija = Object.freeze({
  "Ce bureau n’est plus disponible. Actualisez la liste.": "هاد المكتب ما بقاش متاح. حدّث اللائحة.",
  "Le bureau est en cours de modification. Réessayez.": "هاد المكتب كيتبدّل دابا. عاود جرّب.",
  "La gestion du retrait des bureaux n’est pas encore disponible.": "تحييد المكاتب باقي ما متاحش.",
- "Le changement du bureau n’a pas été confirmé.": "التبديل ديال المكتب ما تأكّدش."
+ "Le changement du bureau n’a pas été confirmé.": "التبديل ديال المكتب ما تأكّدش.",
+ "À propos du carnet": "على دفتر الزبناء",
+ "Fiche et compte": "البطاقة والحساب"
 });

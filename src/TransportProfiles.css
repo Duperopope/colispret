@@ -9,7 +9,7 @@
 .cp-fleet-grid,.cp-fleet-card,.cp-fleet-list{display:grid;gap:1rem;min-width:0;align-content:start}
 .cp-fleet-card{padding:clamp(.85rem,3cqi,1.35rem);border:1px solid var(--line);border-radius:.95rem;background:#fff;grid-template-columns:minmax(0,1fr)}
 .cp-fleet-list{gap:.55rem}
-.cp-fleet-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.7rem;background:white;text-align:left;padding:.95rem 1rem;border:1px solid var(--line);border-radius:.85rem}
+.cp-fleet-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.7rem;background:white;text-align:start;padding:.8rem .7rem;border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:44px}
 .cp-fleet-item:hover{background:#f1f8f6;border-color:#78a29c}
 .cp-fleet-item strong,.cp-fleet-item small{display:block}
 .cp-fleet-item>span:last-child{font-size:1.5rem;color:var(--accent)}

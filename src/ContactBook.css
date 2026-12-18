@@ -1,8 +1,8 @@
 .cp-contact-picker{display:grid;gap:.45rem}
-.cp-contact-search>.field{flex:1;min-width:12rem}
-.cp-contact-search{align-items:flex-end}
+.cp-contact-search>.field{min-width:0}
+.cp-contact-search{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end}
 .cp-contact-results{display:grid;gap:.5rem;list-style:none;padding:0;margin:0}
-.cp-contact-results>li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.65rem;border:1px solid currentColor;border-radius:.5rem}
+.cp-contact-results>li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.6rem 0;border-bottom:1px solid #dce5de}
 .cp-contact-results>li>div{min-width:0;overflow-wrap:anywhere}
 .cp-client-name{grid-column:1/-1;min-width:0;overflow-wrap:anywhere}
 .cp-name-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:.65rem}

@@ -1,6 +1,7 @@
 import {useTeamText} from './TeamLanguage';
 import {useEffect,useState} from 'react';
 import {cloudRPC} from './cloud.js';
+import {Archive,ArchiveRestore,ArrowLeft,ArrowLeftRight,Building2,LayoutGrid,Pencil,ShieldCheck,Truck,UserPlus,UserX,Users} from 'lucide-react';
 
 const teamLink='https://duperopope.github.io/colispret/#equipe';
 const roles={agency:'Employé au départ',carrier:'Conducteur (compte de scan)',depot:'Employé à l’arrivée'};
@@ -20,6 +21,13 @@ const siteBlockers={
  CP_SITE_RETRY:'Le bureau est en cours de modification. Réessayez.',
 };
 const siteError=e=>siteBlockers[e?.reason]??(e?.code==='PGRST202'?'La gestion du retrait des bureaux n’est pas encore disponible.':teamError(e));
+
+const officeTabs={overview:LayoutGrid,sites:Building2,carrier:Truck,people:Users,security:ShieldCheck};
+function ActionIcon({icon:Icon,label,children,...props}){
+ return <button type="button" className={children?'btn secondary cp-gest-action':'btn secondary cp-gest-icon'} aria-label={label} title={label} {...props}>
+  <Icon size={18} aria-hidden="true"/>{children&&<span>{children}</span>}
+ </button>;
+}
 
 function AccountName({value={},onChange}){
  const tx=useTeamText();
@@ -220,16 +228,21 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
  }
  return <section className="flow" data-team-admin aria-label={tx("Administration de l’équipe")}>
   <div className="cp-admin-intro">
-   <div><h2>{tx(({sites:'Bureaux',carrier:'Comptes conducteurs',people:'Comptes et invitations',security:'Droits administrateur',overview:'Administration'})[view])}</h2>
-    <p>{tx("Préparez vos bureaux et les accès de l’équipe.")}</p></div>
-   <button className="btn secondary" onClick={onClose} disabled={busy}>{initialView==='carrier'?tx("Retour au transport"):initialView?tx("Retour au nouveau colis"):tx("Retour aux colis")}</button>
+   <ActionIcon icon={ArrowLeft} label={tx(initialView==='carrier'?"Retour au transport":initialView?"Retour au nouveau colis":"Retour aux colis")} onClick={onClose} disabled={busy}/>
+   <h2>{tx(({sites:'Bureaux',carrier:'Comptes conducteurs',people:'Comptes et invitations',security:'Droits administrateur',overview:'Administration'})[view])}</h2>
   </div>
   {busy&&<p role="status">{tx("Communication avec le serveur…")}</p>}
   {notice&&<p role="status">{tx(notice)}</p>}
   {error&&<p role="alert">{tx(error)}</p>}
   {allowed&&team&&<>
    <div className="cp-admin-nav" role="group" aria-label={tx("Sections d’administration")}>
-     {Object.entries({overview:'Vue d’ensemble',sites:'Bureaux',carrier:'Comptes conducteurs',people:'Équipe',...(technical?{security:'Droits admin'}:{})}).map(([id,label])=><button type="button" className="btn secondary" aria-pressed={view===id} key={id} onClick={()=>choose(id)}>{tx(label)}</button>)}
+     {Object.entries({overview:'Vue d’ensemble',sites:'Bureaux',carrier:'Comptes conducteurs',people:'Équipe',...(technical?{security:'Droits admin'}:{})}).map(([id,label])=>{
+      const Icon=officeTabs[id];
+      return <button type="button" className="btn secondary" aria-pressed={view===id} key={id} disabled={busy}
+       onClick={event=>{event.currentTarget.scrollIntoView({block:'nearest',inline:'nearest'});choose(id);}}>
+        <Icon size={17} aria-hidden="true"/><span>{tx(label)}</span>
+      </button>;
+     })}
    </div>
    {secret&&<div className="cp-setup flow" role="status">
     {secret.staff?<>
@@ -248,10 +261,9 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
     </details>
     <button className="btn secondary" type="button" onClick={()=>setSecret(null)}>{secret.staff?tx("Fermer"):tx("Masquer le code")}</button>
    </div>}
-   {view==='overview'&&<div className="cp-admin-home">
-    <button type="button" className="cp-admin-tile" onClick={()=>choose('sites')}><strong>{tx("Bureaux")}</strong><span>{tx("Créer et consulter les points de départ et d’arrivée.")}</span></button>
-    <button type="button" className="cp-admin-tile" onClick={()=>choose('carrier')}><strong>{tx("Comptes conducteurs")}</strong><span>{tx("Donner l’accès au scan à un conducteur. Les fiches et les véhicules se gèrent dans Transport.")}</span></button>
-    <button type="button" className="cp-admin-tile" onClick={()=>choose('people')}><strong>{tx("Équipe")}</strong><span>{tx("Donner des accès aux employés et gérer les invitations.")}</span></button>
+   {view==='overview'&&<div className="cp-admin-home cp-admin-shortcuts">
+    <ActionIcon icon={Building2} label={tx("Ajouter un bureau")} onClick={()=>choose('sites')}>{tx("Ajouter un bureau")}</ActionIcon>
+    <ActionIcon icon={UserPlus} label={tx("Ajouter un compte")} onClick={()=>choose('people')}>{tx("Ajouter un compte")}</ActionIcon>
    </div>}
    {view==='sites'&&<>
    <form className="flow" onSubmit={addSite}>
@@ -260,15 +272,15 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
     <label className="field"><span>{tx("Type de bureau")}</span><select value={siteKind} onChange={e=>setSiteKind(e.target.value)}>
       <option value="agency">{tx("Départ")}</option><option value="depot">{tx("Arrivée")}</option><option value="both">{tx("Départ et arrivée")}</option>
     </select></label>
-    <button className="btn secondary" disabled={busy||!siteLabel.trim()}>{tx("Ajouter le bureau")}</button>
+    <button className="btn primary cp-gest-action" disabled={busy||!siteLabel.trim()}><Building2 size={18} aria-hidden="true"/>{tx("Ajouter le bureau")}</button>
    </form>
    <h3>{tx("Bureaux actifs")}</h3>
    {!sites.some(s=>s.active)?<p>{tx("Aucun bureau actif.")}</p>:<ul className="records">
     {sites.filter(s=>s.active).map(s=><li className="record cp-account-record" key={s.id}>
      <span><strong>{s.name}</strong> · {tx(kinds[s.kind])??s.kind}</span>
      <div className="cp-account-actions">
-      {s.kind!=='both'&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>{setOfficeAction(null);setOfficeError('');setDual(s);}}>{tx("Activer départ et arrivée")}</button>}
-      <button type="button" className="btn secondary" disabled={busy} onClick={()=>{setDual(null);setOfficeError('');setOfficeAction(s);}}>{tx("Retirer le bureau")}</button>
+      {s.kind!=='both'&&<ActionIcon icon={ArrowLeftRight} label={tx("Activer départ et arrivée")} disabled={busy} onClick={()=>{setOfficeAction(null);setOfficeError('');setDual(s);}}/>}
+      <ActionIcon icon={Archive} label={tx("Retirer le bureau")} disabled={busy} onClick={()=>{setDual(null);setOfficeError('');setOfficeAction(s);}}/>
      </div>
     </li>)}
    </ul>}
@@ -277,7 +289,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
     <ul className="records">{sites.filter(s=>!s.active).map(s=><li className="record cp-account-record" key={s.id}>
      <span><strong>{s.name}</strong> · {tx(kinds[s.kind])??s.kind}</span>
      <div className="cp-account-actions">
-      <button type="button" className="btn secondary" disabled={busy} onClick={()=>{setDual(null);setOfficeError('');setOfficeAction(s);}}>{tx("Réactiver le bureau")}</button>
+      <ActionIcon icon={ArchiveRestore} label={tx("Réactiver le bureau")} disabled={busy} onClick={()=>{setDual(null);setOfficeError('');setOfficeAction(s);}}/>
      </div>
     </li>)}</ul>
    </details>}
@@ -299,12 +311,12 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    </>}
    {(view==='carrier'||view==='people')&&<>
    <div className="cp-account-actions">
-    <button className="btn primary" type="button" onClick={()=>document.getElementById('cp-create-account')?.focus()}>{tx('Ajouter un compte')}</button>
-    {technical&&<button className="btn secondary" type="button" onClick={()=>choose('security')}>{tx('Droits administrateur')}</button>}
+    <button className="btn primary cp-gest-action" type="button" onClick={()=>document.getElementById('cp-create-account')?.focus()}><UserPlus size={18} aria-hidden="true"/>{tx('Ajouter un compte')}</button>
+    {technical&&<ActionIcon icon={ShieldCheck} label={tx('Droits administrateur')} onClick={()=>choose('security')}>{tx('Droits administrateur')}</ActionIcon>}
    </div>
    <form className="flow cp-account-form" onSubmit={invite}>
     <h3 id="cp-create-account" tabIndex={-1}>{view==='carrier'?tx("Inviter un conducteur"):tx("Créer un accès utilisateur")}</h3>
-    <p>{tx("Après avoir créé l’invitation, partagez le lien ci-dessous. La personne se connecte avec l’adresse renseignée. Si elle n’a pas encore de compte, elle s’inscrit et confirme son adresse. Aucun e-mail d’invitation n’est envoyé.")}</p>
+    <details className="cp-gest-help"><summary>{tx("Comment activer un accès ?")}</summary><p>{tx("Après avoir créé l’invitation, partagez le lien ci-dessous. La personne se connecte avec l’adresse renseignée. Si elle n’a pas encore de compte, elle s’inscrit et confirme son adresse. Aucun e-mail d’invitation n’est envoyé.")}</p></details>
     <label className="field">{tx("Lien commun à toute l’équipe")}<input readOnly dir="ltr" value={teamLink} onFocus={e=>e.target.select()}/></label>
     <AccountName value={person} onChange={setPerson}/>
     <label className="field"><span>{tx("Adresse e-mail")}</span><input type="email" autoComplete="off" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
@@ -343,8 +355,8 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    {!(team.operators??[]).some(a=>view!=='carrier'||a.role==='carrier')?<p>{view==='carrier'?tx("Aucun compte conducteur enregistré."):tx("Aucun compte opérateur.")}</p>:<ul className="records">
     {team.operators.filter(a=>view!=='carrier'||a.role==='carrier').map(a=><li className="record cp-account-record" key={a.user_id}><span>{fullName(a)}{a.operator_id} · {tx(roles[a.role])} · {siteName(a.site_id)} · {tx(a.active?'Actif':'Inactif')}{a.email?' · '+a.email:''}</span>
       {!a.protected&&<div className="cp-account-actions">
-      {!a.protected&&<button className="btn secondary" disabled={busy} onClick={()=>setEdit({id:a.user_id,first_name:a.first_name,last_name:a.last_name,role:a.role,site:a.site_id,active:a.active,number:a.operator_id.split('-')[1]})}>{tx("Modifier l’affectation")}</button>}
-      {a.active&&!a.protected&&<button className="btn secondary" disabled={busy} onClick={()=>setConfirm({type:'account',id:a.user_id,label:a.operator_id})}>{tx("Retirer l’accès")}</button>}
+      <ActionIcon icon={Pencil} label={tx("Modifier l’affectation")} disabled={busy} onClick={()=>setEdit({id:a.user_id,first_name:a.first_name,last_name:a.last_name,role:a.role,site:a.site_id,active:a.active,number:a.operator_id.split('-')[1]})}/>
+      {a.active&&<ActionIcon icon={UserX} label={tx("Retirer l’accès")} disabled={busy} onClick={()=>setConfirm({type:'account',id:a.user_id,label:a.operator_id})}/>}
       </div>}
    {edit?.id===a.user_id&&<form className="flow cp-account-form" onSubmit={saveOperator}>
     <h4 tabIndex={-1} ref={focusAccountHeading}>{tx("Modifier l’affectation")}</h4>

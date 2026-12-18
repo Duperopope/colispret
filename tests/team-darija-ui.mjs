@@ -30,8 +30,16 @@ try{
   await p.getByLabel('Mot de passe').fill('mot de passe fictif');
   await p.getByRole('button',{name:'Se connecter',exact:true}).click();
   await p.getByRole('heading',{name:'Colis du bureau'}).waitFor();
+  if(process.env.TEAM_DIR&&profile.viewport.width===360)await p.screenshot({path:process.env.TEAM_DIR+'/colispret-gestion-mobile.png',scale:'css'});
   await p.getByRole('button',{name:'الدارجة المغربية',exact:true}).click();
   const nav=p.getByRole('navigation',{name:'فضاء الفريق'});
+  if(profile.viewport.width===360){
+   const dock=await nav.boundingBox();
+   assert(dock&&dock.y+dock.height>=profile.viewport.height-2,'Navigation tactile fixée en bas');
+   for(const hit of await nav.getByRole('button').all()){
+    const box=await hit.boundingBox();assert(box&&box.width>=44&&box.height>=44,'Cible tactile au moins 44 px');
+   }
+  }
   for(const name of ['الكوليات','قرا QR ديال الكولي','دفتر الزبناء','النقل','الحسابات والصلاحيات','الإعدادات'])
    await nav.getByRole('button',{name,exact:true}).waitFor();
   await p.getByRole('heading',{name:'كوليات المكتب'}).waitFor();
@@ -45,6 +53,20 @@ try{
   if(process.env.TEAM_DIR)await p.screenshot({path:process.env.TEAM_DIR+'/team-darija-'+profile.viewport.width+'.png'});
   await nav.getByRole('button',{name:'الحسابات والصلاحيات',exact:true}).click();
   await p.getByRole('heading',{name:'التسيير',exact:true}).waitFor();
+  if(profile.viewport.width===360){
+   const tabs=p.getByRole('group',{name:'أقسام التسيير'});
+   assert(await tabs.evaluate(el=>el.scrollWidth>el.clientWidth),'Le menu de gestion déborde dans sa propre zone');
+   const box=await tabs.boundingBox(), cdp=await context.newCDPSession(p);
+   const startX=Math.round(box.x+22),y=Math.round(box.y+box.height/2);
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:startX,y}]});
+   for(let dx=20;dx<=220;dx+=20){
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:startX+dx,y}]});
+    await p.waitForTimeout(19);
+   }
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await p.waitForFunction(()=>Math.abs(document.querySelector('.cp-admin-nav').scrollLeft)>10);
+   assert(await p.getByRole('heading',{name:'التسيير',exact:true}).isVisible(),'Balayer ne change pas de vue');
+  }
   await p.getByRole('group',{name:'أقسام التسيير'}).getByRole('button',{name:'المكاتب',exact:true}).click();
   await p.getByRole('heading',{name:'زيد مكتب',exact:true}).waitFor();
   await nav.getByRole('button',{name:'الإعدادات',exact:true}).click();

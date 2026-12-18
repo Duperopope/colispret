@@ -1,3 +1,4 @@
+import {ArrowLeft,ChevronRight,FileText,Link2,PackagePlus,QrCode,Tag,Truck} from 'lucide-react';
 import {useTeamText} from './TeamLanguage';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {cloudConfigured,cloudRPC,getCloudSession,restoreCloudSession,register,signIn,signOut} from './cloud.js';
@@ -158,6 +159,8 @@ function ParcelDetail({parcel,actor,busy,deleteDraft,advance,scannedId,startScan
  const proof=events.at(-1)?.proof;
  return <section className="flow" aria-label={tx("Colis partagé")}>
   <h2><bdi>{labelOf(parcel)}</bdi></h2>{statusLabel(parcel.status,tx)}
+  {authorized?<Stage key={parcel.id+':'+parcel.status} {...{parcel,next,busy,advance,scannedId,startScan}}/>:
+   <p className="hint">{next?tx('L’étape suivante est réservée au rôle')+' '+tx(names[roleForStage(next)]).toLowerCase()+'.':tx("Parcours terminé.")}</p>}
   <div className="cp-connected-grid">{[['Expéditeur',parcel.data.sender],['Destinataire',parcel.data.recipient]].map(([label,address])=>
    <address key={label}><div>{tx(label)}</div><div dir="auto">{address?.name}</div><div dir="auto">{address?.address}</div>
     <div>{[address?.postalCode,address?.city,address?.country].filter(Boolean).join(' · ')}</div>{address?.phone&&<div dir="ltr">{address?.phone}</div>}</address>)}</div>
@@ -166,11 +169,11 @@ function ParcelDetail({parcel,actor,busy,deleteDraft,advance,scannedId,startScan
    <div><small>{tx("Véhicule")}</small><strong>{parcel.transport.vehicle_identifier||tx("Non renseigné")}</strong></div>
    {actor.role==='agency'&&<div><small>{tx("Accès au scan d’enlèvement")}</small><strong>{parcel.carrier_user_id?tx("Compte conducteur associé"):tx("Aucun compte associé à ce colis")}</strong></div>}
    {actor.role==='agency'&&!['collected','transit','depot','delivered'].includes(parcel.status)&&
-    <div className="row">{chooseVehicle&&<button type="button" className="btn secondary" disabled={busy} onClick={chooseVehicle}>{parcel.transport.vehicle_identifier?tx("Modifier le véhicule"):tx("Renseigner le véhicule")}</button>}{attachCarrier&&<button type="button" className="btn secondary" disabled={busy} onClick={attachCarrier}>{parcel.carrier_user_id?tx("Mettre à jour le compte de scan"):tx("Associer le compte pour le scan")}</button>}
+    <div className="row">{chooseVehicle&&<button type="button" className="btn secondary" disabled={busy} onClick={chooseVehicle}><Truck size={17} aria-hidden="true"/>{parcel.transport.vehicle_identifier?tx("Modifier le véhicule"):tx("Renseigner le véhicule")}</button>}{attachCarrier&&<button type="button" className="btn secondary" disabled={busy} onClick={attachCarrier}><Link2 size={17} aria-hidden="true"/>{parcel.carrier_user_id?tx("Mettre à jour le compte de scan"):tx("Associer le compte pour le scan")}</button>}
     {manageTransport&&<button type="button" className="btn secondary" disabled={busy} onClick={manageTransport}>{tx("Ouvrir les fiches transporteurs")}</button>}</div>}
   </div>}
-  {actor.role==='agency'&&<div className="row"><button className="btn secondary" disabled={busy} onClick={()=>print('receipt')}>{tx("Bon de dépôt")}</button>
-   <button className="btn secondary" disabled={busy} onClick={()=>print('thermal')}>{tx("Étiquette QR")}</button>
+  {actor.role==='agency'&&<div className="row"><button className="btn secondary" disabled={busy} onClick={()=>print('receipt')}><FileText size={17} aria-hidden="true"/>{tx("Bon de dépôt")}</button>
+   <button className="btn secondary" disabled={busy} onClick={()=>print('thermal')}><Tag size={17} aria-hidden="true"/>{tx("Étiquette QR")}</button>
    {deleteDraft&&<button type="button" className="btn danger" disabled={busy} onClick={()=>setConfirmDelete(true)}>{tx("Supprimer le brouillon")}</button>}
   </div>}
   {deleteDraft&&confirmDelete&&<Dialog title={tx("Supprimer ce brouillon ?")} close={()=>{if(!busy)setConfirmDelete(false);}}>
@@ -183,8 +186,7 @@ function ParcelDetail({parcel,actor,busy,deleteDraft,advance,scannedId,startScan
     </div>
    </div>
   </Dialog>}
-  {authorized?<Stage key={parcel.id+':'+parcel.status} {...{parcel,next,busy,advance,scannedId,startScan}}/>:
-   <p className="hint">{next?tx('L’étape suivante est réservée au rôle')+' '+tx(names[roleForStage(next)]).toLowerCase()+'.':tx("Parcours terminé.")}</p>}
+
   {!!events.length&&<details><summary>{tx("Historique des passages")}</summary><ol>{events.map(e=><li key={e.status}>
    {tx(statuses[e.status])} · <bdi dir="ltr">{e.actorId}</bdi> · <time dateTime={e.at}>{dateFormat.format(new Date(e.at))}</time>{e.scannedId&&' '+tx('· QR lu')}
    {e.location&&' · '+e.location}</li>)}</ol></details>}
@@ -438,7 +440,7 @@ export function Connected({navigationRef}) {
  const onPanel=name=>guard(()=>openPanel(name));
  const onSignOut=()=>guard(()=>perform(logOut));
  const onScan=()=>guard(()=>{if(options||panel)openPanel(null);beginScan();});
- return <section ref={rail} className="cp-connected body flow" aria-label={tx("Suivi partagé")}>
+ return <section ref={rail} className="cp-connected body flow" data-inline-nav={options||parcel||panel?true:undefined} aria-label={tx("Suivi partagé")}>
   {teamNav?<TeamNavigation actor={actor} admin={admin} elevated={elevated} panel={panel} busy={busy} onPanel={onPanel} onScan={onScan}
    onRefresh={()=>perform(refresh,{clearRows:true})} onSignOut={onSignOut} onAccount={actor&&!admin?()=>onPanel('my-access'):undefined}/>:<header className="cp-team-head">
     <div><p className="cp-team-kicker">{tx("TATA GOLDEN · TRANSPORT FRANCE ↔ MAROC")}</p><h1>{tx(heading)}</h1>
@@ -494,7 +496,7 @@ export function Connected({navigationRef}) {
     const created=await cloudRPC('cp_create_profile_parcel',args);clearCreate();
     await refresh();if(created?.id){select(created.id);setExtraParcel(created);}
    },{clearRows:true})}/>:parcel?<>
-    <button className="btn secondary" disabled={busy} onClick={()=>{select(null);setScanProof(null);setError('')}}>{tx("Tous les colis")}</button>
+    <button className="btn secondary" disabled={busy} onClick={()=>{select(null);setScanProof(null);setError('')}}><ArrowLeft size={17} aria-hidden="true" className="cp-op-back"/>{tx("Tous les colis")}</button>
     <ParcelDetail {...{actor,parcel,busy,scannedId:scanProof?.status===parcel.status?scanProof.id:null,print:setPrint}}
      deleteDraft={admin&&elevated&&actor.role==='agency'&&parcel.status==='draft'&&parcel.tracking_number&&!parcel.events?.length?()=>perform(async()=>{
       setNotice('');
@@ -520,16 +522,16 @@ export function Connected({navigationRef}) {
      },{clearRows:true})}/>
    </>:<>
     <div className="cp-team-action-header">
-     <div><h2>{actor.role==='agency'?tx("Colis du bureau"):tx("Colis affectés")}</h2><p>{actor.role==='agency'?tx("Créez un envoi, éditez son étiquette et enregistrez son passage en réserve."):actor.role==='carrier'?tx("Scannez à l’enlèvement, puis signalez le départ vers la destination."):tx("Scannez à l’arrivée au bureau, puis enregistrez la remise.")}</p></div>
+     <div><h2>{actor.role==='agency'?tx("Colis du bureau"):tx("Colis affectés")}</h2></div>
      <div className="row cp-connected-top">
      {actor.role==='agency'?
-      <button className="btn primary cp-new-parcel" disabled={busy} onClick={()=>perform(startParcel)}>{tx("Créer un colis")}</button>:
-      <button className="btn primary cp-new-parcel" disabled={busy} onClick={onScan}>{tx('Scanner un colis')}</button>}
+      <button className="btn primary cp-new-parcel" disabled={busy} onClick={()=>perform(startParcel)}><PackagePlus size={19} aria-hidden="true"/>{tx("Créer un colis")}</button>:
+      <button className="btn primary cp-new-parcel" disabled={busy} onClick={onScan}><QrCode size={19} aria-hidden="true"/>{tx('Scanner un colis')}</button>}
      </div>
     </div>
     {rows.length?<ul className="records cp-parcel-list">{rows.map(p=><li key={p.id}><button className="record cp-parcel-row" disabled={busy} onClick={()=>{setExtraParcel(null);select(p.id);setScanProof(null);setError('')}}>
      <span className="cp-parcel-copy"><strong dir="auto">{p.data.recipient?.city||tx('Colis')}</strong><bdi className="cp-parcel-reference">{labelOf(p)}</bdi></span>
-     {statusLabel(p.status,tx)}</button></li>)}</ul>:
+     {statusLabel(p.status,tx)}<ChevronRight size={18} aria-hidden="true" className="cp-op-chevron"/></button></li>)}</ul>:
      !busy&&!error&&<div className="cp-team-empty"><strong>{actor.role==='agency'?tx("Aucun envoi dans ce bureau"):tx("Aucun colis affecté")}</strong><p>{actor.role==='agency'?tx("Les envois apparaîtront ici au fur et à mesure."):tx("Actualisez la liste après un passage à l’étape précédente.")}</p></div>}
     {cursor&&<button className="btn secondary" disabled={busy} onClick={()=>perform(loadMore)}>{tx("Charger les colis suivants")}</button>}
    </>)}

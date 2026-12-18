@@ -1,3 +1,4 @@
+import {ArrowLeft,Check,Pencil,Search,UserPlus} from 'lucide-react';
 import {useTeamText} from './TeamLanguage';
 import {useEffect,useRef,useState} from 'react';
 import {cloudRPC} from './cloud.js';
@@ -31,14 +32,14 @@ function Results({onContact,select=false,refresh=0}) {
    <label className="field">{tx("Rechercher un client")}<input type="search" value={input} onChange={e=>edit(e.target.value)} maxLength={100} autoComplete="off"
      onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();search();}}}/>
    </label>
-   <button className="btn secondary" type="button" onClick={search}>{tx("Rechercher")}</button>
+   <button className="btn secondary cp-op-icon" type="button" aria-label={tx("Rechercher")} title={tx("Rechercher")} onClick={search}><Search size={18} aria-hidden="true"/></button>
   </div>
   {busy&&<p role="status">{tx("Recherche…")}</p>}
   {error&&<p role="alert">{tx(error)}</p>}
   {!busy&&!error&&!rows.length&&<p role="status">{tx("Aucune fiche trouvée.")}</p>}
   {!!rows.length&&<ul className="cp-contact-results">{rows.map(c=><li key={c.id}>
     <div><strong>{c.address.name}</strong><div>{[c.address.address,c.address.postalCode,c.address.city,c.address.country].filter(Boolean).join(' · ')}</div></div>
-    <button className="btn secondary" type="button" aria-label={(select?'Choisir ':'Modifier ')+c.address.name} onClick={()=>onContact(c)}>{select?tx("Choisir"):tx("Modifier")}</button>
+    <button className="btn secondary cp-op-icon" type="button" aria-label={tx(select?"Choisir":"Modifier")+' '+c.address.name} title={tx(select?"Choisir":"Modifier")} onClick={()=>onContact(c)}>{select?<Check size={18} aria-hidden="true"/>:<Pencil size={18} aria-hidden="true"/>}</button>
    </li>)}</ul>}
   {cursor&&<button className="btn secondary" type="button" disabled={busy} onClick={()=>load(query,cursor)}>{tx("Afficher la suite")}</button>}
  </div>;
@@ -90,17 +91,15 @@ export function ContactBook({onClose}) {
  const [edit,setEdit]=useState(null),[notice,say]=useState(''),[refresh,count]=useState(0);
  function close(message) {if(message){say(message);count(x=>x+1);}setEdit(null);}
  return <section className="flow" aria-label={tx("Carnet clients")}>
-  <div className="row">
+  <div className="row cp-op-heading">
+   {onClose&&<button type="button" className="btn secondary cp-op-icon" aria-label={tx("Retour aux colis")} title={tx("Retour aux colis")} onClick={onClose}><ArrowLeft size={18} aria-hidden="true" className="cp-op-back"/></button>}
    <h2>{tx("Carnet clients")}</h2>
-   {onClose&&<button type="button" className="btn secondary" onClick={onClose}>{tx("Retour aux colis")}</button>}
+   {!edit&&<button type="button" className="btn primary" onClick={()=>setEdit({})}><UserPlus size={18} aria-hidden="true"/>{tx("Nouvelle fiche")}</button>}
   </div>
-  <p>{tx("Une fiche peut servir d’expéditeur ou de destinataire. Ce carnet est réservé aux opérateurs de votre agence.")}</p>
   {notice&&<p role="status">{tx(notice)}</p>}
   {edit?<ContactEditor contact={edit} close={close}/>:<>
-   <div className="row">
-    <button type="button" className="btn secondary" onClick={()=>setEdit({})}>{tx("Nouvelle fiche")}</button>
-   </div>
    <Results onContact={setEdit} refresh={refresh}/>
+   <details className="cp-op-disclosure"><summary>{tx("À propos du carnet")}</summary><p>{tx("Une fiche peut servir d’expéditeur ou de destinataire. Ce carnet est réservé aux opérateurs de votre agence.")}</p></details>
   </>}
  </section>;
 }
