@@ -33,7 +33,7 @@ export function TeamTutorialDialog({topic,close}){
   <div className="body cp-team-tutorial">
    <video key={topic+'-'+slug} controls playsInline preload="none" width="420" height="728"
     aria-label={tx('Tutoriel vidéo')+' : '+tx(topics[topic])}
-    src={import.meta.env.BASE_URL+'guides/v2/'+mediaTopic+'-'+slug+'.mp4'}
+    src={import.meta.env.BASE_URL+'guides/v3/'+mediaTopic+'-'+slug+'.mp4'}
     onError={()=>setUnavailable(true)}/>
    {unavailable&&<p role="status">{tx('La vidéo est indisponible. Réessayez en ligne.')}</p>}
   </div>

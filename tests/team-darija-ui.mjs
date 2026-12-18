@@ -19,7 +19,7 @@ try{
   const p=await context.newPage();p.setDefaultTimeout(7500);
   const errors=[];p.on('pageerror',err=>errors.push(err.message));
   let connections=0;
-  const guides=[];p.on('request',req=>{if(req.url().includes('/guides/v2/'))guides.push(req.url());});
+  const guides=[];p.on('request',req=>{if(req.url().includes('/guides/v3/'))guides.push(req.url());});
   await p.route('https://*.supabase.co/**',route=>{
    const name=new URL(route.request().url()).pathname.split('/').pop();
    if(name==='token')connections++;

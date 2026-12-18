@@ -17,6 +17,8 @@ try{
   assert(box.width>250&&box.height>=140);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
   const play=section.getByRole('button',{name:arabic?'شغّل الفيديو التعريفي':'Lire la vidéo de présentation'});
+  assert.notEqual(await play.evaluate(el=>getComputedStyle(el).boxShadow),'none','Le halo doit aussi être visible sur écran tactile');
+  assert.equal(await play.evaluate(el=>getComputedStyle(el).animationName),'none','Le halo ne clignote pas');
   assert.equal(await section.getByRole('button').count(),1);
   assert.equal(await section.locator('select').count(),0);
   assert.equal(await page.locator('.tg-hero .tg-introfilm').count(),1);
@@ -27,6 +29,8 @@ try{
   assert.equal(requests.length,0);
   assert.equal(await section.getByRole('link',{name:/transcription|crédits/i}).count(),0);
   assert.equal(await player.getAttribute('lang'),arabic?'ary-MA':'fr');
+  if(process.env.CP_FILM_CAPTURE&&!arabic&&!fallback)
+   await section.screenshot({path:process.env.CP_FILM_CAPTURE+'/accueil-'+(profile.isMobile?'mobile':'ordinateur')+'.png'});
   await play.focus();await page.keyboard.press('Enter');
   await page.waitForFunction(()=>document.querySelector('.tg-fondu-player video')?.currentTime>.2);
   await play.waitFor({state:'detached'});

@@ -1,0 +1,148 @@
+{
+  "parcels": [
+    [
+      "Pour un nouvel envoi, on commence ici, dans la liste des colis.",
+      "باش تصيفط كولي جديد، كنبدأو من ليستة ديال الكوليات."
+    ],
+    [
+      "D’abord, on choisit le trajet. Ensuite, le bureau d’arrivée et le transporteur.",
+      "اختار الاتجاه. ومن بعد اختار مكتب الوصول والنقّال."
+    ],
+    [
+      "On ajoute les coordonnées de la personne qui envoie le colis, puis de celle qui va le recevoir.",
+      "عمّر معلومات اللي صيفط، واللي غادي يتسلّم. ومن بعد سجّل الكولي."
+    ],
+    [
+      "Le bon de dépôt et l’étiquette sont sur cette fiche. Pour lire le code, on utilise la caméra.",
+      "الوصل والإيتيكيت كاينين فهاد الفيشة. كنقراو الكود اللي فالإيتيكيت."
+    ]
+  ],
+  "scan": [
+    [
+      "On vise le code sur l’étiquette avec la caméra. Si on a déjà une photo, on peut aussi l’importer.",
+      "كنوجّهو الكاميرا للكود اللي فالإيتيكيت. إلا كانت عندنا تصويرة، نقدرو ندخّلوها."
+    ],
+    [
+      "Quand le colis s’affiche, on vérifie que c’est le bon. Puis on regarde l’étape proposée.",
+      "ملي كيبان الكولي، كنتأكدو باللي هو هادا. ومن بعد كنشوفو المرحلة اللي بانت."
+    ]
+  ],
+  "contacts": [
+    [
+      "Avant de créer une fiche, on cherche si le client est déjà dans le carnet.",
+      "قلّب أولاً على الزبون فدفتر الزبناء."
+    ],
+    [
+      "S’il n’y est pas, on crée une fiche à son nom.",
+      "إلا ما لقيتيهش، صايب فيشة بالسميّة ديالو."
+    ],
+    [
+      "On gardera la même fiche, qu’il envoie un colis ou qu’il en reçoive un.",
+      "نفس الفيشة كتخدم للي صيفط، وللي غادي يتسلّم."
+    ]
+  ],
+  "transport": [
+    [
+      "On retrouve la fiche du transporteur dans le menu Transport.",
+      "فالنقل، حل الفيشة ديال النقّال."
+    ],
+    [
+      "Pour ajouter un véhicule, il suffit de renseigner la plaque ou le numéro de parc.",
+      "زيد السيارة بالنمرة ديالها، ولا برقم البارك."
+    ],
+    [
+      "Le conducteur lit le code avec son téléphone. Pour ça, on associe son compte à la fiche.",
+      "السائق كيقرا كود الكوليات بالحساب ديالو. ربط الحساب بالفيشة."
+    ]
+  ],
+  "admin": [
+    [
+      "Pour ajouter quelqu’un, on va dans Comptes, puis dans Équipe.",
+      "فالحسابات، حل الخانة ديال الفريق."
+    ],
+    [
+      "On remplit son adresse e-mail. Ensuite, on choisit son rôle et son bureau.",
+      "باش تعيط لشي واحد، دخّل الإيميل والدور والمكتب ديالو."
+    ],
+    [
+      "On vérifie que tout est juste. Il ne reste plus qu’à créer l’invitation.",
+      "راجع المعلومات، ومن بعد صايب الدعوة."
+    ]
+  ],
+  "offices": [
+    [
+      "Pour mettre à jour un bureau, ça se passe dans les réglages.",
+      "فالإعدادات، حل صفحة ديال المكاتب."
+    ],
+    [
+      "On choisit le bureau et on vérifie ses coordonnées.",
+      "اختار المكتب وتأكد من العنوان ومعلومات الاتصال."
+    ],
+    [
+      "Quand tout est bon, on enregistre les changements.",
+      "سجّل معلومات الاتصال ديال المكتب."
+    ]
+  ],
+  "cities": [
+    [
+      "Les couleurs des étiquettes se règlent ici, dans Villes et couleurs.",
+      "فالإعدادات، حل المدن والألوان."
+    ],
+    [
+      "On cherche la ville d’arrivée, puis on choisit une couleur.",
+      "قلّب على مدينة الوصول. واختار لون الشريط ديالها."
+    ],
+    [
+      "Une fois enregistrée, cette couleur se retrouve sur la bande des étiquettes.",
+      "سجّل. هاد اللون غادي يبان فالإيتيكيتات."
+    ]
+  ],
+  "admin-sites": [
+    [
+      "Pour gérer les bureaux, on part de l’onglet Comptes.",
+      "فالحسابات، حل الخانة ديال المكاتب."
+    ],
+    [
+      "Quand on ajoute un bureau, on précise à quoi il va servir.",
+      "زيد مكتب وعيّن الدور ديالو."
+    ],
+    [
+      "Si un bureau ne sert plus, on peut le retirer. On garde quand même son historique.",
+      "تقدر تحيد مكتب ما بقا كيخدم. التاريخ ديالو كيبقى محفوظ."
+    ]
+  ],
+  "admin-access": [
+    [
+      "Pour donner les droits d’administrateur, on part d’un compte déjà actif.",
+      "فحساب خدام، حل صلاحيات التسيير."
+    ],
+    [
+      "On vérifie que c’est bien la bonne personne, puis on confirme.",
+      "تأكد بلي هادا هو الحساب الصحيح، ومن بعد أكّد."
+    ],
+    [
+      "Rien à envoyer. Les droits seront disponibles quand la personne se reconnectera.",
+      "ما خاصك تصيفط حتى كود. الصلاحيات كيتفعّلو منين يدخل مول الحساب المؤكّد."
+    ]
+  ],
+  "my-access": [
+    [
+      "Si on vous demande votre matricule, vous le trouverez dans Mon compte d’équipe.",
+      "الرقم المهني كيبان فحساب الفريق ديالك."
+    ],
+    [
+      "Si vos droits ont changé, reconnectez-vous avec la même adresse e-mail.",
+      "إلا المسؤول عطاك صلاحية جديدة، دخل من جديد بنفس الإيميل."
+    ]
+  ],
+  "proof-demo": [
+    [
+      "Pour s’entraîner à remettre un colis, on ouvre Essai de remise, dans les réglages.",
+      "فالإعدادات، حل تجربة التسليم. هادي غير تجربة."
+    ],
+    [
+      "Pour l’essai, on se sert de la carte et de la signature de démonstration. Pas de vraie pièce d’identité.",
+      "استعمل البطاقة والتوقيع ديال التجربة. ما تزيد حتى وثيقة شخصية حقيقية."
+    ]
+  ]
+}
