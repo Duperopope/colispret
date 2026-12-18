@@ -28,7 +28,7 @@ await p.route('https://*.supabase.co/**',async route=>{
  let data;
  if(name==='user')data={id:role,factors:[]};
  if(name==='cp_my_admin')data=null;
- if(name==='cp_activate_my_admin')data=false;
+ if(name==='cp_activate_my_admin'||name==='cp_activate_my_admin_invite')data=false;
  if(name==='cp_city_colors')data={};
  if(name==='cp_my_actor')data={user_id:role==='agency'?agency:driver,role,site_id:site,operator_id:({agency:'TG-0001',carrier:'TR-0001',depot:'DP-0001'})[role]};
  if(name==='cp_get_parcel'&&hidden)return route.fulfill({status:403,json:{code:'42501'}});

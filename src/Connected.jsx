@@ -16,6 +16,7 @@ import {TeamAdmin,ClaimTeamInvite} from './TeamAdmin.jsx';
 import {OfficeProfiles} from './OfficeProfiles.jsx';
 import {AdminMfa} from './AdminMfa.jsx';
 import {TeamNavigation} from './TeamNavigation.jsx';
+import {TeamTutorial,TeamTutorialDialog} from './TeamTutorial';
 import {TransportProfiles} from './TransportProfiles.jsx';
 import {ClientNameFields} from './ClientNameFields.jsx';
 import {usePublicLanguage} from './PublicLanguage.jsx';
@@ -203,6 +204,7 @@ export function Connected({navigationRef,mobileDock}) {
  const elevated=session?.aal==='aal2';
  const awaitingCode=Boolean(session?.mfaFactors?.length&&!elevated);
  const [error,setError]=useState(''),[busy,setBusy]=useState(cloudConfigured),[selected,select]=useState(null);
+ const [scanHelp,setScanHelp]=useState(false);
  const [scan,setScan]=useState(false),[scanError,setScanError]=useState(''),[scanAttempt,setScanAttempt]=useState(0),[scanProof,setScanProof]=useState(null);
  const [options,setOptions]=useState(null),[print,setPrint]=useState(null);
  const [adminStart,setAdminStart]=useState(null),[createDirty,setCreateDirty]=useState(false);
@@ -343,6 +345,14 @@ export function Connected({navigationRef,mobileDock}) {
    if(!active())return;
    id=await cloudRPC('cp_my_actor');
   }
+  if(id&&!privileged&&active()){
+   const activated=await cloudRPC('cp_activate_my_admin_invite').catch(e=>{
+    if(e.status===401)throw e;
+    if(e.code!=='PGRST202'&&active())setNotice('Les droits admin n’ont pas pu être vérifiés. Actualisez pour réessayer.');
+    return false;
+   });
+   if(activated)privileged=await cloudRPC('cp_my_admin');
+  }
   if(!active())return;
   setActor(id);setAdmin(privileged);
   const target=id&&(typeof view==='string'&&parcelId.test(view)?view:selected);
@@ -406,7 +416,7 @@ export function Connected({navigationRef,mobileDock}) {
   setRows(current=>[...current,...page.parcels.filter(item=>!current.some(old=>old.id===item.id))]);setCursor(page.next_cursor);
  }
  const parcel=(extraParcel?.id===selected?extraParcel:null)||rows.find(p=>p.id===selected);
- function beginScan(requiredId=null){setScanProof(null);setScanError('');setScanAttempt(k=>k+1);setScan({requiredId});}
+ function beginScan(requiredId=null){setScanHelp(false);setScanProof(null);setScanError('');setScanAttempt(k=>k+1);setScan({requiredId});}
  async function scanParcel(code,id){
   if(!id)return;
   if(scan?.requiredId&&scan.requiredId!==id){setScanError('Le QR ne correspond pas au colis sélectionné.');setScanAttempt(k=>k+1);return;}
@@ -441,7 +451,7 @@ export function Connected({navigationRef,mobileDock}) {
  const onSignOut=()=>guard(()=>perform(logOut));
  const onScan=()=>guard(()=>{if(options||panel)openPanel(null);beginScan();});
  return <section ref={rail} className="cp-connected body flow" aria-label={tx("Suivi partagé")}>
-  {teamNav?<TeamNavigation mobileDock={mobileDock} actor={actor} admin={admin} elevated={elevated} panel={panel} busy={busy} onPanel={onPanel} onScan={onScan}
+  {teamNav?<TeamNavigation mobileDock={mobileDock} helpTopic={panel||(options?'create':parcel?'parcel':'parcels')} actor={actor} admin={admin} elevated={elevated} panel={panel} busy={busy} onPanel={onPanel} onScan={onScan}
    onRefresh={()=>perform(refresh,{clearRows:true})} onSignOut={onSignOut} onAccount={actor&&!admin?()=>onPanel('my-access'):undefined}/>:<header className="cp-team-head">
     <div><p className="cp-team-kicker">{tx("TATA GOLDEN · TRANSPORT FRANCE ↔ MAROC")}</p><h1>{tx(heading)}</h1>
      {session&&!busy&&!error&&<p>{tx("Aucun accès actif pour ce compte.")}</p>}</div>
@@ -559,7 +569,9 @@ export function Connected({navigationRef,mobileDock}) {
    <div className="row"><button type="button" className="btn primary" onClick={()=>setLeave(null)}>{tx("Continuer la saisie")}</button>
     <button type="button" className="btn secondary" onClick={()=>{const pending=leave;setLeave(null);pending();}}>{tx("Quitter sans enregistrer")}</button></div>
   </div></Dialog>}
-  {scan&&<Dialog title={tx("Scanner un colis partagé")} close={()=>setScan(false)}><div className="body">
+  {scan&&scanHelp&&<TeamTutorialDialog topic="scan" close={()=>setScanHelp(false)}/>}
+  {scan&&!scanHelp&&<Dialog title={tx("Scanner un colis partagé")} close={()=>setScan(false)}><div className="body">
+   <div className="row"><TeamTutorial topic="scan" onOpen={()=>setScanHelp(true)}/></div>
    {scanError&&<p role="alert">{tx(scanError)}</p>}
    <Scanner key={scanAttempt} onRead={scanParcel} connected/>
   </div></Dialog>}

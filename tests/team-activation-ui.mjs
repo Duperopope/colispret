@@ -13,7 +13,7 @@ try{
   const btn=name=>p.getByRole('button',{name,exact:true});
   const field=name=>p.getByLabel(name,{exact:true});
   const actor={role:'agency',operator_id:'TG-9902',site_id:'site',user_id:'fixture'};
-  let scenario='start',assigned=false,admin=false,matches=0;
+  let scenario='start',assigned=false,admin=false,matches=0,automatic=0,manual=0;
   await p.route('https://*.supabase.co/**',async route=>{
    const req=route.request(),rpc=new URL(req.url()).pathname.split('/').pop();
    let json;
@@ -24,6 +24,7 @@ try{
     case 'user':json={id:'fixture',email:'staff@example.invalid',factors:[]};break;
     case 'cp_my_actor':json=assigned?actor:null;break;
     case 'cp_my_admin':json=admin?{role:'tata_admin'}:null;break;
+    case 'cp_activate_my_admin_invite':assert.deepEqual(req.postDataJSON(),{});json=scenario==='auto-admin';if(json){automatic++;admin=true;}break;
     case 'cp_activate_my_admin':case 'cp_activate_my_agency':json=false;break;
     case 'cp_activate_my_team':
      assert.deepEqual(req.postDataJSON(),{});assert.equal(req.headers().authorization,'Bearer fixture');
@@ -32,7 +33,7 @@ try{
      assigned=scenario==='start';json=assigned;break;
     case 'cp_claim_invite':
      assert.equal(scenario,'manual');assert.equal(req.postDataJSON().p_token,'a'.repeat(64));
-     admin=true;json={role:'tata_admin'};break;
+     manual++;admin=true;json={role:'tata_admin'};break;
     case 'cp_city_colors':json={};break;
     case 'cp_page_parcels':assert.ok(assigned);json={parcels:[],next_cursor:null};break;
     default:throw Error('RPC inattendue : '+rpc);
@@ -66,6 +67,11 @@ try{
   await p.getByText('J’ai un code d’invitation').click();
   await field('Code d’invitation').fill('a'.repeat(64));await btn('Activer mon accès').click();
   await btn('Sécuriser mon accès').waitFor();assert.equal(matches,5);
+  await btn('Se déconnecter').click();
+  assigned=true;admin=false;scenario='auto-admin';
+  await login();await btn('Sécuriser mon accès').waitFor();
+  assert.equal(automatic,1);assert.equal(manual,1);
+  assert.equal(await field('Code d’invitation').count(),0);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]);await p.close();
   console.log('Activation équipe vérifiée : '+width+' px.');

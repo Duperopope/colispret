@@ -1,6 +1,7 @@
 import {useTeamText} from './TeamLanguage';
 import {useEffect,useState} from 'react';
 import {cloudRPC} from './cloud.js';
+import {TeamTutorial} from './TeamTutorial';
 import {Archive,ArchiveRestore,ArrowLeft,ArrowLeftRight,Building2,LayoutGrid,PackageCheck,PackagePlus,Pencil,ScanLine,ShieldCheck,Truck,UserPlus,UserRound,UserX,Users} from 'lucide-react';
 
 const teamLink='https://duperopope.github.io/colispret/#equipe';
@@ -93,7 +94,7 @@ function ExistingAdminInvite({operators,invites,busy,onInvite,initialAccountId='
  const account=choices.find(o=>o.user_id===selected);
  return <section className="cp-setup flow" aria-label={tx('Donner les droits admin à un compte existant')}>
   <h3>{tx('Donner les droits admin à un compte existant')}</h3>
-  <p>{tx('Les droits ne changent pas avant que la personne utilise son code d’invitation. Son poste et son matricule restent les mêmes.')}</p>
+  <p>{tx('Les droits sont activés à la prochaine connexion avec le compte confirmé. La double vérification reste obligatoire. Son poste et son matricule ne changent pas.')}</p>
   {!choices.length?<p>{tx('Aucun compte actif disponible à inviter.')}</p>:<>
    <label className="field">{tx('Compte d’équipe existant')}<select value={selected} disabled={busy} onChange={event=>{setSelected(event.target.value);setReview(false);}}>
     <option value="">{tx('Choisir le compte à inviter')}</option>
@@ -190,10 +191,8 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
   await perform(async()=>{
    const account=team?.operators?.find(o=>o.user_id===userId&&canInviteExistingAdmin(o,team?.admin_invites));
    if(!account)throw new Error('Le compte choisi n’est plus disponible. Actualisez la liste.');
-   const email=account.email.trim();
-   const named=typeof account.first_name==='string'&&account.first_name.trim()&&typeof account.last_name==='string'&&account.last_name.trim();
-   const result=named?await cloudRPC('cp_admin_invite_owner_named',{p_email:email,...nameArgs(account)}):await cloudRPC('cp_admin_invite_owner',{p_email:email});
-   setSecret({...result,email});
+   const result=await cloudRPC('cp_admin_invite_owner_account',{p_user_id:account.user_id});
+   setSecret({...result,email:account.email.trim(),automatic:true});
    setTeam(await cloudRPC('cp_admin_team'));
   });
  }
@@ -252,6 +251,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
   <div className="cp-admin-intro">
    <ActionIcon icon={ArrowLeft} label={tx(initialView==='carrier'?"Retour au transport":initialView?"Retour au nouveau colis":"Retour aux colis")} onClick={onClose} disabled={busy}/>
    <h2>{tx(({sites:'Bureaux',carrier:'Comptes conducteurs',people:'Comptes et invitations',security:'Droits administrateur',overview:'Administration'})[view])}</h2>
+   {['sites','security'].includes(view)&&<TeamTutorial key={view} topic={view==='sites'?'admin-sites':'admin-access'}/>}
   </div>
   {busy&&<p role="status">{tx("Communication avec le serveur…")}</p>}
   {notice&&<p role="status">{tx(notice)}</p>}
@@ -267,7 +267,10 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
      })}
    </div>
    {secret&&<div className="cp-setup flow" role="status">
-    {secret.staff?<>
+    {secret.automatic?<>
+     <strong>{tx('Accès administrateur préparé pour')+' '}<bdi dir="ltr">{secret.email}</bdi></strong>
+     <p>{tx('Aucun code à envoyer. La personne se connecte avec ce compte confirmé avant le')+' '}{dateTime(secret.expires_at)}{tx('. La double vérification reste nécessaire.')}</p>
+    </>:secret.staff?<>
      <strong>{tx("Accès préparé pour")+' '}<bdi dir='ltr'>{secret.email}</bdi></strong>
      <a className="btn secondary cp-account-team-link" href={teamLink} target="_blank" rel="noopener noreferrer">{tx("Ouvrir le lien à partager")}</a>
      <p>{tx("La personne doit se connecter avec cette adresse confirmée avant le")+' '}{dateTime(secret.expires_at)}{tx(". Si elle est déjà connectée, elle peut choisir « Vérifier mon accès ». Aucun code à transmettre ni e-mail d’invitation à attendre.")}</p>
@@ -276,12 +279,12 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
      <p>{tx('La personne garde son compte actuel et ouvre « J’ai un code d’invitation » depuis Mon compte.')}</p>
      <p>{tx("Valable jusqu’au")+' '}{dateTime(secret.expires_at)}{tx(". Aucun e-mail n’a été envoyé. Le code ne sera plus visible après avoir quitté cet écran.")}</p>
     </>}
-    <details key={secret.id} open={!secret.staff}>
+    {!secret.automatic&&<details key={secret.id} open={!secret.staff}>
      <summary>{secret.staff?tx("Code de secours à usage unique"):tx("Code administrateur")}</summary>
      {secret.staff&&<p>{tx("En cas de besoin uniquement, communiquez ce code à la personne invitée. Il ne sera plus visible après avoir quitté cet écran.")}</p>}
      <label className="field"><span>{tx("Code d’invitation à copier")}</span><input readOnly dir="ltr" value={secret.token} onFocus={e=>e.target.select()}/></label>
-    </details>
-    <button className="btn secondary" type="button" onClick={()=>setSecret(null)}>{secret.staff?tx("Fermer"):tx("Masquer le code")}</button>
+    </details>}
+    <button className="btn secondary" type="button" onClick={()=>setSecret(null)}>{(secret.staff||secret.automatic)?tx("Fermer"):tx("Masquer le code")}</button>
    </div>}
    {view==='overview'&&<div className="cp-admin-home cp-admin-shortcuts">
     <ActionIcon icon={Building2} label={tx("Ajouter un bureau")} onClick={()=>choose('sites')}>{tx("Ajouter un bureau")}</ActionIcon>

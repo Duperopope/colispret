@@ -26,7 +26,7 @@ try{
    case 'cp_get_parcel':return route.fulfill({json:null});
    case 'cp_list_parcels':
    case 'cp_city_colors':return route.fulfill({json:[]});
-   case 'cp_activate_my_admin':
+   case 'cp_activate_my_admin_invite':case 'cp_activate_my_admin':
    case 'cp_my_admin':return route.fulfill({json:null});
    case 'cp_dispatch_options':return route.fulfill({json:{depots:[{id,name:'Dépôt A'}],profiles:[{id,first_name:'Jean',last_name:'Exemple',vehicles:[]}]}});
    case 'cp_search_contacts':assert.equal(args.p_kind,'customer');return route.fulfill({json:args.p_after?{contacts:[find],next:null}:{contacts:[fake],next:args.p_query?id:null}});

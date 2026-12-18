@@ -18,7 +18,7 @@ try{
    const data={
     token:{access_token:token,refresh_token:'fixture',expires_in:3600,user:{id:user}},
     user:{id:user,factors:[]},cp_my_actor:{role,operator_id:'TG-9901',site_id:site},
-    cp_my_admin:claimed?{role:'tata_admin'}:null,cp_activate_my_admin:false,cp_city_colors:{},cp_get_parcel:parcel,
+    cp_my_admin:claimed?{role:'tata_admin'}:null,cp_activate_my_admin:false,cp_activate_my_admin_invite:false,cp_city_colors:{},cp_get_parcel:parcel,
     cp_page_parcels:{parcels:[parcel],next_cursor:null},
     cp_dispatch_options:{depots:[{id:site,name:'Dépôt de test'}],profiles:[{id:'fixture-transport',first_name:'Test',last_name:'Conducteur',vehicles:[]}],carriers:[]},
     cp_office_profiles:[{id:site,name:'Bureau fictif',kind:'both',city:'Meknès',country:'Maroc'}]

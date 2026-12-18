@@ -603,5 +603,16 @@ export const darija = Object.freeze({
  "Fiche et compte": "البطاقة والحساب",
  "Préparer l’invitation administrateur": "وجّد دعوة التسيير",
  "Scan": "السكان",
- "Enregistrez ou annulez vos modifications pour ouvrir les droits admin.": "سجّل ولا لغي التغييرات باش تفتح صلاحيات التسيير."
+ "Enregistrez ou annulez vos modifications pour ouvrir les droits admin.": "سجّل ولا لغي التغييرات باش تفتح صلاحيات التسيير.",
+ "Choisir une couleur": "اختار اللون",
+ "Palette de couleurs": "مجموعة الألوان",
+ "Couleur personnalisée": "لون من اختيارك",
+ "Utiliser cette couleur": "استعمل هاد اللون",
+ "Tutoriel vidéo": "ڤيديو توضيحي",
+ "La vidéo est indisponible. Réessayez en ligne.": "الڤيديو ما خدامش دابا. عاود جرّب ملي تكون متاصل بالإنترنت.",
+ "Les droits sont activés à la prochaine connexion avec le compte confirmé. La double vérification reste obligatoire. Son poste et son matricule ne changent pas.": "الصلاحيات كيتفعّلو فالدخلة الجاية بهاد الحساب المؤكّد. التحقّق بجوج مراحل باقي ضروري. الخدمة والرقم المهني ما كيتبدلوش.",
+ "Accès administrateur préparé pour": "صلاحيات التسيير واجدين لـ",
+ "Aucun code à envoyer. La personne se connecte avec ce compte confirmé avant le": "ما خاصك تصيفط حتى كود. الشخص كيدخل بهاد الحساب المؤكّد قبل",
+ ". La double vérification reste nécessaire.": ". التحقّق بجوج مراحل باقي ضروري.",
+ "Les droits admin n’ont pas pu être vérifiés. Actualisez pour réessayer.": "ما قدرناش نتأكدو من صلاحيات التسيير. حدّث وعاود جرّب."
 });

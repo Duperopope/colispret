@@ -1,0 +1,8 @@
+#root .cp-tutorial-button{
+ display:inline-grid;place-items:center;min-height:44px;width:44px;min-width:44px;padding:0;
+ color:#365a53;background:transparent;border:0;border-radius:10px
+}
+#root .cp-tutorial-button:hover{background:#e2eee8}
+#root .cp-tutorial-button:focus-visible{outline:2px solid #944525;outline-offset:1px}
+.cp-team-tutorial{display:grid;justify-items:center;gap:8px}
+.cp-team-tutorial video{display:block;width:min(100%,420px);height:auto;max-height:70dvh;background:#153a37;border-radius:10px;object-fit:contain}

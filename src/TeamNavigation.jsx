@@ -2,6 +2,7 @@ import {useSyncExternalStore} from 'react';
 import {createPortal} from 'react-dom';
 import {useTeamText} from './TeamLanguage';
 import {Package, ScanLine, ContactRound, Truck, KeyRound, Settings, LogOut, RefreshCw, ShieldCheck, ShieldAlert, UserRound} from 'lucide-react';
+import {TeamTutorial} from './TeamTutorial';
 import './TeamNavigation.css';
 
 const phoneWidth=matchMedia('(max-width: 600px)');
@@ -15,7 +16,7 @@ const titles = {
   offices:'Bureaux', cities:'Villes et couleurs', 'proof-demo':'Essai de remise', 'my-access':'Mon compte d’équipe'
 };
 
-export function TeamNavigation({mobileDock,actor,admin,elevated,panel,busy,onPanel,onScan,onRefresh,onSignOut,onAccount}) {
+export function TeamNavigation({mobileDock,actor,admin,elevated,panel,busy,onPanel,onScan,onRefresh,onSignOut,onAccount,helpTopic}) {
  const tx=useTeamText();
   const phone=useSyncExternalStore(subscribePhone,isPhoneWidth);
   const role = actor?.role;
@@ -54,6 +55,7 @@ export function TeamNavigation({mobileDock,actor,admin,elevated,panel,busy,onPan
           {actor?.operator_id && <span className="cp-work-code" dir="ltr">{actor.operator_id}</span>}
         </div>
       </div>
+      <TeamTutorial key={helpTopic} topic={helpTopic} disabled={busy}/>
       <button type="button" aria-label={tx("Actualiser")} title={tx("Actualiser")} disabled={busy} onClick={onRefresh}>
         <RefreshCw aria-hidden size={18}/><span>{tx("Actualiser")}</span>
       </button>

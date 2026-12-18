@@ -19,6 +19,7 @@ try{
   const p=await context.newPage();p.setDefaultTimeout(7500);
   const errors=[];p.on('pageerror',err=>errors.push(err.message));
   let connections=0;
+  const guides=[];p.on('request',req=>{if(req.url().includes('/guides/v1/'))guides.push(req.url());});
   await p.route('https://*.supabase.co/**',route=>{
    const name=new URL(route.request().url()).pathname.split('/').pop();
    if(name==='token')connections++;
@@ -30,8 +31,30 @@ try{
   await p.getByLabel('Mot de passe').fill('mot de passe fictif');
   await p.getByRole('button',{name:'Se connecter',exact:true}).click();
   await p.getByRole('heading',{name:'Colis du bureau'}).waitFor();
+  assert.deepEqual(guides,[],'Pas de téléchargement au chargement');
+  const help=p.getByRole('button',{name:'Tutoriel vidéo : Colis',exact:true});
+  if(profile.viewport.width===360){
+   const box=await help.boundingBox(); assert(box&&box.width>=44&&box.height>=44);
+  }
+  await help.click();
+  const dialog=p.getByRole('dialog'), movie=dialog.locator('video');
+  assert.match(await movie.getAttribute('src'),/parcels-fr\.mp4$/);
+  await movie.evaluate(el=>el.play());
+  await p.waitForFunction(()=>document.querySelector('[role=dialog] video,dialog video')?.currentTime>0.15);
+  assert(guides.some(u=>u.endsWith('parcels-fr.mp4')));
+  await p.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  await p.getByRole('heading',{name:'Colis du bureau'}).waitFor();
   if(process.env.TEAM_DIR&&profile.viewport.width===360)await p.screenshot({path:process.env.TEAM_DIR+'/colispret-gestion-mobile.png',scale:'css'});
   await p.getByRole('button',{name:'الدارجة المغربية',exact:true}).click();
+  const aryHelp=p.locator('.cp-tutorial-button').first();
+  assert.match(await aryHelp.getAttribute('aria-label'),/[\u0600-\u06ff]/);
+  await aryHelp.click();
+  assert.match(await movie.getAttribute('src'),/parcels-ary\.mp4$/);
+  await movie.evaluate(el=>el.play());
+  await p.waitForFunction(()=>document.querySelector('[role=dialog] video,dialog video')?.currentTime>0.15);
+  await p.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
   const nav=p.getByRole('navigation',{name:'فضاء الفريق'});
   async function checkDock(){
    if(profile.viewport.width===360){
@@ -81,6 +104,12 @@ try{
   await checkDock();
   await p.getByRole('button',{name:'المدن والألوان',exact:true}).click();
   await p.getByRole('heading',{name:'ألوان الفرز حسب المدينة',exact:false}).waitFor();
+  await p.locator('.cp-city-settings form>fieldset>input').fill('Rabat');
+  await p.getByRole('button',{name:'اختار اللون',exact:true}).click();
+  const palette=p.getByRole('dialog',{name:'اختار اللون',exact:true});
+  assert.equal(await palette.locator('[data-city-color]').count(),42);
+  await palette.getByRole('button',{name:'خضر الغابة #286c59'}).click();
+  assert.equal(await p.locator('.cp-city-swatch').evaluate(el=>el.style.backgroundColor),'rgb(40, 108, 89)');
   const fr=p.getByRole('button',{name:'Français',exact:true});
   await fr.click();
   await p.getByRole('heading',{name:'Couleurs de tri par ville',exact:true}).waitFor();
