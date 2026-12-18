@@ -96,22 +96,62 @@
 .cp-sorted:not(.cp-label-roomy) .cp-field{font-size:8.5px;line-height:9px}
 .cp-sorted:not(.cp-label-roomy) .cp-logo{width:7mm;height:7mm}
 
-/* These are physical handling symbols, not emoji and not carrier labels.
-   Keep the drawing monochrome, including when a printer drops backgrounds. */
+/* A fixed signature and a dedicated handling band, not sharing the QR or city space. */
+.cp-label .cp-label-brand{
+  gap:2mm;align-items:center;padding:0 0 1.1mm;border-bottom:.28mm solid #111;
+}
+.cp-label .cp-label-brand .cp-logo{width:9mm;height:9mm}
+.cp-label .cp-label-brand>div{flex:1}
+.cp-label .cp-label-brand h1{
+  color:#111;font-size:23px;font-weight:800;line-height:1;letter-spacing:.025em;white-space:nowrap;
+}
+.cp-label .cp-label-brand .cp-label-caption{
+  color:#111;font-size:8.5px;font-weight:700;line-height:1.15;text-transform:uppercase;
+  letter-spacing:.12em;margin-top:.7mm
+}
+.cp-label-date{font-size:8px;font-variant-numeric:tabular-nums;white-space:nowrap;align-self:end}
+.cp-label-roomy .cp-label-brand .cp-logo{width:11mm;height:11mm}
+.cp-label-roomy .cp-label-brand h1{font-size:25px}
+
+/* Physical handling symbols, in a prominent black/white band under the brand. */
 .cp-handling-marks{
-  display:flex;align-items:flex-start;justify-content:flex-end;gap:.45mm;
-  list-style:none;margin:0 0 0 auto;padding:0;flex:0 1 auto;
+  display:flex;align-items:stretch;justify-content:center;gap:0;
+  list-style:none;margin:0;padding:0;border:.32mm solid #111;border-radius:.65mm;
+  background:#fff;
 }
 .cp-handling-mark{
-  display:flex;flex-direction:column;align-items:center;gap:.25mm;
-  width:12mm;color:#111;min-width:0;text-align:center;
+  flex:1 1 0;max-width:28mm;min-width:0;color:#111;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:.45mm;text-align:center;padding:.5mm .45mm;
 }
+.cp-handling-mark+.cp-handling-mark{border-inline-start:.2mm solid #111}
 .cp-handling-mark svg{
-  width:7mm;height:7mm;padding:.3mm;display:block;
-  border:.2mm solid #111;border-radius:.45mm;flex:none;
+  font-size:initial;width:9mm;height:9mm;display:block;flex:none;
 }
 .cp-handling-mark span{
-  font:700 6px/1.05 Arial,Helvetica,sans-serif;
+  font:700 8px/1.05 Arial,Helvetica,sans-serif;
   text-wrap:balance;max-width:100%;
 }
-.cp-label .cp-heading:has(.cp-handling-marks){align-items:center;gap:1.75mm;}
+.cp-label-roomy .cp-handling-mark{padding:.75mm .6mm}
+.cp-label-roomy .cp-handling-mark svg{width:10.5mm;height:10.5mm}
+.cp-label-roomy .cp-handling-mark span{font-size:9px}
+.cp-label-has-marks:not(.cp-label-roomy){gap:.8mm}
+.cp-label-has-marks:not(.cp-label-roomy) .cp-label-brand .cp-logo{width:7.5mm;height:7.5mm}
+.cp-label-has-marks:not(.cp-label-roomy) .cp-label-brand h1{font-size:21px}
+/* When both addresses are at their maximum length, use the whitespace rather
+   than cutting text or shrinking the handling symbols or the QR. */
+.cp-a4 .cp-label-has-marks:not(.cp-label-roomy){gap:.18mm;padding-block:.85mm}
+.cp-a4 .cp-label-has-marks:not(.cp-label-roomy) .cp-label-brand{padding-bottom:.55mm}
+.cp-a4 .cp-label-has-marks:not(.cp-label-roomy) .cp-address h2{margin-bottom:.2mm}
+.cp-a4 .cp-label-has-marks:not(.cp-label-roomy) .cp-fields{row-gap:.7mm}
+.cp-a4 .cp-label-has-marks:not(.cp-label-roomy) .cp-handling-mark{padding-block:.25mm}
+.cp-a4 .cp-label-has-marks:not(.cp-label-roomy) .cp-footer{padding-top:.35mm}
+@media print{
+  /* Physical placement: 10 mm margins and 4 mm between the A4 slots. Fixed
+     positions keep Chromium from fragmenting a label into a second page. */
+  .cp-a4{display:block;padding:0}
+  .cp-a4>.cp-slot{position:absolute;width:93mm;height:136.5mm;left:10mm;top:10mm}
+  .cp-a4>.cp-slot:nth-child(even){left:107mm}
+  .cp-a4>.cp-slot:nth-child(n+3){top:150.5mm}
+  .cp-thermal>.cp-label{position:absolute;inset:2mm;height:auto}
+  .cp-thermal>.cp-label.cp-sorted{position:absolute}
+}

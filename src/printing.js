@@ -76,8 +76,12 @@ function label(p,defaultSender,url){
   const roomy=lineEstimate(p.recipient,18)*22+Math.max(1,lineEstimate(sender,32))*12<=170 && [p.ref,p.order,p.carrier,p.tracking].every(value=>value.length<=32);
   const label=el('article','cp-label'+(roomy?' cp-label-roomy':''));
   const marks=handlingMarks(p.handling);
-  const heading=header('COLIS',marks||p.color?undefined:p.date);
-  if(marks)heading.append(marks);
+  const heading=header('TATA GOLDEN');
+  heading.classList.add('cp-label-brand');
+  heading.querySelector('.cp-logo').alt='';
+  heading.lastElementChild.append(el('p','cp-label-caption','Étiquette colis'));
+  if(!p.color)heading.append(el('span','cp-label-date',p.date));
+  if(marks)label.classList.add('cp-label-has-marks');
   if(p.color){
     label.classList.add('cp-sorted');
     label.style.setProperty('--cp-city',p.color);
@@ -87,7 +91,9 @@ function label(p,defaultSender,url){
     city.style.fontSize=Math.min(25,440/Array.from(p.recipient.city.toUpperCase()).length)+'px';
     label.append(append(el('div','cp-city-stripe'),city));
   }
-  label.append(heading,addressBlock(sender,'Expéditeur',true),addressBlock(p.recipient,'Destinataire'),fields(p));
+  label.append(heading);
+  if(marks)label.append(marks);
+  label.append(addressBlock(sender,'Expéditeur',true),addressBlock(p.recipient,'Destinataire'),fields(p));
   const bottom=el('div','cp-label-bottom');
   bottom.append(qr(url),p.connected?
     append(el('div','cp-carrier cp-connected-label'),field('Numéro de suivi',p.trackingNumber||'Pas encore disponible'),...(p.trackingNumber?[el('p',null,publicTrackingPage)]:[])):

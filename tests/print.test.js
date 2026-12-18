@@ -34,12 +34,18 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
         getComputedStyle(label).borderLeftColor!=='rgb(21, 94, 239)')throw new Error('Repères de tri absents');
       const marks=[...label.querySelectorAll('.cp-handling-mark')];
       if(marks.map(mark=>mark.dataset.handling).join(',')!=='fragile,upright,dry,unstackable')throw new Error('Pictogrammes de manutention incomplets ou en double');
-      const heading=label.querySelector('h1').getBoundingClientRect();
-      let previous=heading.right;
+      const heading=label.querySelector('.cp-label-brand');
+      const band=label.querySelector('.cp-handling-marks').getBoundingClientRect();
+      const bounds=heading.getBoundingClientRect();
+      const sender=label.querySelector('.cp-address').getBoundingClientRect();
+      if(heading.querySelector('h1').textContent!=='TATA GOLDEN'||
+        heading.querySelector('.cp-label-caption').textContent!=='Étiquette colis')throw new Error('Marque Tata Golden absente');
+      if(bounds.bottom>band.top+.5||band.bottom>sender.top+.5||band.width<bounds.width-1)throw new Error('Bandeau pas assez visible sous la marque');
+      let previous=strip.right;
       for(const mark of marks){
        const icon=mark.querySelector('svg');
        const rect=icon.getBoundingClientRect();
-       if(rect.width<24||rect.height<24||rect.left<previous-.5||rect.left<strip.right||rect.bottom>=qr.top||
+       if(rect.width<33||rect.height<33||rect.left<previous-.5||rect.left<strip.right||rect.bottom>=qr.top||
         getComputedStyle(icon).stroke!=='rgb(17, 17, 17)'||!icon.querySelector('path')){
         throw new Error('Pictogramme illisible ou superposé');
        }
@@ -70,9 +76,10 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
    if(connected){assert(contents.includes(trackingNumber));assert(contents.includes('duperopope.github.io/colispret/#suivi'));assert(!contents.includes(parcel.id));}
    if(format==='a4'||format==='thermal'){
     assert.match(contents,/Fragile/);
+    assert.match(contents,/TATA GOLDEN\s*\n.*ÉTIQUETTE COLIS/i);
     const printedIcons=await page.locator('.cp-handling-mark svg').evaluateAll(nodes=>nodes.every(node=>{
      const {width,height}=node.getBoundingClientRect();
-     return width>=24&&height>=24&&getComputedStyle(node).visibility==='visible';
+     return width>=33&&height>=33&&getComputedStyle(node).visibility==='visible';
     }));
     assert(printedIcons,'SVG drawings keep their physical dimensions in print media');
    }
@@ -92,6 +99,22 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
   assert(noTracking.includes('Pas encore disponible'));assert(!noTracking.includes(parcel.id));
   const injection=await page.evaluate(async({parcel,person})=>{const p=structuredClone(parcel);p.ref='<img src=x onerror=alert(1)>';const root=await window.preparePrint({parcels:[p],sender:person,format:'thermal'});return {literal:root.textContent.includes(p.ref),images:root.querySelectorAll('img[src="x"]').length};},{parcel,person});assert(injection.literal);assert.equal(injection.images,0);
   for(const patch of [{ref:'x'.repeat(65)},{date:'2026-02-31'},{items:[{name:'x',sku:'',quantity:0}]}])assert(await page.evaluate(async({parcel,person,patch})=>{try{await window.preparePrint({parcels:[{...parcel,...patch}],sender:person,format:'a4'});return false;}catch{return true;}},{parcel,person,patch}));
+  const sample=await page.evaluate(async parcel=>{
+   const sender={name:'EXPÉDITEUR FICTIF',address:'10 rue de l’Exemple',city:'Saint-Étienne',postalCode:'42000',country:'France'};
+   const recipient={name:'CLIENT EXEMPLE',address:'25 rue du Test',city:'Meknès',postalCode:'50000',country:'Maroc'};
+   document.querySelector('.cp-print-root')?.remove();
+   const root=await window.preparePrint({parcels:[{...parcel,sender,recipient,ref:'EXEMPLE',order:'',weight:3.2,carrier:'',tracking:'',items:[],handling:['fragile','upright','dry','unstackable']}],format:'thermal',connected:true,cityColors:{'Meknès':'#3e5a80'}});
+   document.body.append(root);
+   await Promise.all([...root.querySelectorAll('img')].map(img=>img.decode()));
+   const brand=root.querySelector('.cp-label-brand h1'), label=root.querySelector('.cp-label');
+   return {title:brand.textContent, roomy:label.classList.contains('cp-label-roomy'), width:root.querySelector('.cp-handling-mark svg').getBoundingClientRect().width};
+  },parcel);
+  assert.equal(sample.title,'TATA GOLDEN');
+  assert(sample.roomy&&sample.width>=39,'Pictogrammes agrandis sur une étiquette courante');
+  if(process.env.CP_LABEL_SAMPLE){
+   await page.emulateMedia({media:'print'});
+   await page.pdf({path:process.env.CP_LABEL_SAMPLE,preferCSSPageSize:true,printBackground:true});
+  }
   console.log('Print artifacts:',output);
  }finally{await browser?.close();await server.close();}
 });

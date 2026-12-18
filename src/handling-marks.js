@@ -44,7 +44,7 @@ export function handlingMarks(selected){
     svg.setAttribute('focusable','false');
     svg.setAttribute('fill','none');
     svg.setAttribute('stroke','#111');
-    svg.setAttribute('stroke-width','1.75');
+    svg.setAttribute('stroke-width','2.1');
     svg.setAttribute('stroke-linecap','round');
     svg.setAttribute('stroke-linejoin','round');
     for(const shape of glyphs[key]){
