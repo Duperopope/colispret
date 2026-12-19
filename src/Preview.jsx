@@ -75,7 +75,7 @@ export function Preview({parcels,sender,cityColors,close,initialFormat='a4',init
     <label htmlFor="cp-print-format">{tx("Format")}<select id="cp-print-format" value={format} onChange={event=>setFormat(event.target.value)}>{formats.map(([value,label])=><option key={value} value={value}>{tx(label)}</option>)}</select></label>
     {format==='a4'&&<label htmlFor="cp-print-offset">{tx("Emplacements déjà utilisés")}<select id="cp-print-offset" value={offset} onChange={event=>setOffset(Number(event.target.value))}><option value={0}>{tx("0 · commencer en haut à gauche")}</option><option value={1}>{tx("1 · commencer en haut à droite")}</option><option value={2}>{tx("2 · commencer en bas à gauche")}</option><option value={3}>{tx("3 · commencer en bas à droite")}</option></select></label>}
    </div>
-   {['receipt','counter','dossier'].includes(format)&&<p className="cp-preview-disclaimer"><Info size={15} aria-hidden="true"/>{tx('Projet à valider par TATA GOLDEN avant utilisation.')}</p>}
+   {['receipt','counter','dossier'].includes(format)&&<p className="cp-preview-disclaimer"><Info size={15} aria-hidden="true"/>{tx(connected?'Gardez le bon de dépôt et le numéro de suivi.':'Projet à valider par TATA GOLDEN avant utilisation.')}</p>}
    {connected&&['a4','thermal','dossier','counter'].includes(format)&&<p className="cp-preview-qr-help">{tx('Ancienne étiquette ? Scannez-la dans ColisPrêt, ou réimprimez-la pour ouvrir le site avec la caméra.')}</p>}
    <details className="cp-preview-help">
     <summary>{tx("Conseils d’impression")}</summary>

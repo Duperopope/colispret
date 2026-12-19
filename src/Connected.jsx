@@ -1,3 +1,4 @@
+import {RECEIPT_VERSION} from './receipt.js';
 import {DeclarationRegister,ParcelDeclaration} from './Declarations.jsx';
 import {ArrowLeft,ArrowRightLeft,ChevronRight,FileText,Link2,PackagePlus,Plus,QrCode,ShieldCheck,Truck} from 'lucide-react';
 import {useTeamText} from './TeamLanguage';
@@ -239,7 +240,7 @@ function Stage({parcel,next,busy,advance,scannedId,startScan}) {
   </select></label>:<p>{tx('Aucune réserve active. Demandez au responsable d’en ajouter depuis Bureaux.')}</p>)}
   {places[next]&&(!storage||catalogue&&catalogue.configured===false)&&<label className="field">{tx(places[next])}<input maxLength={80} placeholder={storage?tx('Ex. A-02'):undefined} value={location} onChange={e=>locate(e.target.value)}/></label>}
   {next==='received'&&<>
-   <p className="hint">{tx("Les conditions générales du bon sont en projet. Ne pas utiliser pour des envois réels.")}</p>
+   <p className="hint">{tx("Le bon rappelle les consignes de dépôt. Vérifiez le contenu et faites déclarer la valeur si nécessaire.")}</p>
    <label className="check"><input type="checkbox" checked={receiptGiven} onChange={e=>confirm(e.target.checked)}/>{tx("J’ai reçu le colis et remis le bon de dépôt à l’expéditeur.")}</label>
   </>}
   {scanActions[next]&&<p role="status">{tx("QR reconnu. Vérifiez le colis avant de continuer.")}</p>}
@@ -996,6 +997,9 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
       try{
        if(args.p_reserve_id)await cloudRPC('cp_advance_parcel_to_reserve',{p_id:args.p_id,p_expected_revision:parcel.status_revision||0,
         p_reserve_id:args.p_reserve_id,p_scanned_id:args.p_scanned_id});
+       else if(parcel.status==='draft'&&args.p_receipt_given===true)
+        await cloudRPC('cp_advance_parcel',{p_id:args.p_id,p_expected_status:parcel.status,p_expected_revision:parcel.status_revision||0,
+         p_receipt_given:true,p_receipt_terms:RECEIPT_VERSION});
        else await cloudRPC('cp_advance_parcel',parcel.status_revision>0?{...args,p_expected_revision:parcel.status_revision}:args);
       }catch(e){
        if(e?.reason==='CP_INSPECTION_REQUIRED')throw Error('Vérifiez et acceptez le contenu avant de confirmer l’étiquetage.');

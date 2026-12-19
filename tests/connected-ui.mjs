@@ -71,7 +71,7 @@ await p.route('https://*.supabase.co/**',async route=>{
  }
  if(name==='cp_advance_parcel'){
   assert.equal(args.p_expected_status,row.status);assert.equal(args.p_id,row.id);
-  if(row.status==='draft')assert.equal(args.p_receipt_given,true);
+  if(row.status==='draft'){assert.equal(args.p_receipt_given,true);assert.equal(args.p_receipt_terms,'TG-DEPOT-02-CONSIGNES');assert.equal(args.p_expected_revision,0);}
   if(row.status==='received')assert.equal(inspection.outcome,'object_removed');
   if(row.status==='labelled'){assert(!namedReserve);assert.equal(args.p_location,'A1');assert.equal(args.p_scanned_id,id);}
   if(row.status==='stored'){
@@ -85,7 +85,7 @@ await p.route('https://*.supabase.co/**',async route=>{
     assert.match(args.p_proof.photoSha256,/^[a-f0-9]{64}$/);assert.ok(!JSON.stringify(args).includes('data:image/'));
   }
   assert.ok(!Object.hasOwn(args,'actorId'));
-  row.status=actions[row.status];row.events.push({status:row.status,at:'2026-01-01T10:00:00.000Z',actorId:({agency:'TG-0001',carrier:'TR-0001',depot:'DP-0001'})[role],role,proof:args.p_proof});
+  row.status=actions[row.status];row.events.push({status:row.status,at:'2026-01-01T10:00:00.000Z',actorId:({agency:'TG-0001',carrier:'TR-0001',depot:'DP-0001'})[role],role,proof:args.p_proof,...(args.p_receipt_terms&&{termsVersion:args.p_receipt_terms})});
   data={...row,...(row.status==='received'?{inspection}:{})};
  }
  if(name==='cp_my_parcel_permissions')return route.fulfill({json:{correct_contacts:false}});
@@ -158,7 +158,8 @@ try{
   assert(printed.includes('932 800 352'));
   assert(!printed.includes(id));
   if(format==='receipt'){
-   assert(printed.includes('Projet à valider'));
+   assert.match(printed,/Consignes de dépôt et de retrait.*50 €.*500 DH/s);
+   assert.doesNotMatch(printed,/SHEIN|10 jours|100 €|1 000 DH/);
    assert(printed.includes('Test Paris')&&printed.includes('Test Rabat'));
   }
   assert.equal(await doc.locator('.cp-qr').count(),format==='thermal'?1:0);

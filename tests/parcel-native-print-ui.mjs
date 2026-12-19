@@ -17,7 +17,7 @@ const contacts={
 const parcels=ids.map((id,i)=>({
  id,source_site_id:site,deposit_receipt_id:i<2?groupId:null,receipt_position:i<2?i+1:null,
  tracking_number:'TG-00A'+i+'-CD34-EF56-AB78-CD90',status:'received',created_at:'2026-03-30T09:00:00Z',
- events:[{status:'received',at:'2026-03-30T09:00:00Z',actorId:'TG-FICTIF'}],
+ events:[{status:'received',at:'2026-03-30T09:00:00Z',actorId:'TG-FICTIF',termsVersion:i===1&&process.env.TEST_MIXED_RECEIPTS==='1'?'TG-DEPOT-01-PROJET':'TG-DEPOT-02-CONSIGNES'}],
  data:{...(i===2?{
   sender:{...contacts.sender,phone:'06 00 00 00 00'},
   recipient:{...contacts.sender,address:'Lotissement 12',city:'Meknès',postalCode:'50000',country:'Maroc',phone:'06 00 00 00 00'}
@@ -141,7 +141,10 @@ try{
  tab=await sendToDriver(1);
  await realPdf(tab,'etiquette-a4-case-haute',1,{labelPage:1,labelIds:[ids[2]]});
  tab=await printThroughApp('Bon de dépôt',1);
- await realPdf(tab,'bon-seul',1,{total:1});
+ contents=await realPdf(tab,'bon-seul',1,{total:1});
+ assert.match(contents,/50\s*€/);
+ assert.match(contents,/500\s*DH/);
+ assert.doesNotMatch(contents,/SHEIN|10 jours|100\s*€|1 000 DH/);
  await button('Tous les colis').click();
  await openParcel(1);
  tab=await printThroughApp('Étiquette QR',1);
@@ -153,7 +156,15 @@ try{
  assert.match(contents,/Colis 1 \/ 2/);assert.match(contents,/Colis 2 \/ 2/);
  for(const sheet of contents.split('\f').slice(2,5))assert.match(sheet,/Déposant fictif/,'Les bons de livraison et la liste reprennent l’expéditeur');
  tab=await printThroughApp('Bon de dépôt groupé',1);
- await realPdf(tab,'bon-groupe',1,{total:2});
+ contents=await realPdf(tab,'bon-groupe',1,{total:2});
+ if(process.env.TEST_MIXED_RECEIPTS==='1'){
+  assert.match(contents,/TG-DEPOT-02-CONSIGNES\s*:\s*colis 1/);
+  assert.match(contents,/TG-DEPOT-01-PROJET\s*:\s*colis 2/);
+  assert.doesNotMatch(contents,/SHEIN/);
+ }else{
+  assert.match(contents,/50\s*€/);
+  assert.match(contents,/500\s*DH/);
+ }
  assert.deepEqual(errors,[]);
  console.log('Imprimer depuis un mobile simulé : Chrome natif, 1/3/5 pages, QR raster 203 dpi et numérotation validés.');
 }finally{

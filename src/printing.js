@@ -1,7 +1,7 @@
 import {cityColor,inkFor,handlingLabels,validateHandling,validateCityColors} from './labels.js';
 import './print.css';
 import './receipt.css';
-import {agency,company,registeredOffice,labelLegal,receiptDetails} from './receipt.js';
+import {agency,company,registeredOffice,labelLegal,receiptDetails,LEGACY_RECEIPT_VERSION} from './receipt.js';
 import {qrDataUrl} from './qr.js';
 import {connectedParcelQR} from './parcel-qr.js';
 import {handlingMarks} from './handling-marks.js';
@@ -124,6 +124,9 @@ function slip(p,sender,url){
   }
   return pages;
 }
+const historicalProject=version=>version===LEGACY_RECEIPT_VERSION;
+const receiptTitle=version=>historicalProject(version)?'Conditions générales de dépôt · Projet à valider par TATA GOLDEN':'Consignes de dépôt et de retrait';
+const receiptFooter=(version,page)=>[historicalProject(version)?'Projet non contractuel':null,version,'Page '+page].filter(Boolean).join(' · ');
 function receipt(p,sender,url,events){
   const {version,terms,received,actor}=receiptDetails(events);
   const pages=[],first=3,more=10,count=1+Math.ceil(Math.max(0,p.items.length-first)/more);
@@ -146,11 +149,11 @@ function receipt(p,sender,url,events){
       if(p.connected&&p.handling.length)page.append(el('p','cp-receipt-handling','Manutention : '+p.handling.map(code=>handlingLabels[code]).join(' · ')));
       if(count>1)page.append(el('p',null,`Suite du contenu en annexe · ${count-1} page(s) à joindre.`));
       const conditions=el('section','cp-receipt-terms');
-      conditions.append(el('h2',null,'Conditions générales de dépôt · Projet à valider par TATA GOLDEN'));
+      conditions.append(el('h2',null,receiptTitle(version)));
       for(const [title,description] of terms)conditions.append(append(el('p'),el('strong',null,title+' : '),el('span',null,description)));
       page.append(conditions,append(el('div','cp-signatures'),el('section',null,'Client expéditeur · Nom, date et signature'),el('section',null,'Agent de dépôt · Identifiant, date et signature')));
     }
-    page.append(footer(`Projet non contractuel · ${version} · Page ${i+1}/${count}`));
+    page.append(footer(receiptFooter(version,`${i+1}/${count}`)));
     pages.push(page);
   }
   return pages;
@@ -159,6 +162,7 @@ function groupedReceipt(shipments,inputs,group){
  const page=sheet('receipt');page.classList.add('cp-shared-receipt');
  const head=shipments[0],parts=inputs.map(p=>receiptDetails(p.events));
  const {terms,version}=parts[0];
+ const mixed=parts.some(part=>part.version!==version);
  const allReceived=shipments.every(p=>!p.draft);
  const id=typeof group.id==='string'&&/^[0-9a-f-]{36}$/i.test(group.id)?group.id.replaceAll('-','').toUpperCase():'';
  if(!id)throw new TypeError('Bon de dépôt groupé invalide.');
@@ -170,10 +174,15 @@ function groupedReceipt(shipments,inputs,group){
   p.weight==null?'—':p.weight.toLocaleString('fr-FR')+' kg',p.draft?'À réceptionner':parts[i].received
  ]),['26%','35%','12%','27%']));
  const conditions=el('section','cp-receipt-terms');
- conditions.append(el('h2',null,'Conditions générales de dépôt · Projet à valider par TATA GOLDEN'));
- for(const [title,description] of terms)conditions.append(append(el('p'),el('strong',null,title+' : '),el('span',null,description)));
+ conditions.append(el('h2',null,mixed?'Versions des consignes de dépôt':receiptTitle(version)));
+ if(mixed){
+  conditions.append(el('p',null,'Les colis de ce bon n’ont pas tous la même édition. Consultez le bon individuel de chaque colis.'));
+  const groups=new Map();
+  parts.forEach((part,index)=>groups.set(part.version,[...(groups.get(part.version)??[]),index+1]));
+  for(const [edition,members] of groups)conditions.append(el('p',null,`${edition} : colis ${members.join(', ')}.`));
+ }else for(const [title,description] of terms)conditions.append(append(el('p'),el('strong',null,title+' : '),el('span',null,description)));
  page.append(conditions,append(el('div','cp-signatures'),el('section',null,'Client expéditeur · Nom, date et signature'),el('section',null,'Agent de dépôt · Identifiant, date et signature')));
- page.append(footer(`Projet non contractuel · ${version} · Page 1/1`));
+ page.append(footer(mixed?'Voir les éditions par colis · Page 1/1':receiptFooter(version,'1/1')));
  return page;
 }
 /** Creates detached printable pages. The caller owns preview, insertion and print(). */

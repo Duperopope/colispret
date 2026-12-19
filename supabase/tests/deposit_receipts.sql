@@ -20,6 +20,7 @@ insert into cp_private.team_admins(user_id,role) values
 set local role anon;
 do $$begin
  begin perform public.cp_get_deposit_receipt(null); raise exception 'anonymous'; exception when insufficient_privilege then null; end;
+ if has_function_privilege('anon','public.cp_advance_parcel(uuid,text,integer,boolean,text)','EXECUTE') then raise exception 'anonymous receipt edition'; end if;
 end$$;
 reset role;
 set local role authenticated;
@@ -60,8 +61,23 @@ begin
  if public.cp_track_public(first_tracking) is null or public.cp_track_public(second_tracking) is not null then raise exception 'public tracking scope'; end if;
  perform set_config('request.jwt.claim.sub',other,true);
  if public.cp_get_deposit_receipt(first_id) is not null then raise exception 'cross-office leak'; end if;
+ begin
+  perform public.cp_advance_parcel(second_id,'draft',0,true,'TG-DEPOT-02-CONSIGNES');
+  raise exception 'cross-office receipt';
+ exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000005',true);
  if public.cp_admin_parcel_removal_options(second_id)->>'blocked' is distinct from 'grouped'
  then raise exception 'grouped draft could be removed separately'; end if;
+ if public.cp_get_parcel(first_id)#>>'{events,0,termsVersion}' is distinct from 'TG-DEPOT-01-PROJET'
+ then raise exception 'old client lost its receipt edition'; end if;
+ begin
+  perform public.cp_advance_parcel(second_id,'draft',0,true,'INVALID');
+  raise exception 'bad edition accepted';
+ exception when invalid_parameter_value then null; end;
+ if public.cp_get_parcel(second_id)->>'status'<>'draft' then raise exception 'partial edition write'; end if;
+ perform public.cp_advance_parcel(second_id,'draft',0,true,'TG-DEPOT-02-CONSIGNES');
+ if public.cp_get_deposit_receipt(second_id)#>>'{parcels,1,events,0,termsVersion}' is distinct from 'TG-DEPOT-02-CONSIGNES'
+ then raise exception 'new edition missing from grouped reprint'; end if;
+
 end$$;
 rollback;

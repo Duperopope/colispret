@@ -1,13 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {receiptDetails, RECEIPT_VERSION, knownReceiptVersion, agency, company, registeredOffice} from '../src/receipt.js';
+import {receiptDetails, RECEIPT_VERSION, LEGACY_RECEIPT_VERSION, knownReceiptVersion, agency, company, registeredOffice} from '../src/receipt.js';
 
-test('projet de bon sans fausse réception, exclusion des produits dangereux et vérification SHEIN',()=>{
+test('nouvelles consignes sans limitation générale des droits ni fausse réception',()=>{
  const info=receiptDetails([]);
  assert.equal(info.received,'Non enregistré');
- assert.match(info.version,/PROJET/);
- assert.match(info.terms.flat().join(' '),/produits dangereux ne sont pas acceptés/);
- assert.match(info.terms.flat().join(' '),/SHEIN.*confirmer leur admissibilité/);
+ assert.equal(info.version,RECEIPT_VERSION);
+ const conditions=info.terms.flat().join(' ');
+ assert.match(conditions,/dangereux, illicites ou prohibés ne sont pas acceptés/);
+ assert.match(conditions,/dépasse 50 €.*500 DH/);
+ assert.match(conditions,/pièce d’identité et signe/);
+ assert.match(conditions,/Contactez rapidement l’agence/);
+ assert.doesNotMatch(conditions,/SHEIN|100 €|1 000 DH|10 jours/);
  assert.match(agency,/Saint-Étienne · SIRET 932 800 352 00035/);
  assert.match(company,/SIREN 932 800 352/);
  assert.match(registeredOffice,/69100 Villeurbanne · SIRET 932 800 352 00019/);
@@ -23,4 +27,12 @@ test('réimpression du bon avec horaire de Paris et agent du dépôt, sans les p
   assert.equal(knownReceiptVersion(version),false);
   assert.throws(()=>receiptDetails([{...deposit,termsVersion:version}]),/introuvable/);
  }
+});
+
+test('les anciennes éditions y compris les réceptions non versionnées restent historiques',()=>{
+ const event={status:'received',actorId:'TG-0001',at:'2026-07-14T22:15:00Z'};
+ const legacy=receiptDetails([{...event,termsVersion:LEGACY_RECEIPT_VERSION}]);
+ assert.equal(legacy.version,LEGACY_RECEIPT_VERSION);
+ assert.match(legacy.terms.flat().join(' '),/SHEIN/);
+ assert.deepEqual(receiptDetails([event]),legacy);
 });

@@ -135,7 +135,12 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
     }
    }else{
     assert.match(contents,/affranchissement/);
-    if(format==='receipt')assert.match(contents,/Projet non contractuel/);
+    if(format==='receipt'){
+     assert.match(contents,/TG-DEPOT-02-CONSIGNES/);
+     assert.match(contents,/50\s+€/);
+     assert.match(contents,/500\s+DH/);
+     assert.doesNotMatch(contents,/SHEIN|10 jours/);
+    }
    }
    if(connected){assert(contents.includes(trackingNumber));if(!sticker)assert(contents.includes('duperopope.github.io/colispret/#suivi'));assert(!contents.includes(parcel.id));}
    if(format==='a4'||format==='thermal'){

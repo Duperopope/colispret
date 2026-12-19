@@ -20,7 +20,7 @@ try {
  await click('Bon de dépôt · CG en projet');
  await p.locator('.cp-receipt').waitFor();
  const content=await p.locator('.cp-receipt').textContent();
- for(const x of ['Noé Essai','Amel Exemple','Couverture','TG-DEPOT-01-PROJET','SHEIN','Non enregistré','SIREN 932 800 352','SIRET 932 800 352 00019','SIRET 932 800 352 00035','Villeurbanne','Saint-Étienne'])assert(content.includes(x),x);
+ for(const x of ['Noé Essai','Amel Exemple','Couverture','TG-DEPOT-02-CONSIGNES','50 €','500 DH','Non enregistré','SIREN 932 800 352','SIRET 932 800 352 00019','SIRET 932 800 352 00035','Villeurbanne','Saint-Étienne'])assert(content.includes(x),x);
  await click('Retour');
  await p.locator('.record').first().click();
  await p.getByPlaceholder('TG-0001').fill('TG-0042');
@@ -32,7 +32,7 @@ try {
  const after=await p.locator('.cp-receipt').textContent();
  assert.doesNotMatch(after,/Document interne/);
  const footer=await p.locator('.cp-receipt footer').innerText();
- for(const legal of ['Prestataire : TATA GOLDEN','Agence de dépôt : TATA GOLDEN 42','Projet non contractuel','57 B rue Racine','77 rue Antoine Durafour'])assert(footer.includes(legal),legal);
+ for(const legal of ['Prestataire : TATA GOLDEN','Agence de dépôt : TATA GOLDEN 42','TG-DEPOT-02-CONSIGNES','57 B rue Racine','77 rue Antoine Durafour'])assert(footer.includes(legal),legal);
  assert(after.includes('TG-0042')&&after.includes('(Paris)')&&!after.includes('Non enregistré'));
  const pdf=await p.pdf({path:process.env.RECEIPT_PDF,preferCSSPageSize:true,printBackground:true});
  assert.equal(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length,1);
