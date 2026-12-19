@@ -70,3 +70,23 @@
  .cp-office-lanes .btn{flex:1 1 8rem;min-height:44px}
  .cp-office-archive-details .cp-account-actions>.btn{flex:1 1 10rem;min-height:44px}
 }
+
+.cp-account-onboarding-modes{padding:0;border:0;min-width:0}
+.cp-account-onboarding-modes legend{font-weight:700;margin-bottom:.5rem}
+.cp-account-onboarding-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.5rem}
+.cp-account-onboarding-choice{display:flex;align-items:flex-start;gap:.45rem;padding:.65rem;border:1px solid #d5e0dc;border-radius:.65rem;overflow-wrap:anywhere;cursor:pointer}
+.cp-account-onboarding-choice:has(:checked){background:#e8f4ec;border-color:#789d85}
+.cp-account-onboarding-choice input{margin-block-start:.27rem;flex:none}
+.cp-account-onboarding-choice strong,.cp-account-onboarding-choice small{display:block}
+.cp-account-onboarding-modes p,.cp-account-onboarding-pending p{margin-block:.4rem 0}
+.cp-account-onboarding-pending ol{padding-inline-start:1.55rem;margin:0}
+.cp-account-onboarding-pending ol li+li{margin-block-start:.35rem}
+.cp-account-search{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));
+ gap:.7rem;align-items:end;
+}
+.cp-account-admin-badge,.cp-operator-review>div:not(.cp-account-actions){
+ background:#edf4ee;border:1px solid #d5e0dc;border-radius:.65rem;padding:.45rem .6rem;
+}
+.cp-account-admin-badge{font-weight:650;line-height:1.2}
+@media (max-width:600px){.cp-person-line:has(.cp-account-admin-badge){flex-wrap:wrap}}

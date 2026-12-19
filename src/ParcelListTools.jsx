@@ -7,8 +7,8 @@ import './BatchPrint.css';
 
 export const batchLimit=30;
 export function storageSpot(parcel){
- if(parcel?.status!=='stored'||!Array.isArray(parcel.events))return '';
- const spot=parcel.events.find(event=>event.status==='stored')?.location;
+ if(parcel?.status!=='stored')return '';
+ const spot=parcel.storage_location||(Array.isArray(parcel.events)?parcel.events.find(event=>event.status==='stored')?.location:null);
  return typeof spot==='string'?spot.trim().slice(0,80):'';
 }
 export function StorageSpot({parcel}){

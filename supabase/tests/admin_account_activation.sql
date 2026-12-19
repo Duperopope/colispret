@@ -7,7 +7,7 @@ insert into cp_private.team_admins(user_id,role) values
  ('c1000000-0000-4000-8000-000000000001','dev_admin'),
  ('c1000000-0000-4000-8000-000000000002','tata_admin');
 insert into cp_private.actors(user_id,operator_id,role,site_id,active) values
- ('c1000000-0000-4000-8000-000000000003','TR-991203','carrier','c2000000-0000-4000-8000-000000000001',true),
+ ('c1000000-0000-4000-8000-000000000003','TG-991203','agency','c2000000-0000-4000-8000-000000000001',true),
  ('c1000000-0000-4000-8000-000000000004','TG-991204','agency','c2000000-0000-4000-8000-000000000001',true),
  ('c1000000-0000-4000-8000-000000000006','TG-991206','agency','c2000000-0000-4000-8000-000000000001',true);
 
@@ -63,7 +63,7 @@ begin
  if public.cp_activate_my_admin_invite() then raise exception 'JWT wrong email accepted'; end if;
  perform set_config('request.jwt.claims','{"aal":"aal1","email":"admin-fictif-3@example.invalid"}',true);
  if not public.cp_activate_my_admin_invite() or public.cp_activate_my_admin_invite() then raise exception 'activation or replay wrong'; end if;
- if public.cp_my_actor()->>'operator_id' is distinct from 'TR-991203' or public.cp_my_admin()->>'role' is distinct from 'tata_admin' then raise exception 'actor not preserved'; end if;
+ if public.cp_my_actor()->>'operator_id' is distinct from 'TG-991203' or public.cp_my_admin()->>'role' is distinct from 'tata_admin' then raise exception 'actor not preserved'; end if;
  begin perform public.cp_admin_team(); raise exception 'admin ops allowed before MFA';
  exception when insufficient_privilege then null; end;
  if not exists(select from cp_private.admin_audit where target_id=pending_id and actor_id=target_uid and details @> '{"claimed":true}') then raise exception 'activation audit missing'; end if;
@@ -73,6 +73,6 @@ begin
  perform set_config('request.jwt.claim.sub',target_uid::text,true);
  perform set_config('request.jwt.claims','{"aal":"aal1","email":"admin-fictif-3@example.invalid"}',true);
  if public.cp_my_admin() is not null or public.cp_activate_my_admin_invite() then raise exception 'revoked role replayed'; end if;
- if public.cp_my_actor()->>'operator_id' is distinct from 'TR-991203' then raise exception 'revocation changed operational role'; end if;
+ if public.cp_my_actor()->>'operator_id' is distinct from 'TG-991203' then raise exception 'revocation changed operational role'; end if;
 end $$;
 rollback;

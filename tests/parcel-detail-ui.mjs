@@ -127,7 +127,7 @@ try{
    assert.equal(await next.getByRole('button').first().isEnabled(),false,'La réception exige toujours la vérification');
    if(owner){
     assert.equal(await admin.count(),1);
-    assert.equal(await admin.getByRole('button').count(),4);
+    assert.equal(await admin.getByRole('button').count(),3);
    }else assert.equal(await admin.count(),0,'Les droits d’admin ne sont pas donnés aux agents');
    if(process.env.TEAM_DIR&&owner){
     const scroller=p.locator('#contenu');

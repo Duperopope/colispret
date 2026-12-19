@@ -100,3 +100,9 @@
  .cp-detail-contacts>.cp-edit-actions{display:grid;grid-template-columns:minmax(0,1fr)}
  .cp-detail-contacts>.cp-edit-actions .btn{justify-content:flex-start}
 }
+.cp-reserve-row{display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .7rem}
+#root .cp-reserve-row .cp-storage-edit{min-height:44px;padding-inline:.55rem;color:#205b47;text-decoration:underline;text-underline-offset:.2em}
+.cp-reserve-row [role=status]{flex-basis:100%;font-size:.87rem;color:#205b47}
+.cp-storage-dialog li+li{margin-block-start:.45rem}
+
+.cp-detail-transport-data .cp-link-scan-account{justify-self:start;margin-block-start:.4rem;padding-inline:.6rem}

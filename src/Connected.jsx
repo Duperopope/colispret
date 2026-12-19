@@ -36,6 +36,7 @@ import {ClientNameFields} from './ClientNameFields.jsx';
 import {usePublicLanguage} from './PublicLanguage.jsx';
 import './connected.css';
 import './ParcelDetail.css';
+import {ParcelStorageEdit} from './ParcelStorageEdit.jsx';
 import {ParcelDocuments} from './ParcelDocuments.jsx';
 
 const panelTitles={declarations:'Registre des objets à signaler',contacts:'Carnet clients',cities:'Couleurs de tri',offices:'Coordonnées des bureaux',admin:'Comptes d’accès',tariffs:'Tarifs de transport',transport:'Transport et véhicules', 'proof-demo':'Preuve de remise fictive'};
@@ -245,7 +246,7 @@ function PickupRelease({parcel,busy,scanned,onScan,onRelease,expires}) {
     </div>}
  </section>;
 }
-function ParcelDetail({parcel,actor,scannerOnly,busy,removal,advance,scannedId,startScan,print,attachCarrier,manageTransport,createTransport,chooseVehicle,openReceipt,goList,scanAgain,adminOperations,pickupRelease,contactActions,dispatchAction,statusAdmin,onStatusChanged,onInspectionChanged}) {
+function ParcelDetail({parcel,actor,scannerOnly,busy,removal,advance,scannedId,startScan,print,attachCarrier,manageTransport,createTransport,chooseVehicle,openReceipt,goList,scanAgain,adminOperations,pickupRelease,contactActions,dispatchAction,statusAdmin,onStatusChanged,onInspectionChanged,onStorageChanged}) {
  const tx=useTeamText(), id=useId();
  const next=parcel.status==='draft'?stages[0]:stages[stages.indexOf(parcel.status)+1];
  const authorized=next&&roleForStage(next)===actor.role;
@@ -261,7 +262,9 @@ function ParcelDetail({parcel,actor,scannerOnly,busy,removal,advance,scannedId,s
  const showTracking=tracking&&reference&&tracking!==reference;
  const canManageTransport=agency&&!parcel.archived&&parcel.transport?.profile_id&&vehicleStage(parcel.status);
  const changeScanAccount=canManageTransport&&attachCarrier;
- const hasAdminActions=Boolean(removal||changeScanAccount||adminOperations||dispatchAction), adminSection=useRef(null);
+ const reserveEditor=agency&&statusAdmin&&!parcel.archived&&(parcel.status==='stored'||parcel.storage_revision>0)?
+  <ParcelStorageEdit key={parcel.id} {...{parcel,busy}} onChanged={onStorageChanged}/>:null;
+ const hasAdminActions=Boolean(removal||adminOperations||dispatchAction), adminSection=useRef(null);
  return <section className="flow cp-parcel-detail" aria-label={tx("Colis partagé")}>
   <div className="row cp-detail-nav">
    <button type="button" className="btn secondary" disabled={busy} onClick={goList}><ArrowLeft size={17} aria-hidden="true" className="cp-op-back"/>{tx(scannerOnly?"Retour au scanner":"Tous les colis")}</button>
@@ -298,7 +301,6 @@ function ParcelDetail({parcel,actor,scannerOnly,busy,removal,advance,scannedId,s
     <h3 id={id+'-admin'}><ShieldCheck size={17} aria-hidden="true"/>{tx("Administration du colis")}</h3>
     <div className="row cp-detail-actions">
      {dispatchAction}
-     {changeScanAccount&&<button type="button" className="btn secondary" disabled={busy} onClick={attachCarrier}><Link2 size={17} aria-hidden="true"/>{parcel.carrier_user_id?tx("Mettre à jour le compte de scan"):tx("Associer le compte pour le scan")}</button>}
      {removal}
     </div>
     {adminOperations}
@@ -315,15 +317,16 @@ function ParcelDetail({parcel,actor,scannerOnly,busy,removal,advance,scannedId,s
    <div className="cp-detail-transport-data">
     {agency&&<div><small>{tx("Fiche transporteur")}</small><strong>{transportName(parcel.transport)}</strong></div>}
     <div><small>{tx("Véhicule")}</small><strong>{parcel.transport.vehicle_identifier||tx("Non renseigné")}</strong>{parcel.transport.vehicle_label&&<span dir="auto">{parcel.transport.vehicle_label}</span>}</div>
-    {agency&&<div><small>{tx("Accès au scan d’enlèvement")}</small><strong>{parcel.carrier_user_id?tx("Compte conducteur associé"):tx("Aucun compte associé à ce colis")}</strong></div>}
+    {agency&&<div><small>{tx("Accès au scan d’enlèvement")}</small><strong>{parcel.carrier_user_id?tx("Compte conducteur associé"):tx("Aucun compte associé à ce colis")}</strong>{changeScanAccount&&<button type="button" className="btn secondary cp-link-scan-account" disabled={busy} onClick={attachCarrier}><Link2 size={17} aria-hidden="true"/>{parcel.carrier_user_id?tx("Mettre à jour le compte de scan"):tx("Associer le compte pour le scan")}</button>}</div>}
    </div>
-   {agency&&<StorageSpot parcel={parcel}/>}
+   {agency&&(parcel.status==='stored'||reserveEditor)&&<div className="cp-reserve-row"><StorageSpot parcel={parcel}/>{reserveEditor}</div>}
    {canManageTransport&&(chooseVehicle||manageTransport)&&<div className="cp-detail-actions cp-vehicle-actions">
     {chooseVehicle&&<button type="button" className="btn secondary" disabled={busy} onClick={chooseVehicle}><Truck size={17} aria-hidden="true"/>{parcel.transport.vehicle_identifier?tx("Modifier le véhicule"):tx("Renseigner le véhicule")}</button>}
     {manageTransport&&<button type="button" className="btn secondary" disabled={busy} onClick={manageTransport}>{tx("Ouvrir la fiche transporteur")}</button>}
    </div>}
    {createTransport&&<button type="button" className="btn text cp-vehicle-create" disabled={busy} onClick={createTransport}><Plus size={17} aria-hidden="true"/>{tx("Créer une fiche transporteur")}</button>}
   </section>}
+  {!parcel.transport&&agency&&(parcel.status==='stored'||reserveEditor)&&<section className="cp-detail-section cp-reserve-row"><StorageSpot parcel={parcel}/>{reserveEditor}</section>}
   {!parcel.transport&&createTransport&&<section className="cp-detail-section cp-detail-transport">
    <h3><Truck size={19} aria-hidden="true"/>{tx("Transport")}</h3>
    <button type="button" className="btn secondary cp-vehicle-create" disabled={busy} onClick={createTransport}><Plus size={17} aria-hidden="true"/>{tx("Créer une fiche transporteur")}</button>
@@ -663,7 +666,7 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
   if(fresh?.id!==id||!fresh.data||fresh.source_site_id!==actor?.site_id){
    setAssignment({id,blocked:'Ce colis n’est plus accessible depuis ce bureau.'});return;
   }
-  if(!vehicleStage(fresh.status)||!fresh.transport?.profile_id){
+  if(fresh.archived||!vehicleStage(fresh.status)||!fresh.transport?.profile_id){
    setAssignment({id,blocked:'Ce colis ne permet plus de modifier le compte de scan.'});return;
   }
   applyVehicleParcel(fresh);
@@ -674,10 +677,36 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
   const current=directory.carriers.find(c=>c.user_id===fresh.carrier_user_id);
   if(!profile){setAssignment({id,blocked:'La fiche transporteur liée au colis n’est plus disponible.'});return;}
   if(!carrier){
-   setAssignment({id,fresh,current,manage:true,blocked:directory.carriers.length?
+   let available=[];
+   if(!profile.carrier_user_id&&directory.carriers.some(c=>c.site_id===actor.site_id)){
+    const options=await cloudRPC('cp_available_scan_accounts',{p_parcel_id:id});
+    if(!Array.isArray(options))throw Error('Impossible de charger les comptes conducteurs. Réessayez.');
+    available=options.filter(c=>c.user_id&&c.operator_id&&c.site_id===actor.site_id);
+   }
+   setAssignment({id,fresh,current,available,selected:'',manage:!available.length,blocked:available.length?null:directory.carriers.length?
     'Aucun compte conducteur actif n’est lié à cette fiche.':'Aucun compte conducteur actif dans ce bureau.'});return;
   }
   setAssignment({id,fresh,current,carrier,blocked:fresh.carrier_user_id===carrier.user_id?'Ce colis utilise déjà ce compte conducteur.':null});
+ }
+ async function linkExistingScanAccount(choice){
+  const fresh=choice?.fresh,carrier=choice?.available?.find(c=>c.user_id===choice.selected);
+  if(!fresh||!carrier||choice.blocked)return;
+  try{
+   const result=await cloudRPC('cp_link_existing_scan_account',{p_parcel_id:fresh.id,p_profile_id:fresh.transport.profile_id,
+    p_carrier_user_id:carrier.user_id,p_expected_status:fresh.status,p_expected_status_revision:fresh.status_revision||0});
+   if(result?.profile_id!==fresh.transport.profile_id||result.carrier_user_id!==carrier.user_id)throw Error('Lien non confirmé. Revérifiez le compte avant de recommencer.');
+   setAssignment({id:choice.id,fresh,current:choice.current,carrier,linkedNow:true,
+    blocked:fresh.carrier_user_id===carrier.user_id?'Ce colis utilise déjà ce compte conducteur.':null});
+  }catch(e){
+   if(e?.status===401)throw e;
+   setAssignment({id:choice.id,fresh,current:choice.current});
+   if(e?.code==='40001')throw Error('Ce colis a changé entre-temps. Revérifiez le compte de scan.');
+   if(e?.reason==='carrier_linked'||e?.reason==='carrier_unavailable')throw Error('Ce compte n’est plus disponible pour cette fiche. Revérifiez le compte.');
+   if(e?.reason==='assignment_unavailable')throw Error('Ce colis ne permet plus de modifier le compte de scan.');
+   if(e?.reason==='CP_CARRIER_MFA_REQUIRED')throw Error('La double vérification administrateur est requise pour associer un compte.');
+   if(e?.status===0)throw Error('Lien non confirmé. Revérifiez le compte avant de recommencer.');
+   throw e;
+  }
  }
  async function saveTransportAccount(choice){
   if(!choice?.fresh||!choice.carrier||choice.blocked)return;
@@ -859,6 +888,7 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
     <ParcelDetail {...{actor,parcel,busy,scannerOnly,scannedId:!scanProof?.purpose&&scanProof?.status===parcel.status&&scanProof?.statusRevision===(parcel.status_revision||0)?scanProof.id:null,print:setPrint}}
      statusAdmin={Boolean(admin&&elevated&&!parcel.archived)}
      onStatusChanged={next=>{applyVehicleParcel(next);setScanProof(null);setPickupExpiry(null);setNotice('');}}
+     onStorageChanged={next=>{applyVehicleParcel(next);setScanProof(null);setPickupExpiry(null);}}
      onInspectionChanged={next=>{applyVehicleParcel(next);setNotice('');bumpRegister(version=>version+1);}}
      goList={()=>{select(null);setLastScannedId(null);setScanProof(null);setError('')}}
      scanAgain={lastScannedId===parcel.id?()=>beginScan(null,parcel.id):undefined}
@@ -992,6 +1022,8 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
    </div>
   </form></Dialog>}
   {assignment&&<ParcelScanAccount {...{assignment,busy,error}} onClose={closeAssignment}
+   onPick={selected=>setAssignment(current=>current?{...current,selected}:current)}
+   onLink={()=>perform(()=>linkExistingScanAccount(assignment))}
    onConfirm={()=>perform(()=>saveTransportAccount(assignment))}
    onCheck={()=>perform(()=>attachTransportAccount(assignment.id))}
    onManage={()=>{if(!busy&&assignment.manage)openTransportFromParcel(assignment.fresh,'account');}}/>}

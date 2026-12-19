@@ -39,6 +39,9 @@ try{
  // This workspace uses a synthetic Postgres instance. All app RPCs below run migrations
  // and actual role checks; only the Supabase Auth transport is stubbed.
  await sql.query("update cp_private.actors set role='carrier',operator_id='TR-880404',site_id=$1 where user_id=$2",[origin,secondDriver]);
+ const occupied=await rpc('cp_save_transport_profile',{p_first_name:'Transport',p_last_name:'Archivé',p_company:'',p_phone:'',p_id:null,p_site_id:origin});
+ await rpc('cp_link_transport_account',{p_profile_id:occupied.id,p_carrier_user_id:secondDriver});
+ await sql.query('update cp_private.transport_profiles set active=false where id=$1',[occupied.id]);
  for(const index of [2,3]){
   await sql.query('insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())',[driverFor(index),'driver-'+index+'@example.invalid']);
   await sql.query("insert into cp_private.actors(user_id,operator_id,role,site_id,active) values($1,$2,'carrier',$3,true)",[driverFor(index),'TR-88110'+index,origin]);
@@ -78,20 +81,23 @@ try{
   await row.click();
   const noHorizontalScroll=()=>p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
   assert(await noHorizontalScroll(),'Fiche colis : défilement horizontal');
-  await button('Associer le compte pour le scan',detail).click();
+  const transport=detail.getByRole('region',{name:'Transport',exact:true});
+  await button('Associer le compte pour le scan',transport).click();
   const account=p.getByRole('dialog',{name:'Compte de scan du colis'});
   const original=await rpc('cp_get_parcel',{p_id:fixture.id});
   const publicBefore=await rpc('cp_track_public',{p_tracking_number:fixture.tracking},null,'aal1','anon');
-  await account.getByRole('button',{name:'Ouvrir la fiche transporteur',exact:true}).waitFor();
+  const picker=account.getByRole('combobox',{name:'Compte conducteur existant',exact:true});
+  await picker.waitFor();
   assert(await noHorizontalScroll(),'Association : défilement horizontal');
   assert.equal(original.carrier_user_id,null);
   assert.equal(await button('Confirmer l’association',account).count(),0);
-  await button('Ouvrir la fiche transporteur',account).click();
-  await p.getByRole('combobox',{name:'Compte du conducteur',exact:true}).selectOption(selectedDriver);
-  await button('Confirmer le lien').click();
+  assert.equal(await button('Lier à cette fiche',account).isEnabled(),false);
+  assert.equal(await picker.locator('option').evaluateAll(options=>options.some(x=>x.value==='e8100000-0000-4000-8000-000000000004')),false,'Un conducteur déjà affecté à une fiche archivée est exclu');
+  await picker.selectOption(selectedDriver);
+  await button('Lier à cette fiche',account).click();
+  await account.getByRole('status').getByText('Compte lié à la fiche. Confirmez maintenant pour ce colis.').waitFor();
   assert.equal((await rpc('cp_get_parcel',{p_id:fixture.id})).carrier_user_id,null,'Le lien à la fiche ne modifie pas implicitement un colis existant');
-  await button('Retour au colis').click();
-  await button('Associer le compte pour le scan',detail).click();
+  assert.equal(await rpc('cp_get_parcel',{p_id:fixture.id},selectedDriver,'aal1'),null,'Le conducteur ne voit pas un colis non confirmé');
   await button('Confirmer l’association',account).waitFor();
   if(process.env.RECETTE_SCREENSHOTS&&index===1)await account.screenshot({path:process.env.RECETTE_SCREENSHOTS+'/association-mobile.png'});
   await button('Confirmer l’association',account).click();
@@ -104,6 +110,25 @@ try{
   assert.deepEqual((await rpc('cp_get_parcel',{p_id:fixture.id})).events,original.events);
   const writes=await sql.query("select count(*)::int as count from cp_private.admin_audit where target_id=$1 and action='assign_carrier'",[fixture.id]);
   assert.equal(writes.rows[0].count,1,'L’association doit laisser une seule trace');
+  const move=p.getByRole('dialog',{name:'Modifier l’emplacement'});
+  await transport.getByText('Réserve : Bac 2',{exact:false}).waitFor();
+  await button('Modifier l’emplacement',transport).click();
+  await move.getByLabel('Nouvel emplacement',{exact:true}).fill('Étagère B-12');
+  await move.getByLabel('Motif du changement d’emplacement',{exact:true}).fill('Zone de rangement corrigée');
+  const saveReserve=button('Enregistrer l’emplacement',move);
+  assert.equal(await saveReserve.isEnabled(),false,'La présence physique doit être confirmée');
+  await move.getByRole('checkbox').check();
+  await saveReserve.click();
+  await move.waitFor({state:'hidden'});
+  await transport.getByText(/Réserve.*Étagère B-12/).waitFor();
+  const moved=await rpc('cp_get_parcel',{p_id:fixture.id});
+  assert.equal(moved.storage_location,'Étagère B-12');
+  assert.equal(moved.storage_revision,1);
+  assert.equal(moved.status,'stored');
+  assert.equal(moved.source_site_id,original.source_site_id);
+  assert.deepEqual(moved.events,original.events,'Le scan de stockage n’est pas réécrit');
+  assert.equal((await rpc('cp_get_parcel',{p_id:fixture.id},selectedDriver,'aal1')).storage_location,'Étagère B-12');
+  assert.equal(await rpc('cp_get_parcel',{p_id:fixture.id},secondDriver,'aal1'),null);
   const modal=p.getByRole('dialog',{name:'Statut du colis'});
   const chosen=modal.getByRole('combobox',{name:'Nouveau statut de gestion',exact:true});
   const save=button('Enregistrer le statut de gestion',modal);
@@ -130,6 +155,7 @@ try{
   await detail.or(row).first().waitFor();
   if(await row.isVisible())await row.click();
   await detail.getByText('Compte conducteur associé',{exact:true}).waitFor();
+  await detail.getByText(/Réserve.*Étagère B-12/).waitFor();
   await button('Tous les colis',detail).click();
   await button('Rechercher ou trier').click();
   await p.getByLabel('Filtrer par statut de gestion',{exact:true}).selectOption('delivered');
