@@ -4,6 +4,7 @@ import {cloudRPC} from './cloud.js';
 import {statuses} from './common.jsx';
 import {TeamTutorial} from './TeamTutorial';
 import {ParcelContactGrant} from './ParcelContactGrant.jsx';
+import {ArchivedOfficeDetails} from './ArchivedOfficeDetails.jsx';
 import './admin-grid.css';
 import {Archive,ArchiveRestore,ArrowLeft,ArrowLeftRight,Building2,LayoutGrid,PackageCheck,PackagePlus,Pencil,ScanLine,ShieldCheck,Truck,UserPlus,UserRound,UserX,Users} from 'lucide-react';
 
@@ -127,6 +128,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
  const [adminInviteTarget,setAdminInviteTarget]=useState('');
  const [showInvite,setShowInvite]=useState(false);
  const [renaming,setRenaming]=useState(null),[renameError,setRenameError]=useState('');
+ const [officeLane,setOfficeLane]=useState('active'),[archiveDetails,setArchiveDetails]=useState(null);
  const [officeAction,setOfficeAction]=useState(null),[officeError,setOfficeError]=useState('');
  const [officePreview,setOfficePreview]=useState(null),[previewRetry,setPreviewRetry]=useState(0);
  useEffect(()=>{
@@ -141,7 +143,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
  },[officeAction,previewRetry]);
  const officeBlockers=officePreview?.result;
  const officeBlocked=Boolean(officeBlockers?.parcels.length||officeBlockers?.accounts||officeBlockers?.pending_invites||officeBlockers?.linked_transport);
- function chooseOfficeAction(site){setRenaming(null);setDual(null);setOfficeError('');setOfficePreview(null);setOfficeAction(site);}
+ function chooseOfficeAction(site){setArchiveDetails(null);setRenaming(null);setDual(null);setOfficeError('');setOfficePreview(null);setOfficeAction(site);}
  const [secret,setSecret]=useState(null),[confirm,setConfirm]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const tata=admin?.role==='tata_admin', technical=admin?.role==='dev_admin';
  const allowed=tata||technical;
@@ -162,6 +164,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
   setSecret(null);choose('security');setAdminInviteTarget(account.user_id);
  }
  function choose(next){
+  setOfficeLane('active');setArchiveDetails(null);
   setView(next);setAdminInviteTarget('');setShowInvite(false);setNotice('');setPerson({});setEmail('');setAdminEmail('');setOwnerName({});setError('');setConfirm(null);setEdit(null);setRenaming(null);setDual(null);setOfficeAction(null);setOfficeError('');
   if(next==='carrier'||next==='people'){
    setRole(next==='carrier'?'carrier':'agency');
@@ -242,7 +245,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
  }
 
  function beginRename(site){
-  setOfficeAction(null);setDual(null);setRenameError('');setNotice('');
+  setArchiveDetails(null);setOfficeAction(null);setDual(null);setRenameError('');setNotice('');
   setRenaming({id:site.id,oldName:site.name,name:site.name});
  }
  async function renameOffice(e){
@@ -284,11 +287,20 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    const result=await cloudRPC('cp_admin_set_site_active',{p_site_id:id,p_active:nextActive});
    if(result!==true)throw new Error('Le changement du bureau n’a pas été confirmé.');
    setTeam(previous=>previous&&({...previous,sites:previous.sites.map(s=>s.id===id?{...s,active:nextActive}:s)}));
-   setOfficeAction(null);
+   setOfficeAction(null);setOfficeLane(nextActive?'active':'archived');
    setNotice(nextActive?'Bureau réactivé.':'Bureau retiré. L’historique est conservé.');
    try{setTeam(await cloudRPC('cp_admin_team'));}catch{/* Confirmation reçue ; conserver le résultat affiché. */}
   }catch(e){setOfficeError(siteError(e));if(active){setOfficePreview(null);setPreviewRetry(n=>n+1);}}
   finally{setBusy(false);}
+ }
+ function chooseOfficeLane(lane){
+  setOfficeLane(lane);setArchiveDetails(null);setRenaming(null);setDual(null);setOfficeAction(null);setOfficeError('');
+ }
+ async function finishOfficeDelete(id){
+  setArchiveDetails(null);
+  setTeam(previous=>previous&&({...previous,sites:previous.sites.filter(s=>s.id!==id)}));
+  setNotice('Bureau inutilisé supprimé.');
+  try{setTeam(await cloudRPC('cp_admin_team'));}catch{/* The confirmed removal remains visible. */}
  }
  async function revoke(){
   const target=confirm;
@@ -351,6 +363,18 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
     </dl>
    </div>}
    {view==='sites'&&<>
+   <div className="cp-admin-nav cp-office-lanes" role="group" aria-label={tx("Listes de bureaux")}>
+    <button type="button" className="btn secondary" aria-pressed={officeLane==='active'} disabled={busy} onClick={()=>chooseOfficeLane('active')}>
+     <Building2 size={17} aria-hidden="true"/>{tx("Bureaux actifs")} <small aria-hidden="true">{sites.filter(s=>s.active).length}</small>
+    </button>
+    <button type="button" className="btn secondary" aria-pressed={officeLane==='archived'} disabled={busy} onClick={()=>chooseOfficeLane('archived')}>
+     <Archive size={17} aria-hidden="true"/>{tx("Bureaux archivés")} <small aria-hidden="true">{sites.filter(s=>!s.active).length}</small>
+    </button>
+   </div>
+   <button type="button" className="btn text" disabled={busy} onClick={()=>perform(async()=>{
+    setTeam(await cloudRPC('cp_admin_team'));chooseOfficeLane(officeLane);
+   })}>{tx("Actualiser la liste des bureaux")}</button>
+   {officeLane==='active'&&<>
    <form className="flow" onSubmit={addSite}>
     <h3>{tx("Ajouter un bureau")}</h3>
     <label className="field"><span>{tx("Nom du bureau")}</span><input value={siteLabel} onChange={e=>setSiteLabel(e.target.value)} required maxLength={100} placeholder={tx("Ville, pays")}/></label>
@@ -371,17 +395,24 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
      {officeRenameForm(s.id)}
     </li>)}
    </ul>}
-   {sites.some(s=>!s.active)&&<details className="cp-offices-archived">
-    <summary>{tx("Bureaux retirés")}</summary>
-    <ul className="records">{sites.filter(s=>!s.active).map(s=><li className="record cp-account-record" key={s.id}>
+   </>}
+   {officeLane==='archived'&&<section className="flow cp-offices-archived" aria-label={tx("Bureaux archivés")}>
+    <h3>{tx("Bureaux archivés")}</h3>
+    <p>{tx("Les bureaux archivés ne sont plus proposés pour les nouveaux colis. Leur historique reste consultable.")}</p>
+    {!sites.some(s=>!s.active)?<p>{tx("Aucun bureau archivé.")}</p>:<ul className="records">{sites.filter(s=>!s.active).map(s=><li className="record cp-account-record" key={s.id}>
      <span><strong>{s.name}</strong> · {tx(kinds[s.kind])??s.kind}</span>
      <div className="cp-account-actions">
+      <ActionIcon icon={Archive} label={tx("Voir les rattachements")} disabled={busy} onClick={()=>{
+       setRenaming(null);setOfficeAction(null);setDual(null);setOfficeError('');setArchiveDetails(s);
+      }}>{tx("Voir les rattachements")}</ActionIcon>
       <ActionIcon icon={Pencil} label={tx("Renommer le bureau")} disabled={busy} onClick={()=>beginRename(s)}>{tx("Renommer")}</ActionIcon>
       <ActionIcon icon={ArchiveRestore} label={tx("Réactiver le bureau")} disabled={busy} onClick={()=>chooseOfficeAction(s)}>{tx("Réactiver le bureau")}</ActionIcon>
      </div>
      {officeRenameForm(s.id)}
-    </li>)}</ul>
-   </details>}
+     {archiveDetails?.id===s.id&&<ArchivedOfficeDetails key={s.id} site={archiveDetails} allowDelete={technical}
+      onClose={()=>setArchiveDetails(null)} onDeleted={finishOfficeDelete} onMutation={setBusy}/>}
+    </li>)}</ul>}
+   </section>}
    {officeAction&&<section className="cp-setup flow" aria-label={tx(officeAction.active?"Confirmer le retrait du bureau":"Confirmer la réactivation du bureau")}>
     <h3 tabIndex={-1} ref={focusAccountHeading}>{officeAction.name}</h3>
     <p>{tx(officeAction.active?"Le bureau ne sera plus proposé pour les nouveaux colis ou comptes. L’historique reste consultable.":"Le bureau sera de nouveau disponible dans les sélections.")}</p>

@@ -1,4 +1,5 @@
 import {chromium,devices} from 'playwright';
+import {checkPrintedParcelQR} from './check-printed-parcel-qr.mjs';
 import assert from 'node:assert/strict';
 const url=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
 assert(['localhost','127.0.0.1'].includes(new URL(url).hostname));
@@ -20,7 +21,14 @@ try{
   p.setDefaultTimeout(7500);
   p.on('pageerror',err=>errors.push(err.message));
   let deny=false,changedOffice=false;
-  await p.addInitScript(()=>{window.printed=0;window.print=()=>window.printed++;});
+  await p.addInitScript(()=>{
+   const open=window.open.bind(window);window.printed=0;
+   window.open=(...args)=>{
+    const target=open(...args);
+    if(target)target.print=()=>{window.printed++;};
+    return target;
+   };
+  });
   await p.route('https://*.supabase.co/**',route=>{
    const name=new URL(route.request().url()).pathname.split('/').pop(), args=route.request().postDataJSON();
    requests.push([name,args]);
@@ -85,6 +93,7 @@ try{
   await p.locator('.cp-preview-title [role=status]').getByText('1 page · 2 colis').waitFor();
   assert.equal(await p.locator('.cp-a4 .cp-label').count(),2);
   assert.deepEqual(await p.locator('.cp-city-stripe bdi').allTextContents(),['Fès','Rabat']);
+  await checkPrintedParcelQR(p,[rows[0].id,rows[1].id],'Étiquettes A4 en lot');
   assert.equal(await p.evaluate(()=>window.printed),0,'Aucune impression sans validation dans l’aperçu');
   assert.deepEqual(requests.slice(marker).map(([name,args])=>name==='cp_get_parcel'?args.p_id:name),
    ['cp_my_actor',rows[1].id,rows[0].id]);
@@ -92,11 +101,16 @@ try{
   await p.locator('.cp-preview-title [role=status]').getByText('3 pages · 2 colis').waitFor();
   assert.equal(await p.locator('.cp-receipt').count(),2);
   assert.equal(await p.locator('.cp-a4 .cp-label').count(),2);
+  await checkPrintedParcelQR(p,[rows[0].id,rows[1].id],'Bons et étiquettes ensemble pour plusieurs colis individuels');
   await p.getByLabel('Format').selectOption('receipt');
   await p.locator('.cp-preview-title [role=status]').getByText('2 pages · 2 colis').waitFor();
   assert.equal(await p.locator('.cp-receipt').count(),2);
+  const printWindow=p.waitForEvent('popup');
   await button('Imprimer').click();
-  assert.equal(await p.evaluate(()=>window.printed),1);
+  const printed=await printWindow;
+  await p.waitForFunction(()=>window.printed===1);
+  assert.equal(await printed.locator('.cp-print-isolated .cp-receipt').count(),2);
+  await printed.close();
   await p.goBack();
   await check('LOT-B').waitFor();
   assert(await check('LOT-B').isChecked());
@@ -123,6 +137,16 @@ try{
   await button('Étiquette QR').click();
   await p.locator('.cp-thermal').waitFor();
   assert.equal(await p.locator('.cp-thermal').count(),1,'Édition individuelle inchangée');
+  await checkPrintedParcelQR(p,[rows[1].id],'Étiquette thermique individuelle');
+  const help=p.getByText('Ancienne étiquette ?', {exact:false});
+  assert.equal(await help.isVisible(),true,'L’aide des anciens QR s’affiche à l’écran');
+  await p.emulateMedia({media:'print'});
+  assert.equal(await help.isVisible(),false,'L’aide ne s’imprime pas sur l’étiquette');
+  await p.emulateMedia({media:'screen'});
+  await button('Retour').click();
+  await button('Tout imprimer').click();
+  await p.locator('.cp-receipt + .cp-a4 + .cp-slip').waitFor();
+  await checkPrintedParcelQR(p,[rows[1].id],'Dossier complet d’un colis individuel');
   assert.deepEqual(errors,[]);
   await c.close();
   console.log(width+' px : recherche, tri, lot, refus hors bureau et réimpression individuelle vérifiés.');

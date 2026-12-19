@@ -178,3 +178,30 @@
   .cp-thermal>.cp-label{position:absolute;inset:var(--cp-thermal-safe);height:auto}
   .cp-thermal>.cp-label.cp-sorted{position:absolute}
 }
+
+/* The complete dossier uses plain A4, not precut labels. A lone sticker
+   keeps the same 100 × 150 mm size as thermal stock and is centred. */
+.cp-label-count{
+ flex:none;white-space:nowrap;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;
+ border:.2mm solid #333;border-radius:.7mm;padding:.7mm 1mm;
+}
+.cp-a4-dossier[data-stickers="1"]{grid-template-columns:100mm;grid-template-rows:150mm;place-content:center}
+.cp-a4-dossier[data-stickers="2"]{grid-template-rows:136.5mm;align-content:center}
+.cp-a4-dossier[data-stickers="3"]>.cp-slot:last-child{grid-column:1/-1;width:93mm;justify-self:center}
+@media print{
+ .cp-a4-dossier[data-stickers="1"]>.cp-slot{width:100mm;height:150mm;left:55mm;top:73.5mm}
+ .cp-a4-dossier[data-stickers="2"]>.cp-slot{top:80.25mm}
+ .cp-a4-dossier[data-stickers="3"]>.cp-slot:last-child{left:58.5mm}
+ /* Browser print engines disagree on rounding a sheet with full-height
+    content. Reserve submillimetre tolerance without resizing the stock or QR. */
+ .cp-print-isolated .cp-sheet{height:296.4mm}
+ .cp-print-isolated .cp-thermal{height:149.4mm}
+}
+/* A standard address can still wrap with the handling band in place. Reserve
+   that band's physical height rather than consuming the QR's space. */
+.cp-label.cp-label-roomy.cp-label-has-marks{gap:1mm}
+.cp-label.cp-label-roomy.cp-label-has-marks>.cp-address:not(.cp-address-small){
+ font-size:15px;line-height:18px;padding-block:0
+}
+.cp-label-roomy.cp-label-has-marks>.cp-address:not(.cp-address-small)>div:first-of-type{font-size:17px;line-height:20px}
+.cp-label-roomy.cp-label-has-marks .cp-address h2{margin-bottom:1mm}

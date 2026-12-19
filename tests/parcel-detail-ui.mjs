@@ -34,6 +34,7 @@ try{
      p_reason:'Réaffectation vérifiée',p_custody_confirmed:true});
     shown={...shown,depot_site_id:'new'};return route.fulfill({json:{current_destination:{id:'new',name:'Nouveau dépôt fictif'},status:'labelled'}});
    }
+   if(name==='cp_admin_parcel_removal_options')return route.fulfill({json:{action:'delete',status:'draft',status_revision:0,revision:0,blocked:null}});
    if(name==='cp_admin_parcel_operations')return route.fulfill({json:operations});
    if(name==='cp_admin_held_parcels')return route.fulfill({json:{parcels:shown.operational_hold?[shown]:[],next_cursor:null}});
    if(name==='cp_admin_update_parcel_operations'){
@@ -167,7 +168,7 @@ try{
      await confirmation.waitFor();
      await button('Annuler',confirmation).click();
      await confirmation.waitFor({state:'hidden'});
-     assert.equal(requests.includes('cp_delete_parcel_draft'),false);
+     assert.equal(requests.includes('cp_admin_apply_parcel_removal'),false);
     }
    }
   }else{

@@ -13,6 +13,7 @@
 .cp-preview-settings select{min-height:44px;width:100%;min-width:0;border:1px solid #dce1dd;border-radius:10px;padding:6px 10px;background:#f7f9f7;color:#132e32;font:500 14px/1.15 Inter,system-ui,sans-serif;text-overflow:ellipsis}
 .cp-preview-disclaimer{display:flex;align-items:center;gap:6px;margin:9px 0 0;color:#7a3d10;font-size:12px}
 .cp-preview-disclaimer svg{flex:none}
+.cp-preview-qr-help{margin:8px 0 0;color:#435e57;font-size:12px;line-height:1.35}
 .cp-preview-help{margin-top:5px;color:#546566;font-size:12px}
 .cp-preview-help summary{display:list-item;padding-block:5px;cursor:pointer}
 .cp-preview-help p{margin:0 0 6px}

@@ -1,13 +1,13 @@
 // Display only pricing totals and logistics context. No customer data, invoice
 // identifiers, tax, payment records or persistence enter the print document.
-export function openTariffPrint({quote,city,amount,tx,language='fr'}){
+export function openTariffPrint({quote,city,amount,tx,language='fr',title='Estimation non facturée',office}){
  const view=window.open('','_blank');
  if(!view||view.closed)return false;
  view.opener=null;
  const doc=view.document, isDarija=language==='ary';
  doc.documentElement.lang=isDarija?'ary-MA':'fr';
  doc.documentElement.dir=isDarija?'rtl':'ltr';
- doc.title=tx('Estimation non facturée');
+ doc.title=tx(title);
  const append=(parent,tag,value,attrs={})=>{
   const element=doc.createElement(tag);
   if(value!==undefined)element.textContent=value;
@@ -33,13 +33,14 @@ export function openTariffPrint({quote,city,amount,tx,language='fr'}){
  `);
  const main=append(doc.body,'main');
  append(main,'p','TATA GOLDEN',{class:'brand'});
- append(main,'h1',tx('Estimation non facturée'));
+ append(main,'h1',tx(title));
  const when=new Intl.DateTimeFormat(isDarija?'ar-MA':'fr-FR',{dateStyle:'long',timeStyle:'short'}).format(new Date(quote.calculatedAt));
  append(main,'time',when,{datetime:quote.calculatedAt});
  const lines=append(main,'dl');
  const price=new Intl.NumberFormat('fr-FR',{style:'currency',currency:quote.currency});
  const kg=new Intl.NumberFormat(isDarija?'ar-MA':'fr-FR',{style:'unit',unit:'kilogram',maximumFractionDigits:3});
  for(const [label,value] of [
+  ...(office?[['Bureau de départ',office]]:[]),
   ['Sens du transport',tx(quote.direction==='MA-FR'?'Maroc → France':'France → Maroc')],
   ['Ville de destination',city],
   ['Nombre de colis',String(quote.parcelCount)],

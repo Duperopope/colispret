@@ -4,10 +4,13 @@ const url=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
 assert(['localhost','127.0.0.1'].includes(new URL(url).hostname));
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
 const origin='15000000-0000-4000-8000-000000000001', office='15000000-0000-4000-8000-000000000002';
+const legacy='15000000-0000-4000-8000-000000000003',empty='15000000-0000-4000-8000-000000000004';
 const session={access_token:'fixture.'+Buffer.from(JSON.stringify({aal:'aal2'})).toString('base64url')+'.fixture',refresh_token:'fixture',user:{id:'fixture'}};
-let sites=[{id:origin,kind:'agency',name:'Bureau test départ',active:true}];
-const p=await browser.newPage({viewport:{width:360,height:720},isMobile:true,hasTouch:true,locale:'fr-FR'});
-let blocker='CP_SITE_HAS_OPEN_PARCELS',previewBlocked=true,writes=0,renames=0,admin={role:'dev_admin'};
+let sites=[{id:origin,kind:'agency',name:'Bureau test départ',active:true},
+ {id:legacy,kind:'agency',name:'Bureau ancien',active:false},{id:empty,kind:'agency',name:'Bureau inutilisé',active:false}];
+const width=Number(process.env.CP_ARCHIVE_WIDTH)||360;
+const p=await browser.newPage({viewport:{width,height:720},isMobile:width<600,hasTouch:width<600,locale:'fr-FR'});
+let blocker='CP_SITE_HAS_OPEN_PARCELS',previewBlocked=true,writes=0,renames=0,deletes=0,revision='7',admin={role:'dev_admin'};
 const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(7500);
 try{
  await p.route('https://*.supabase.co/**',async route=>{
@@ -43,6 +46,19 @@ try{
     assert.equal(args.p_site_id,office);
     json={active:true,parcels:previewBlocked?[{stage:2,status:'labelled',total:1,arrival:1,departure:0,both:0}]:[],accounts:0,pending_invites:0,linked_transport:0};
     break;
+   case 'cp_admin_site_archive_preview': {
+    const target=sites.find(s=>s.id===args.p_site_id);
+    assert(target&&!target.active);
+    const dependencies=target.id===legacy?{'cp_private.parcels':2,operational_audit:1}:{};
+    json={site_id:target.id,name:target.name,kind:target.kind,revision,dependencies,can_delete:target.id===empty};
+    break;
+   }
+   case 'cp_admin_delete_unused_site':
+    assert.deepEqual(args,{p_site_id:empty,p_expected_revision:revision,p_expected_name:'Bureau inutilisé'});
+    deletes++;
+    if(deletes===1){revision='8';return route.fulfill({status:409,json:{code:'40001',message:'CP_SITE_ARCHIVE_STALE'}});}
+    sites=sites.filter(s=>s.id!==empty);
+    json={id:empty,deleted:true};break;
    case 'cp_admin_set_site_active':
     writes++;assert.equal(args.p_site_id,office);
     if(blocker){previewBlocked=true;return route.fulfill({status:400,json:{code:'55000',message:blocker}});}
@@ -62,6 +78,34 @@ try{
  await login();
  await button('Comptes et accès').click();
  await p.getByRole('group',{name:'Sections d’administration'}).getByRole('button',{name:'Bureaux',exact:true}).click();
+ const lanes=p.getByRole('group',{name:'Listes de bureaux'});
+ const activeTab=lanes.getByRole('button',{name:'Bureaux actifs',exact:true});
+ const archivedTab=lanes.getByRole('button',{name:'Bureaux archivés',exact:true});
+ await archivedTab.click();
+ const archives=p.getByRole('region',{name:'Bureaux archivés',exact:true});
+ const old=archives.getByRole('listitem').filter({hasText:'Bureau ancien'});
+ const unused=archives.getByRole('listitem').filter({hasText:'Bureau inutilisé'});
+ const detail=archives.getByRole('region',{name:'Détail du bureau archivé'});
+ await old.getByRole('button',{name:'Voir les rattachements'}).click();
+ await detail.getByText('Colis : 2',{exact:true}).waitFor();
+ await detail.getByText('Journal des opérations : 1',{exact:true}).waitFor();
+ assert.equal(await detail.getByRole('button',{name:'Supprimer ce bureau inutilisé'}).count(),0);
+ await unused.getByRole('button',{name:'Voir les rattachements'}).click();
+ await detail.getByRole('button',{name:'Supprimer ce bureau inutilisé'}).click();
+ const confirmed=detail.getByRole('group',{name:'Confirmer la suppression du bureau'});
+ await confirmed.waitFor();assert.equal(deletes,0);
+ await detail.getByRole('button',{name:'Annuler',exact:true}).click();
+ assert.equal(deletes,0);
+ await detail.getByRole('button',{name:'Supprimer ce bureau inutilisé'}).click();
+ await confirmed.getByRole('button',{name:'Confirmer la suppression définitive'}).click();
+ await detail.getByRole('alert').getByText(/changé entre-temps/).waitFor();
+ assert.equal(deletes,1);assert(await unused.isVisible());
+ await detail.getByRole('button',{name:'Vérifier à nouveau'}).click();
+ await detail.getByRole('button',{name:'Supprimer ce bureau inutilisé'}).click();
+ await confirmed.getByRole('button',{name:'Confirmer la suppression définitive'}).click();
+ await p.getByText('Bureau inutilisé supprimé.',{exact:true}).waitFor();
+ assert.equal(deletes,2);assert.equal(await unused.count(),0);assert(await old.isVisible());
+ await activeTab.click();
  await button('Activer départ et arrivée').click();
  assert.equal(await p.getByRole('region',{name:'Confirmer le retrait du bureau',exact:true}).count(),0);
  await button('Confirmer départ et arrivée').click();
@@ -110,8 +154,8 @@ try{
  await confirmation.getByRole('button',{name:'Vérifier à nouveau',exact:true}).click();
  await confirmation.getByRole('button',{name:'Confirmer le retrait du bureau',exact:true}).click();
  await p.getByText('Bureau retiré. L’historique est conservé.').waitFor();
- assert.equal(await p.getByRole('listitem').filter({hasText:'Bureau fictif Casablanca'}).count(),0);
- await p.getByText('Bureaux retirés',{exact:true}).click();
+ await archives.getByRole('listitem').filter({hasText:'Bureau fictif Casablanca'}).waitFor();
+ assert.equal(await archivedTab.getAttribute('aria-pressed'),'true');
  await bureau.getByRole('button',{name:'Réactiver le bureau'}).click();
  await button('Confirmer la réactivation du bureau').click();
  await p.getByText('Bureau réactivé.',{exact:true}).waitFor();

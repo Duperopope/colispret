@@ -5,6 +5,8 @@ import {readFile,readdir} from 'node:fs/promises';
 const root=new URL('../supabase/',import.meta.url);
 const pg=new PGlite();
 const files=[
+ 'site_archive_disposal',
+ 'parcel_removal_stepup','delete_parcel_draft',
  'parcel_management_status','parcel_scan_account_checked','parcel_inspection_workflow',
  'parcel_contact_permission','parcel_corrections',
  'transport_profiles','transport_profile_lifecycle','parcel_vehicle_checked','site_archiving',
@@ -17,6 +19,7 @@ try{
  create schema auth;
  create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,is_anonymous bool default false,is_sso_user bool default false,deleted_at timestamptz,banned_until timestamptz,confirmation_sent_at timestamptz);
  create table auth.mfa_factors(user_id uuid,status text);
+ create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users(id));
  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
  create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$;
  grant usage on schema auth to anon,authenticated;`);

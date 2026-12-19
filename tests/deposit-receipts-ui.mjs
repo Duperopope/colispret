@@ -1,4 +1,5 @@
 import {chromium} from 'playwright';
+import {checkPrintedParcelQR} from './check-printed-parcel-qr.mjs';
 import {createServer} from 'vite';
 import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
@@ -74,6 +75,7 @@ try{
  const qr=await page.locator('.cp-preview-pages .cp-qr img, .cp-preview-pages img.cp-qr').evaluateAll(nodes=>nodes.map(x=>x.src));
  assert.equal(qr.length,2);
  assert.notEqual(qr[0],qr[1]);
+ await checkPrintedParcelQR(page,[id,other],'Deux étiquettes thermiques depuis le bon groupé');
  await btn('Retour').click();
  await btn('Tous les colis').click();
  await page.getByRole('button',{name:/Boîte B/}).click();
@@ -81,6 +83,7 @@ try{
  await page.locator('.cp-thermal').waitFor();
  assert.equal(await page.locator('.cp-thermal').count(),1,'Étiquette individuelle même dans un bon groupé');
  assert.match(await page.locator('.cp-thermal').innerText(),/TG-BBBB/);
+ await checkPrintedParcelQR(page,[other],'Étiquette individuelle depuis le deuxième colis du bon');
  assert.equal(await page.locator('#cp-print-format option[value=dossier]').count(),0,'Le dossier groupé ne se compose pas depuis une seule étiquette');
  await btn('Retour').click();
  badGroup=true;await btn('Tout imprimer').click();
@@ -92,6 +95,7 @@ try{
  assert.equal(await page.locator('.cp-a4 img.cp-qr').count(),2);
  const allCodes=await page.locator('.cp-a4 img.cp-qr').evaluateAll(nodes=>nodes.map(node=>node.src));
  assert.equal(new Set(allCodes).size,2,'Un QR unique par colis');
+ await checkPrintedParcelQR(page,[id,other],'Dossier A4 complet depuis le deuxième colis');
  assert.equal(await page.locator('.cp-receipt').count(),1);
  assert.equal(await page.locator('.cp-thermal').count(),0,'Ne pas mélanger le papier A4 et thermique');
  const printed=await mkdtemp(join(tmpdir(),'colispret-dossier-'));
@@ -126,6 +130,7 @@ try{
  await page.locator('.cp-receipt + .cp-a4').waitFor();
  assert.equal(await page.locator('.cp-receipt').count(),1,'Un seul bon pour les membres d’un même dépôt dans le lot');
  assert.equal(await page.locator('.cp-a4 .cp-label').count(),2,'Deux étiquettes distinctes dans le lot');
+ await checkPrintedParcelQR(page,[id,other],'Bons et étiquettes de plusieurs colis groupés');
  assert.match(await page.locator('.cp-receipt').innerText(),/Bon de dépôt groupé/);
  assert.deepEqual(errors,[]);
  console.log('Bon multi-colis : création, reprise, réimpression et QR distincts vérifiés.');

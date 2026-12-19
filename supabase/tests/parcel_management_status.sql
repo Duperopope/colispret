@@ -123,14 +123,11 @@ begin
   raise exception 'stale manual revision accepted';
  exception when serialization_failure then null; end;
  scratch:=public.cp_create_profile_parcel(contacts,depot,profile,vehicle_id);
- if not public.cp_delete_parcel_draft((scratch->>'id')::uuid,scratch->>'tracking_number')
+ if public.cp_admin_parcel_removal_options((scratch->>'id')::uuid)->>'action' is distinct from 'delete'
  then raise exception 'ordinary draft no longer removable'; end if;
- scratch:=public.cp_create_profile_parcel(contacts,depot,profile,vehicle_id);
  perform public.cp_set_parcel_management_status((scratch->>'id')::uuid,0,'draft',0,'inspection','Note interne');
- begin
-  perform public.cp_delete_parcel_draft((scratch->>'id')::uuid,scratch->>'tracking_number');
-  raise exception 'audit-bearing draft deleted';
- exception when object_not_in_prerequisite_state then null; end;
+ if public.cp_admin_parcel_removal_options((scratch->>'id')::uuid)->>'action' is distinct from 'archive'
+ then raise exception 'audit-bearing draft not protected'; end if;
 end $$;
 reset role;
 do $$

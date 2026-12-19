@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react'
+import {TariffQuote} from './TariffQuote.jsx';
 import {useTeamText} from './TeamLanguage';
 import {cloudRPC} from './cloud.js'
 import {moneyToMinor,tariffCityKey} from './pricing.js'
@@ -34,10 +35,12 @@ function fromRule(rule){
 // the permission boundary; this adapter never writes until explicit submit.
 export function TariffAdmin({rpc=cloudRPC}){
  const tx=useTeamText();
+ const [mode,setMode]=useState('rules');
  const [team,setTeam]=useState(null),[officeId,setOffice]=useState(''),[rules,setRules]=useState(null)
  const [draft,setDraft]=useState(empty),[busy,setBusy]=useState(false),[saving,setSaving]=useState(false)
  const [error,setError]=useState(''),[message,setMessage]=useState(''),[reload,setReload]=useState(0)
  const offices=(team?.sites??[]).filter(s=>['agency','both'].includes(s.kind))
+ const selectedOffice=offices.find(s=>s.id===officeId);
  const operators=(team?.operators??[]).filter(a=>a.site_id===officeId&&a.role==='agency'&&a.active)
  const labelAgent=id=>{
   const a=team?.operators?.find(a=>a.user_id===id)
@@ -81,6 +84,10 @@ export function TariffAdmin({rpc=cloudRPC}){
   {busy&&<p role="status">{tx('Chargement des bureaux…')}</p>}
   {error&&<p role="alert">{tx(error)}</p>}
   {message&&<p role="status">{tx(message)}</p>}
+  {offices.length>0&&<div className="row" role="group" aria-label={tx('Tarifs et devis')}>
+   <button type="button" className={'btn '+(mode==='rules'?'primary':'secondary')} aria-pressed={mode==='rules'} disabled={saving} onClick={()=>setMode('rules')}>{tx('Grille de tarifs')}</button>
+   <button type="button" className={'btn '+(mode==='quote'?'primary':'secondary')} aria-pressed={mode==='quote'} disabled={saving} onClick={()=>setMode('quote')}>{tx('Préparer un devis')}</button>
+  </div>}
   {team&&<>
    <label className="field"><span>{tx('Bureau de départ')}</span><select value={officeId} disabled={saving} onChange={e=>selectOffice(e.target.value)}>
     <option value="">{tx('Choisir un bureau')}</option>
@@ -90,7 +97,9 @@ export function TariffAdmin({rpc=cloudRPC}){
   </>}
   {officeId&&<button type="button" className="btn secondary" onClick={refresh} disabled={saving}>{tx('Recharger la grille')}</button>}
   {officeId&&rules===null&&!error&&<p role="status">{tx('Chargement des tarifs…')}</p>}
-  {rules!==null&&<>
+  {mode==='quote'&&!officeId&&offices.length>0&&<p className="hint">{tx('Choisissez un bureau actif pour préparer un devis.')}</p>}
+  {mode==='quote'&&rules!==null&&selectedOffice&&<TariffQuote key={officeId} office={selectedOffice} operators={operators} rules={rules} directions={directions}/>}
+  {mode==='rules'&&rules!==null&&<>
    {rules.length?<ul className="records">{rules.map(rule=><li className="record" key={rule.id}>
     <span>{tx(directions[rule.direction])} · {rule.city??tx('Toutes les villes')} · {rule.agentId?labelAgent(rule.agentId):tx('Tarif du bureau')} · {format(rule.rateMinorPerKg)} {rule.currency}/kg · {tx('minimum')} {format(rule.minimumMinor)} {rule.currency} · {rule.active?tx('Actif'):tx('Inactif')} · {tx(rule.minimumMode==='per_deposit'?'Par bon de dépôt':'Par colis')}</span>
     <button className="btn secondary" type="button" disabled={saving} onClick={()=>{setDraft(fromRule(rule));setError('');setMessage('')}}>{tx('Modifier')}</button>

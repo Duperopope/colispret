@@ -1,0 +1,6 @@
+.cp-tariff-quote{min-width:0;padding:clamp(.65rem,2.4vw,1.3rem);border:1px solid #d5e0dc;border-radius:.85rem;background:#fff}
+.cp-tariff-quote-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.65rem}
+.cp-tariff-quote-result dl{display:grid;gap:.45rem;margin:0 0 .55rem}
+.cp-tariff-quote-result dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:.65rem;overflow-wrap:anywhere;border-bottom:1px solid #d5e0dc;padding:.3rem 0}
+.cp-tariff-quote-result dl>div:last-child{font-weight:750}
+.cp-tariff-quote-result dd{margin:0;text-align:end}

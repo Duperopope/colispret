@@ -63,3 +63,10 @@
 [data-team-admin] .cp-person-permissions[role=group] label{
  display:flex;align-items:center;gap:.5rem;min-height:44px;
 }
+.cp-office-lanes .btn{flex:1 1 11rem;min-width:0}
+.cp-office-archive-details{grid-column:1/-1;width:100%;margin-block-start:.45rem;min-width:0}
+.cp-office-archive-details h3{display:flex;align-items:center;gap:.45rem;overflow-wrap:anywhere}
+@media(max-width:600px){
+ .cp-office-lanes .btn{flex:1 1 8rem;min-height:44px}
+ .cp-office-archive-details .cp-account-actions>.btn{flex:1 1 10rem;min-height:44px}
+}

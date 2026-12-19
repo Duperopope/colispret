@@ -4,7 +4,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
 assert(['localhost','127.0.0.1'].includes(new URL(url).hostname));
 const browser=await chromium.launch();
 const origin='15000000-0000-4000-8000-000000000001',depot='15000000-0000-4000-8000-000000000002',driver='15000000-0000-4000-8000-000000000003',profile='15000000-0000-4000-8000-000000000004',vehicle='15000000-0000-4000-8000-000000000005',id='15000000-0000-4000-8000-000000000006';
-const session={access_token:'fixture.'+Buffer.from(JSON.stringify({aal:'aal2'})).toString('base64url')+'.fixture',refresh_token:'fixture',user:{id:'fixture'}};
+const session={access_token:'fixture.'+Buffer.from(JSON.stringify({aal:'aal2'})).toString('base64url')+'.fixture',refresh_token:'fixture',user:{id:'fixture',email:'admin@example.invalid'}};
 let sites=[{id:origin,kind:'agency',name:'Saint-Étienne',active:true}],profiles=[],row=null,invited=false,deletions=0,assignments=0,uncertain=true;
 const width=Number(process.env.CP_ASSIGN_TEST_WIDTH)||360;
 const p=await browser.newPage({viewport:{width,height:720},isMobile:width<600,hasTouch:width<600});
@@ -15,7 +15,9 @@ try{
   let json;
   switch(name){
    case 'token':json=session;break;
-   case 'user':json={...session.user,factors:[]};break;
+   case 'user':json={...session.user,factors:[{id:origin,factor_type:'totp',status:'verified'}]};break;
+   case 'challenge':json={id:vehicle};break;
+   case 'verify':assert.deepEqual(args,{challenge_id:vehicle,code:'123456'});json=session;break;
    case 'cp_my_actor':json={role:'agency',operator_id:'TG-9901',site_id:origin};break;
    case 'cp_my_admin':json={role:'dev_admin'};break;
    case 'cp_admin_health':json={schema_version:'fixture'};break;
@@ -44,11 +46,12 @@ try{
     assert.deepEqual([args.p_data.sender.firstName,args.p_data.sender.lastName,args.p_data.sender.name],['Mina','El Exemple','Mina El Exemple']);
     json=row={id,status:'draft',source_site_id:origin,created_at:'2026-01-01T10:00:00Z',tracking_number:'TG-1234-5678-90AB-CDEF-1234',carrier_user_id:null,
      transport:{profile_id:profile,first_name:'Nabil',last_name:'El Exemple',vehicle_identifier:null},data:args.p_data,events:[]};break;
-   case 'cp_delete_parcel_draft':
-    assert.deepEqual(args,{p_id:id,p_tracking_number:row.tracking_number});
+   case 'cp_admin_parcel_removal_options':json={action:'delete',status:'draft',status_revision:0,revision:0};break;
+   case 'cp_admin_apply_parcel_removal':
+    assert.deepEqual(args,{p_parcel_id:id,p_action:'delete',p_expected_revision:0,p_expected_status:'draft',p_expected_status_revision:0,p_reason:'Erreur de saisie'});
     deletions++;
     if(deletions===1)return route.fulfill({status:409,json:{code:'40001'}});
-    row=null;json=true;break;
+    row=null;json={id,action:'delete'};break;
    case 'cp_set_parcel_vehicle_checked':
     assert.deepEqual(args,{p_parcel_id:id,p_vehicle_id:vehicle,p_expected_vehicle_id:null,p_expected_status:'draft',p_expected_profile_id:profile});json=row={...row,transport:{...row.transport,vehicle_id:vehicle,vehicle_identifier:'PARC-07'}};break;
    case 'cp_admin_assign_carrier_checked':
@@ -133,12 +136,19 @@ try{
  const confirmation=p.getByRole('dialog',{name:'Supprimer ce brouillon ?'});
  await confirmation.getByRole('button',{name:'Annuler'}).click();
  assert.equal(deletions,0);
+ const submitRemoval=async()=>{
+  await confirmation.getByLabel('Motif de la modification').fill('Erreur de saisie');
+  await confirmation.getByLabel('Votre mot de passe administrateur').fill('mot de passe fictif');
+  await button('Vérifier mon mot de passe').click();
+  await confirmation.getByLabel('Code à 6 chiffres de l’application').fill('123456');
+  await button('Confirmer la suppression').click();
+ };
  await button('Supprimer le brouillon').click();
- await button('Confirmer la suppression').click();
- await p.getByText('Ce brouillon n’est plus disponible. Actualisez la liste des colis.').waitFor();
+ await submitRemoval();
+ await p.getByText('Le colis a changé entre-temps. Vérifiez la fiche avant de recommencer.').waitFor();
  assert.equal(deletions,1);
- await button('Supprimer le brouillon').click();
- await button('Confirmer la suppression').click();
+ await button('Revérifier le colis').click();
+ await submitRemoval();
  await p.getByText('Brouillon supprimé.',{exact:true}).waitFor();
  await p.getByText('Aucun envoi dans ce bureau',{exact:true}).waitFor();
  assert.equal(deletions,2);assert.equal(await button('Supprimer le brouillon').count(),0);

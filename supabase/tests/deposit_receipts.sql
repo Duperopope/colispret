@@ -61,10 +61,7 @@ begin
  perform set_config('request.jwt.claim.sub',other,true);
  if public.cp_get_deposit_receipt(first_id) is not null then raise exception 'cross-office leak'; end if;
  perform set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000005',true);
- begin
-   perform public.cp_delete_parcel_draft(second_id,second_tracking);
-   raise exception 'grouped draft deleted';
- exception when serialization_failure then null;
- end;
+ if public.cp_admin_parcel_removal_options(second_id)->>'blocked' is distinct from 'grouped'
+ then raise exception 'grouped draft could be removed separately'; end if;
 end$$;
 rollback;

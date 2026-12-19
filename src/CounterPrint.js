@@ -21,6 +21,10 @@ export async function prepareParcelDocuments(options){
   preparePrint({...options,format:'slip',offset:0}),
   options.depositReceipt?preparePrint({...options,format:'manifest',offset:0}):null
  ]);
+ for(const paper of pack.querySelectorAll('.cp-a4')){
+  paper.classList.add('cp-a4-dossier');
+  paper.dataset.stickers=String(paper.childElementCount);
+ }
  pack.append(...slips.children,...(manifest?manifest.children:[]));
  pack.dataset.format='dossier';
  return pack;

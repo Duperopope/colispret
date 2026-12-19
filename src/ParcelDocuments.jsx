@@ -21,7 +21,7 @@ export function ParcelDocuments({id,busy,print,openReceipt}){
   <ul className="cp-document-list">
    {rows.map(([format,label,size,Icon])=><li key={format}>
     <button type="button" aria-label={tx(label)} className="cp-document-row" disabled={busy}
-     onClick={()=>grouped&&['receipt','manifest'].includes(format)?openReceipt(format):print(format)}>
+     onClick={()=>grouped?openReceipt(format,['thermal','slip'].includes(format)):print(format)}>
      <span className="cp-document-icon"><Icon size={18} aria-hidden="true"/></span>
      <span className="cp-document-name">
       <strong>{tx(label)}</strong>{grouped&&['thermal','slip'].includes(format)&&<small>{tx('Ce colis uniquement')}</small>}

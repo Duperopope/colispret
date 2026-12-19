@@ -4,6 +4,7 @@ const url='https://npduxphuhsalmkmlhebs.supabase.co';
 const publicKey='sb_publishable_Mm-hU9FxjTFjnX5C52C2SA_BVaWzvBx';
 export const cloudConfigured=Boolean(publicKey&&url);
 const allowed=new Set([
+ 'cp_admin_parcel_removal_options','cp_admin_apply_parcel_removal','cp_admin_archived_parcels',
  'cp_parcel_management_status','cp_set_parcel_management_status',
  'cp_record_parcel_inspection','cp_correct_parcel_contact','cp_correct_parcel_dispatch','cp_parcel_status_correction','cp_correct_parcel_status',
 'cp_pickup_policy_v1','cp_configure_pickup_v1','cp_confirm_pickup_release_v1','cp_admin_rename_site','cp_pricing_my_rules','cp_pricing_admin_list','cp_pricing_admin_save','cp_refresh_parcel_vehicle','cp_set_parcel_vehicle_checked','cp_admin_transport_profile_lifecycle','cp_admin_site_retirement_preview','cp_admin_parcel_destination_options','cp_admin_reassign_parcel_destination','cp_admin_parcel_operations','cp_admin_update_parcel_operations','cp_admin_held_parcels','cp_create_deposit_receipt','cp_get_deposit_receipt','cp_declaration_sites','cp_weekly_declarations','cp_add_parcel_declaration','cp_my_actor','cp_activate_my_team','cp_activate_my_agency','cp_list_parcels','cp_dispatch_options','cp_create_parcel','cp_delete_parcel_draft','cp_advance_parcel','cp_city_colors','cp_set_city_color','cp_my_admin','cp_activate_my_admin','cp_activate_my_admin_invite','cp_admin_add_site','cp_admin_enable_dual_site','cp_admin_set_site_active','cp_admin_team','cp_admin_health','cp_admin_invite','cp_admin_invite_named','cp_admin_invite_owner_named','cp_admin_invite_owner_account','cp_admin_update_operator_named','cp_admin_revoke','cp_claim_invite','cp_search_contacts','cp_save_contact','cp_delete_contact','cp_office_profiles','cp_set_office_profile','cp_admin_update_operator','cp_admin_invite_owner','cp_admin_revoke_owner','cp_page_parcels','cp_get_parcel','cp_transport_directory','cp_save_transport_profile','cp_save_transport_vehicle','cp_link_transport_account','cp_create_profile_parcel','cp_admin_assign_carrier','cp_set_parcel_vehicle']);
@@ -12,6 +13,7 @@ let loginFactors=null; // null only after the factor check has allowed the sessi
 const fail=(message,status,code)=>Object.assign(new Error(message),{status,code});
 for(const name of ['cp_my_parcel_permissions','cp_admin_parcel_contact_permission','cp_admin_set_parcel_contact_permission'])allowed.add(name);
 allowed.add('cp_admin_assign_carrier_checked');
+for(const name of ['cp_admin_site_archive_preview','cp_admin_delete_unused_site'])allowed.add(name);
 const messages={
  invalid_credentials:'Adresse ou mot de passe incorrect.',
  email_not_confirmed:'Confirmez votre adresse avant de vous connecter.',
@@ -40,11 +42,15 @@ async function request(path,data,{token,expectsBody=true,method='POST'}={}){
   const reason=typeof value?.message==='string'&&/^(?:transport_invalid|profile_unavailable|vehicle_unavailable|vehicle_duplicate|carrier_unavailable|carrier_linked|vehicle_required|site_unavailable|assignment_unavailable)$/.test(value.message)?value.message:null;
   const parcelReason=typeof value?.message==='string'&&
    /^CP_PARCEL_(?:OPERATIONS_STALE|NOT_STORED|ON_HOLD)$/.test(value.message)?value.message:null;
+  const officeArchiveReason=['/rest/v1/rpc/cp_admin_site_archive_preview','/rest/v1/rpc/cp_admin_delete_unused_site'].includes(path)&&
+   typeof value?.message==='string'&&/^CP_SITE_(?:ARCHIVE_LINKED|ARCHIVE_STALE|NOT_FOUND|RETRY)$/.test(value.message)?value.message:null;
   const officeRenameReason=path==='/rest/v1/rpc/cp_admin_rename_site'&&typeof value?.message==='string'&&
    /^CP_SITE_(?:INVALID_NAME|NAME_CONFLICT|NOT_FOUND|RENAME_CONFLICT)$/.test(value.message)?value.message:null;
   const flowReason=typeof value?.message==='string'&&/^CP_(?:INSPECTION_REQUIRED|WITHDRAWAL_QR_REQUIRED)$/.test(value.message)?value.message:null;
+  const removalReason=(path==='/rest/v1/rpc/cp_admin_apply_parcel_removal'||path==='/rest/v1/rpc/cp_delete_parcel_draft')&&
+   typeof value?.message==='string'&&/^CP_REMOVAL_(?:STEP_UP_REQUIRED|STALE|BLOCKED)$/.test(value.message)?value.message:null;
   const fleetReason=path==='/rest/v1/rpc/cp_admin_transport_profile_lifecycle'&&typeof value?.message==='string'&&/^CP_TRANSPORT_(?:STALE|LINKED|IN_USE)$/.test(value.message)?value.message:null;
-  throw Object.assign(fail((parcelReason==='CP_PARCEL_ON_HOLD'?'Ce colis est mis de côté. L’enlèvement est bloqué.':null)||(reason==='vehicle_required'?'Le bureau doit renseigner le véhicule avant l’enlèvement.':null)||messages[code]||(response.status===429?'Trop de tentatives. Réessayez dans quelques minutes.':response.status===401?'Reconnectez-vous à l’espace équipe.':'Le service équipe a refusé la demande.'),response.status,code),reason||officeReason||officeRenameReason||parcelReason||fleetReason||mfaCarrier||flowReason?{reason:reason||officeReason||officeRenameReason||parcelReason||fleetReason||mfaCarrier||flowReason}:{});
+  throw Object.assign(fail((parcelReason==='CP_PARCEL_ON_HOLD'?'Ce colis est mis de côté. L’enlèvement est bloqué.':null)||(reason==='vehicle_required'?'Le bureau doit renseigner le véhicule avant l’enlèvement.':null)||messages[code]||(response.status===429?'Trop de tentatives. Réessayez dans quelques minutes.':response.status===401?'Reconnectez-vous à l’espace équipe.':'Le service équipe a refusé la demande.'),response.status,code),reason||officeReason||officeArchiveReason||officeRenameReason||parcelReason||fleetReason||mfaCarrier||flowReason||removalReason?{reason:reason||officeReason||officeArchiveReason||officeRenameReason||parcelReason||fleetReason||mfaCarrier||flowReason||removalReason}:{});
  }
  if(expectsBody&&value===null&&path.startsWith('/auth/'))throw fail('La connexion n’a pas pu être confirmée.',502);
  return value;
@@ -203,4 +209,50 @@ export async function cloudRPC(name,params={}){
 // This endpoint never receives the signed-in operator's access token.
 export function trackPublic(trackingNumber){
  return request('/rest/v1/rpc/cp_track_public',{p_tracking_number:trackingNumber});
+}
+
+// Re-authenticate with the current account through Supabase Auth only. The
+// previous UI session stays active until the same user completes MFA. No
+// password, TOTP or transient credential is stored in the browser or sent to
+// a business RPC.
+export async function beginParcelRemovalStepUp(password){
+ const turn=epoch,user=current?.user,deadline=Date.now()+105000;
+ const live=()=>turn===epoch&&Date.now()<deadline&&idleRemaining();
+ if(!user?.email||loginFactors!==null||!idleRemaining()||assurance(current.token)!=='aal2')
+  throw fail('Reconnectez-vous à l’espace administrateur.',401);
+ if(typeof password!=='string'||!password)throw fail('Saisissez votre mot de passe.',400);
+ let candidate=null,done=false;
+ async function discard(){
+  if(done)return;
+  done=true;
+  const temporary=candidate;candidate=null;
+  if(temporary)await request('/auth/v1/logout?scope=local',{}, {token:temporary.token,expectsBody:false}).catch(()=>{});
+ }
+ try{
+  const signingIn=request('/auth/v1/token?grant_type=password',{email:user.email,password});
+  password='';
+  candidate=session(await signingIn);
+  if(!live()||candidate.user.id!==user.id)throw fail('L’identité du compte n’a pas pu être confirmée.',403);
+  const identity=await request('/auth/v1/user',undefined,{token:candidate.token,method:'GET'});
+  if(!live()||identity?.id!==user.id)throw fail('L’identité du compte n’a pas pu être confirmée.',403);
+  const factors=checkedFactors(identity).filter(f=>f.status==='verified');
+  if(!factors.length)throw fail('Une application d’authentification doit être configurée.',403);
+  return {factors,cancel:discard,verify:async(id,code)=>{
+   if(done||!live()||!candidate)throw fail('Cette confirmation n’est plus disponible.',401);
+   if(!factors.some(f=>f.id===id)||!/^\d{6}$/.test(code))throw fail('Saisissez les six chiffres de l’application d’authentification.',400);
+   const path='/auth/v1/factors/'+id;
+   const challenge=await request(path+'/challenge',{}, {token:candidate.token});
+   if(done||!live()||!candidate||!uuid.test(challenge?.id||''))throw fail('Cette confirmation n’est plus disponible.',401);
+   const response=await request(path+'/verify',{challenge_id:challenge.id,code},{token:candidate.token});
+   const verified=session({...response,user:response.user||candidate?.user});
+   if(done||!live())throw fail('Cette confirmation n’est plus disponible.',401);
+   if(verified.user.id!==user.id||assurance(verified.token)!=='aal2')
+    throw fail('La double authentification n’a pas été confirmée.',403);
+   // MFA can invalidate the previous Auth session. Adopt the verified session
+   // so the ordinary application remains signed in under the same identity.
+   done=true;candidate=null;const confirmedTurn=++epoch;
+   current=verified;pending=null;loginFactors=null;markActivity();await saveCurrent();
+   if(confirmedTurn!==epoch)throw fail('Cette confirmation n’est plus disponible.',401);
+  }};
+ }catch(error){void discard();throw error;}
 }

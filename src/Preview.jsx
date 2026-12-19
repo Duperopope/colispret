@@ -5,6 +5,7 @@ import {ArrowLeft,Printer,RotateCcw,Info} from 'lucide-react';
 import {preparePrint} from './printing.js';
 import {prepareCounterPrint,prepareParcelDocuments} from './CounterPrint.js';
 import {native} from './common.jsx';
+import {openParcelPrintWindow} from './ParcelNativePrint.js';
 import './Preview.css';
 
 const formatChoices=[['dossier','Dossier complet · A4'],['counter','Bons et étiquettes ensemble · A4'],['a4','Étiquettes A4 · 4 par page'],['thermal','Étiquettes thermiques · 100 × 150 mm'],['receipt','Bons de dépôt · A4'],['slip','Bons de livraison · A4'],['manifest','Liste de remise groupée · A4']];
@@ -57,8 +58,10 @@ export function Preview({parcels,sender,cityColors,close,initialFormat='a4',init
   if(state.loading||state.error||!documentRoot.current?.isConnected)return;
   try{
    const bridge=native();
-   if(bridge)await bridge.print(`ColisPrêt — ${formats.find(([value])=>value===format)[1]}`);
-   else window.print();
+   const title=`ColisPrêt · ${tx(formats.find(([value])=>value===format)[1])}`;
+   if(bridge)await bridge.print(title);
+   else if(!openParcelPrintWindow(documentRoot.current,{title,thermal:format==='thermal',printLabel:tx("Imprimer"),closeLabel:tx("Fermer")}))
+    throw Error('Popup unavailable');
   }catch{setState(current=>({...current,error:'La fenêtre d’impression n’a pas pu être ouverte. Réessayez ou revenez aux colis.'}));}
  }
  return createPortal(
@@ -73,6 +76,7 @@ export function Preview({parcels,sender,cityColors,close,initialFormat='a4',init
     {format==='a4'&&<label htmlFor="cp-print-offset">{tx("Emplacements déjà utilisés")}<select id="cp-print-offset" value={offset} onChange={event=>setOffset(Number(event.target.value))}><option value={0}>{tx("0 · commencer en haut à gauche")}</option><option value={1}>{tx("1 · commencer en haut à droite")}</option><option value={2}>{tx("2 · commencer en bas à gauche")}</option><option value={3}>{tx("3 · commencer en bas à droite")}</option></select></label>}
    </div>
    {['receipt','counter','dossier'].includes(format)&&<p className="cp-preview-disclaimer"><Info size={15} aria-hidden="true"/>{tx('Projet à valider par TATA GOLDEN avant utilisation.')}</p>}
+   {connected&&['a4','thermal','dossier','counter'].includes(format)&&<p className="cp-preview-qr-help">{tx('Ancienne étiquette ? Scannez-la dans ColisPrêt, ou réimprimez-la pour ouvrir le site avec la caméra.')}</p>}
    <details className="cp-preview-help">
     <summary>{tx("Conseils d’impression")}</summary>
     <p>{format==='thermal'?tx("Papier 100 × 150 mm."):tx("Papier A4.")}{' '+tx("Taille réelle / 100 %, sans marges ni en-têtes ajoutés. Choisissez « Enregistrer au format PDF » dans la fenêtre d’impression pour télécharger le document.")}</p>

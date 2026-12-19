@@ -18,7 +18,7 @@ test('print preview fits narrow screens, retains paper size and keeps controls o
    res.end(await server.transformIndexHtml('/colispret/__preview-fixture',`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="root"></div><script type="module">
    import React from 'react';import {createRoot} from 'react-dom/client';import {Preview} from '/src/Preview.jsx';import {PublicLanguage,LanguageSwitch} from '/src/PublicLanguage.jsx';import '/src/style.css';
    function Test(){const [open,setOpen]=React.useState(false);const openButton=React.useRef(null);return open?React.createElement(Preview,{connected:true,parcels:[${JSON.stringify(example)}],initialFormat:'receipt',close:()=>{setOpen(false);requestAnimationFrame(()=>openButton.current?.focus());}}):React.createElement('main',null,React.createElement(LanguageSwitch),React.createElement('button',{ref:openButton,onClick:()=>setOpen(true)},'Ouvrir'));
-   }createRoot(document.querySelector('#root')).render(React.createElement(PublicLanguage,null,React.createElement(Test)));window.print=()=>window.printRequests=(window.printRequests||0)+1;
+   }createRoot(document.querySelector('#root')).render(React.createElement(PublicLanguage,null,React.createElement(Test)));const open=window.open.bind(window);window.open=(...args)=>{const tab=open(...args);if(tab)tab.print=()=>window.printRequests=(window.printRequests||0)+1;return tab;};
    </script></body></html>`));
   });
  }}]});
@@ -74,8 +74,12 @@ test('print preview fits narrow screens, retains paper size and keeps controls o
      await desktop.close();await page.emulateMedia({media:'screen'});
     }
    }
+   const printOpened=page.waitForEvent('popup');
    await toolbar.locator('.cp-preview-print').click();
-   assert.equal(await page.evaluate(()=>window.printRequests),1);
+   const printTab=await printOpened;
+   await page.waitForFunction(()=>window.printRequests===1);
+   assert.equal(await printTab.locator('.cp-print-isolated .cp-sheet').count(),1);
+   await printTab.close();
    await toolbar.locator('.cp-preview-back').click();
    assert.equal(await page.locator('.cp-sheet').count(),0);
    await page.getByRole('button',{name:'Ouvrir'}).waitFor();

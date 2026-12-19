@@ -1,0 +1,4 @@
+.cp-removal-dialog .body,.cp-removal-dialog form{gap:.65rem}
+.cp-removal-dialog label>input{width:100%;min-height:44px}
+.cp-archived-list section{margin-block-start:.65rem}
+.cp-archive-banner{padding:.75rem;border-radius:.7rem;background:#fff3dc;color:#603900;font-weight:650}

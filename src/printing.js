@@ -72,7 +72,7 @@ function footer(page){
   return block;
 }
 function sheet(format){const page=el('section','cp-sheet cp-'+format);page.setAttribute('aria-label',format==='thermal'?'Étiquette 100 × 150 mm':'Page A4');return page;}
-function label(p,defaultSender,url){
+function label(p,defaultSender,url,position,total){
   const sender=p.sender||defaultSender;
   const roomy=lineEstimate(p.recipient,18)*22+Math.max(1,lineEstimate(sender,32))*12<=170 && [p.ref,p.order,p.carrier,p.tracking].every(value=>value.length<=32);
   const label=el('article','cp-label'+(roomy?' cp-label-roomy':''));
@@ -81,7 +81,7 @@ function label(p,defaultSender,url){
   heading.classList.add('cp-label-brand');
   heading.querySelector('.cp-logo').alt='';
   heading.lastElementChild.append(el('p','cp-label-caption','Étiquette colis'));
-  if(!p.color)heading.append(el('span','cp-label-date',p.date));
+  heading.append(el('span','cp-label-count',`Colis ${position} / ${total}`));
   if(marks)label.classList.add('cp-label-has-marks');
   if(p.color){
     label.classList.add('cp-sorted');
@@ -130,7 +130,7 @@ function receipt(p,sender,url,events){
   for(let i=0;i<count;i++){
     const page=sheet('receipt');
     if(!i && lineEstimate(sender,30)<=7 && lineEstimate(p.recipient,30)<=7 && p.items.slice(0,first).every(x=>x.name.length<=30&&x.sku.length<=16))page.classList.add('cp-receipt-roomy');
-    const heading=header(i?'Annexe · Contenu déclaré':'Bon de dépôt',p.connected?connectedRef(p):`Réf. ${p.ref} · Colis ${p.id}`);
+    const heading=header(i?'Annexe · Contenu déclaré':'Bon de dépôt',(p.connected?connectedRef(p):`Réf. ${p.ref} · Colis ${p.id}`)+(i?'':' · Total colis : 1'));
     if(!p.connected)heading.append(qr(url));
     page.append(heading);
     if(p.connected){page.classList.add('cp-shared-receipt');page.append(trackingBlock(p));}
@@ -162,7 +162,7 @@ function groupedReceipt(shipments,inputs,group){
  const allReceived=shipments.every(p=>!p.draft);
  const id=typeof group.id==='string'&&/^[0-9a-f-]{36}$/i.test(group.id)?group.id.replaceAll('-','').toUpperCase():'';
  if(!id)throw new TypeError('Bon de dépôt groupé invalide.');
- page.append(header('Bon de dépôt groupé',`BD-${id} · ${shipments.length} colis`));
+ page.append(header('Bon de dépôt groupé',`BD-${id} · Total colis : ${shipments.length}`));
  page.append(el('p',null,allReceived?'Suivi en ligne : '+publicTrackingPage:'Bon préparé · les colis doivent être réceptionnés et suivis séparément.'));
  page.append(append(el('div','cp-addresses'),addressBlock(head.sender||address(),'Client expéditeur',true),addressBlock(head.recipient,'Client destinataire',true)));
  page.append(table(['Colis / Référence','Numéro de suivi','Poids','Dépôt'],shipments.map((p,i)=>[
@@ -183,11 +183,31 @@ export async function preparePrint({parcels,sender,format,offset=0,cityColors,co
   if(!Array.isArray(parcels)||!parcels.length||parcels.length>500)throw new TypeError('Sélectionnez de 1 à 500 colis.');
   const colors=validateCityColors(cityColors);
   const shipments=parcels.map(item=>parcel(item,colors,connected)),from=address(sender);
+  const numberOf=new Map();
+  if(connected&&['a4','thermal'].includes(format)){
+   const groups=new Map((depositGroups??[]).map(group=>[group.id,group]));
+   if(depositReceipt)groups.set(depositReceipt.id,depositReceipt);
+   for(const p of parcels){
+    if(!p.depositReceiptId&&!depositReceipt)continue;
+    const group=groups.get(p.depositReceiptId||depositReceipt?.id),members=group?.parcels;
+    const index=members?.findIndex?.(member=>member?.id===p.id);
+    if(!Array.isArray(members)||members.length<2||members.length>6||!(index>=0)||
+      new Set(members.map(member=>member?.id)).size!==members.length||
+      (p.receiptPosition!=null&&p.receiptPosition!==index+1))throw new TypeError('Bon de dépôt groupé invalide.');
+    numberOf.set(p.id,[index+1,members.length]);
+   }
+  }
+  const parcelLabel=(p,url)=>label(p,from,url,...(numberOf.get(p.id)??[1,1]));
   const root=el('div','cp-print-root');root.dataset.format=format;root.dir='ltr';
   if(format==='manifest'){
+    const firstSender=shipments[0].sender;
+    const sharedSender=firstSender&&shipments.every(p=>p.sender&&JSON.stringify(p.sender)===JSON.stringify(firstSender))?firstSender:null;
+    const multipleSenders=connected&&!sharedSender&&shipments.some(p=>p.sender);
     const count=Math.ceil(shipments.length/6);
     for(let i=0;i<count;i++){
-      const page=sheet('manifest');page.append(header('Liste de remise',`${shipments.length} colis sélectionné(s)`),addressBlock(from,'Expéditeur',true));
+      const page=sheet('manifest');
+      page.append(header('Liste de remise',`${shipments.length} colis sélectionné(s)`),
+        multipleSenders?el('p',null,'Plusieurs expéditeurs · Voir les bons de dépôt.'):addressBlock(sharedSender||from,'Expéditeur',true));
       if(connected)page.append(el('p',null,'Suivi en ligne : '+publicTrackingPage));
       page.append(table(['Référence / commande','Destinataire',connected?'Numéro de suivi':'Transporteur / suivi','Poids'],shipments.slice(i*6,(i+1)*6).map(p=>[[p.ref,p.order].filter(Boolean).join(' / ')||(connected?'—':p.id),[p.recipient.name,p.recipient.company,p.recipient.postalCode,p.recipient.city].filter(Boolean).join(' · '),connected?(p.trackingNumber||'Pas encore disponible'):[p.carrier,p.tracking].filter(Boolean).join(' / '),p.weight==null?'—':p.weight.toLocaleString('fr-FR')+' kg']),['26%','34%','29%','11%']));
       page.append(el('div','cp-manifest-sign','Remis le : ____________________    Remis par / reçu par : ____________________'),footer(`Page ${i+1}/${count}`));root.append(page);
@@ -215,11 +235,11 @@ export async function preparePrint({parcels,sender,format,offset=0,cityColors,co
         if(index%4===0){page=sheet('a4');root.append(page);}
         const blank=index<offset;
         const slot=el('div','cp-slot'+(blank?' cp-slot-blank':''));
-        if(!blank)slot.append(label(shipments[index-offset],from,urls[index-offset]));
+        if(!blank)slot.append(parcelLabel(shipments[index-offset],urls[index-offset]));
         else {slot.setAttribute('role','group');slot.setAttribute('aria-label','Emplacement déjà utilisé, laissé vide');}
         page.append(slot);
       }
-    }else shipments.forEach((p,i)=>{if(format==='thermal')root.append(append(sheet('thermal'),label(p,from,urls[i])));else root.append(...slip(p,from,urls[i]));});
+    }else shipments.forEach((p,i)=>{if(format==='thermal')root.append(append(sheet('thermal'),parcelLabel(p,urls[i])));else root.append(...slip(p,p.sender||from,urls[i]));});
   }
   return root;
 }
