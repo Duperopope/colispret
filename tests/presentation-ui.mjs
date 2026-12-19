@@ -8,8 +8,8 @@ try{
   const context=await browser.newContext({...profile,locale:arabic?'ar-MA':'fr-FR',reducedMotion:'reduce'});
   const page=await context.newPage();
   const requests=[];
-  page.on('request',req=>{if(/\/presentation-(?:destinations|trajet-mascotte-ary)\.(mp4|webm)(?:\?|$)/.test(req.url()))requests.push(req.url());});
-  if(fallback)await page.route(/\/presentation-(?:destinations|trajet-mascotte-ary)\.mp4(?:\?|$)/,route=>route.abort());
+  page.on('request',req=>{if(/\/presentation-destinations(?:-ary)?\.(mp4|webm)(?:\?|$)/.test(req.url()))requests.push(req.url());});
+  if(fallback)await page.route(/\/presentation-destinations(?:-ary)?\.mp4(?:\?|$)/,route=>route.abort());
   await page.goto(base);
   const section=page.getByRole('region',{name:arabic?'الفيديو التعريفي ديال طاطا گولدن':'Présentation vidéo de Tata Golden'});
   await section.scrollIntoViewIfNeeded();
@@ -44,7 +44,7 @@ try{
   assert.equal((await player.evaluate(v=>v.currentSrc)).includes('-ary.'),arabic);
   if(fallback)assert.match(await player.evaluate(v=>v.currentSrc),/\.webm(?:\?|$)/);
   assert(await player.evaluate(v=>v.webkitAudioDecodedByteCount>0));
-  assert(Math.abs(await player.evaluate(v=>v.duration)-(arabic?64:88))<.08,'Les quatre cartes complètent le film sans retirer de plan');
+  assert(Math.abs(await player.evaluate(v=>v.duration)-88)<.08,'Les quatre cartes complètent le film sans retirer de plan');
   await player.evaluate(v=>{v.pause();v.currentTime=32;});
   await page.waitForFunction(()=>{const v=document.querySelector('.tg-fondu-player video');return v&&!v.seeking&&v.readyState>=2;});
   if(process.env.CP_FILM_CAPTURE)await section.screenshot({path:process.env.CP_FILM_CAPTURE+'/destinations-'+(arabic?'ary':'fr')+'-'+(profile.viewport?.width||1440)+(fallback?'-webm':'')+'.png'});
@@ -76,7 +76,7 @@ try{
   await context.close();
  }
  // A normal arrival opts in once. A preference or blocked autoplay leaves the same manual entry.
- const videos=/\/presentation-(?:destinations|trajet-mascotte-ary)\.(mp4|webm)(?:\?|$)/;
+ const videos=/\/presentation-destinations(?:-ary)?\.(mp4|webm)(?:\?|$)/;
  const visual='.tg-fondu-player video';
  for(const [profile,mode] of [[devices['Pixel 7'],'muted'],[{viewport:{width:1440,height:920},locale:'ar-MA'},'with-sound'],
                              [{viewport:{width:1440,height:920}},'saveData'],[devices['Pixel 7'],'blocked'],

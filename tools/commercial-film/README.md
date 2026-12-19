@@ -46,3 +46,26 @@ python3 tools/commercial-film/remaster-mascot.py --work "$WORK_DIR" --output "$W
 Le script compare les pistes audio copiées, les images de l’introduction MP4
 et le minutage avant de valider les fichiers. Ne pas supprimer les fichiers
 `presentation-trajet` : ils restent les sources de ce montage.
+## 36 destinations : insertions dans le film de 64 secondes
+
+Les quatre tableaux de six secondes sont ajoutés entre le trajet (camion du
+film original) et l’explication du suivi. La liste provient des destinations
+communiquées par Tata Golden ; l’affiche photographiée n’est pas distribuée.
+Chaque carte affiche neuf noms dans la langue du film, et quelques exemples
+sont lus. Le film dure 1 min 28 s. Le montage MP4 conserve exactement les 1536
+images originales ; le WebM de secours garde l’image et le son.
+
+```sh
+WORK_DIR="$(mktemp -d)"
+node tools/commercial-film/render-destinations.mjs "$WORK_DIR" .
+# Placer les pistes WAV déjà synthétisées et contrôlées dans $WORK_DIR/voice.
+# Nommage : fr-dest-0…3, ary-0…6 et ary-dest-0…3 (fichiers .wav).
+python3 tools/commercial-film/insert-destinations.py --work "$WORK_DIR" --source . \
+  --voice-dir "$WORK_DIR/voice" --output "$WORK_DIR/livraison"
+```
+
+Source des textes : `destinations-narration-fr.json` et
+`destinations-narration-ary.json`. Les notes de licence figurent dans
+`THIRD_PARTY_NOTICES.md`. Une version de travail peut ne contenir que la
+version française ; ne pas activer la piste darija ancienne en nouvelle version
+lorsqu’elle n’a pas été remplacée.

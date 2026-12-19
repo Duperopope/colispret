@@ -1075,3 +1075,7 @@ OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
 WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
 ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ````
+
+## Nouvelles voix et destinations Tata Golden
+
+- Version « Destinations » en darija marocaine : nouvelle voix féminine synthétisée localement avec [HADRA, Jip7e](https://huggingface.co/Jip7e/habibi-tts-doda-darija), [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). Le modèle utilise les données de [l’AtlasIA DODa](https://huggingface.co/datasets/atlasia/DODa-audio-dataset) sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), dans la préparation [Jip7e](https://huggingface.co/datasets/Jip7e/doda-darija-cosyvoice2). Amorce de voix de synthèse : [référence F1 « Salma »](https://huggingface.co/Sakuragaoka/amber-hadra-webgpu/blob/main/F1.wav) provenant du corpus DODa. Le texte et le montage sont distincts de l’enregistrement de référence, qui n’est pas publié avec les films.

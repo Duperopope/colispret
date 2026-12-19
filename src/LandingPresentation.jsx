@@ -6,14 +6,11 @@ import './landing-presentation.css';
 
 const base=import.meta.env.BASE_URL;
 const version='?v=raccord-20261218';
-const legacyFilmVersion='?v=trajet-mascotte-v1-20261218';
 const filmVersion='?v=destinations-v1-20261219';
 const poster=base+'kangourou-entree.webp'+version;
 const mediaFor=language=>{
- const ary=language==='ary';
- const stem=base+(ary?'presentation-trajet-mascotte-ary':'presentation-destinations');
- const stamp=ary?legacyFilmVersion:filmVersion;
- return {film:stem+'.mp4'+stamp,fallback:stem+'.webm'+stamp};
+ const stem=base+'presentation-destinations'+(language==='ary'?'-ary':'');
+ return {film:stem+'.mp4'+filmVersion,fallback:stem+'.webm'+filmVersion};
 };
 
 function clearMedia(media){
