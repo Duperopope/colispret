@@ -159,7 +159,8 @@ try{
   assert(!printed.includes(id));
   if(format==='receipt'){
    assert.match(printed,/Consignes de dépôt et de retrait.*50 €.*500 DH/s);
-   assert.doesNotMatch(printed,/SHEIN|10 jours|100 €|1 000 DH/);
+   assert.match(printed,/Colis SHEIN interdits par Tata Golden/);
+   assert.doesNotMatch(printed,/10 jours|100 €|1 000 DH|Projet non contractuel/);
    assert(printed.includes('Test Paris')&&printed.includes('Test Rabat'));
   }
   assert.equal(await doc.locator('.cp-qr').count(),format==='thermal'?1:0);
