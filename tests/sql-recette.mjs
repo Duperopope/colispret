@@ -5,6 +5,7 @@ import {readFile,readdir} from 'node:fs/promises';
 const root=new URL('../supabase/',import.meta.url);
 const pg=new PGlite();
 const files=[
+ 'parcel_inspection_workflow',
  'parcel_contact_permission','parcel_corrections',
  'transport_profiles','transport_profile_lifecycle','parcel_vehicle_checked','site_archiving',
  'parcel_status_correction','office_rename','pickup_dual_control','pricing','parcel_operations','parcel_pagination','deposit_receipts','parcel_arrival_reassignment'
@@ -25,5 +26,9 @@ try{
  for(const file of files){
   await pg.exec(await readFile(new URL('tests/'+file+'.sql',root),'utf8')).catch(error=>{throw new Error(file+': '+error.message);});
   console.log(file+': OK');
+  // Historical integration fixtures represent parcels from before inspections
+  // were mandatory; the new-flow suite above verifies the real new default.
+  if(file==='parcel_inspection_workflow')await pg.exec('alter table cp_private.parcels alter column inspection_required set default false');
+
  }
 }finally{await pg.close();}

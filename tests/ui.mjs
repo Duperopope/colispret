@@ -70,7 +70,7 @@ try{
    if(format==='a4')await check('impression');
    if(out&&width===1440)await p.pdf({path:out+'/'+format+'.pdf',preferCSSPageSize:true,printBackground:true});
   }
-  await p.keyboard.press('Escape');await p.getByText('Réceptionné',{exact:true}).filter({visible:true}).waitFor();await check('colis');
+  await p.keyboard.press('Escape');await p.getByText('Déposé au bureau',{exact:true}).filter({visible:true}).waitFor();await check('colis');
   await click('Scanner');await check('scan');
   await p.locator('.cp-scan input[type=file]').setInputFiles({name:'code.png',mimeType:'image/png',buffer:Buffer.from(qr.split(',')[1],'base64')});
   await p.getByRole('dialog',{name:'CP-000001'}).waitFor();await click('Dupliquer');

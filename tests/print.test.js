@@ -6,8 +6,10 @@ import {mkdtemp,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {connectedParcelQR} from '../src/parcel-qr.js';
 const root=new URL('../',import.meta.url).pathname;
 const person={name:'N'.repeat(64),company:'C'.repeat(64),address:'A'.repeat(64),address2:'B'.repeat(64),postalCode:'1234567890123456',city:'V'.repeat(40),region:'R'.repeat(40),country:'P'.repeat(40),phone:'1'.repeat(32),email:'a'.repeat(90)+'@test.fr'};
+const arabicAddress={...person,name:'عبد الله بن محمد أمين الفاسي الإدريسي المغربي',company:'الشركة المغربية للشحن والنقل الدولي ذهاب وإياب',address:'عمارة الريان الطابق الرابع الشقة سبعة شارع مولاي يوسف',address2:'قبالة المدرسة العمومية المركزية الحي الجديد زنقة النخيل',city:'الدار البيضاء والنواحي الكبرى',region:'جهة الدار البيضاء سطات المغرب',country:'المملكة المغربية'};
 const trackingNumber='TG-AB12-CD34-EF56-AB78-CD90';
 const parcel={trackingNumber,id:'11111111-2222-4333-8444-555555555555',ref:'R'.repeat(64),order:'O'.repeat(64),createdAt:'2026-12-15T12:00:00Z',date:'2026-12-15',recipient:person,handling:['fragile','upright','dry','unstackable'],carrier:'T'.repeat(40),tracking:'S'.repeat(64),weight:99999,items:Array.from({length:23},()=>({name:'W'.repeat(80),sku:'X'.repeat(40),quantity:999999})),notes:'PRIVATE_NOTE_MUST_NEVER_PRINT',status:'draft'};
 async function inkOnPaper(page,pdf,name,index,dpi,qrExpected,margin,qrBox){
@@ -46,10 +48,10 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
   await server.listen();browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});const page=await browser.newPage({viewport:{width:1200,height:1200}});
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/__print-test.html`);await page.waitForFunction(()=>window.preparePrint);
   for(const [format,amount,offset,expectedPages,connected=false,wide=false] of [['a4',5,3,2],['thermal',2,0,2],['slip',1,0,3],['receipt',1,0,3],['manifest',13,0,3],['a4',5,3,2,true],['thermal',2,0,2,true],['slip',1,0,3,true],['receipt',1,0,3,true],['manifest',13,0,3,true],
-    ['thermal',2,0,2,true,true],['a4',5,0,2,true,true],['receipt',1,0,3,true,true],['slip',1,0,3,true,true]]){
+    ['thermal',2,0,2,true,true],['a4',5,0,2,true,true],['receipt',1,0,3,true,true],['slip',1,0,3,true,true],['a4',4,0,1,true,'arabic'],['thermal',2,0,2,true,'arabic']]){
    // W is wider than the normal boundary fixture: maximum legal lengths
    // may wrap differently even with the same number of characters.
-   const printedPerson=wide?Object.fromEntries(Object.entries(person).map(([k,v])=>[k,k==='email'?v:'W'.repeat(v.length)])):person;
+   const printedPerson=wide==='arabic'?arabicAddress:wide?Object.fromEntries(Object.entries(person).map(([k,v])=>[k,k==='email'?v:'W'.repeat(v.length)])):person;
    const printedParcel=wide?{...parcel,recipient:printedPerson,sender:printedPerson,ref:'W'.repeat(64),order:'W'.repeat(64)}:parcel;
    const check=await page.evaluate(async({format,amount,offset,parcel,person,connected})=>{
     document.querySelector('.cp-print-root')?.remove();const before=document.body.children.length;
@@ -62,6 +64,12 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
       const title=label.querySelector('.cp-city-stripe bdi');
       const strip=title.parentElement.getBoundingClientRect(), qr=label.querySelector('.cp-qr').getBoundingClientRect(), word=title.getBoundingClientRect();
       if(strip.height<strip.width*10||strip.right>qr.left||word.height<=word.width||word.top<strip.top||word.bottom>strip.bottom)throw new Error('Bande de tri illisible ou superposée au QR');
+      for(const child of label.children){
+       if(child.matches('.cp-city-stripe'))continue;
+       if(child!==qr&&child!==label.querySelector('.cp-label-bottom')&&child.getBoundingClientRect().top<=qr.bottom-.5&&
+         child.getBoundingClientRect().bottom>=qr.top+.5)throw new Error('Une section déborde dans la zone QR');
+      }
+      if(qr.width<24*96/25.4-.5||Math.abs(qr.width-qr.height)>.5)throw new Error('Zone QR trop petite ou déformée');
       if(title.textContent!==person.city||!label.textContent.includes('Fragile')||
         getComputedStyle(title.parentElement).backgroundColor!=='rgb(21, 94, 239)'||
         getComputedStyle(label).borderLeftColor!=='rgb(21, 94, 239)')throw new Error('Repères de tri absents');
@@ -97,9 +105,10 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
     if(qr){const canvas=document.createElement('canvas');canvas.width=qr.naturalWidth;canvas.height=qr.naturalHeight;const ctx=canvas.getContext('2d');ctx.drawImage(qr,0,0);const image=ctx.getImageData(0,0,canvas.width,canvas.height);decoded=window.decodeQR(image.data,image.width,image.height)?.data;}
     return {detached,count:sheets.length,overflow,decoded,privateText:root.textContent.includes(parcel.notes),blanks:root.querySelectorAll('.cp-slot-blank').length};
    },{format,amount,offset,parcel:printedParcel,person:printedPerson,connected});
-   assert(check.detached);assert.equal(check.count,expectedPages);assert.equal(check.privateText,false);assert.deepEqual(check.overflow,[],`${format} overflow`);
+   assert(check.detached);assert.equal(check.count,expectedPages);assert.equal(check.privateText,false);assert.deepEqual(check.overflow,[],`${format} overflow (connected=${connected}, wide=${wide})`);
    const carriesQR=format!=='manifest'&&!(connected&&['receipt','slip'].includes(format));
-   assert.equal(check.decoded,carriesQR?'CP1:'+parcel.id:null);
+   const expectedCode=connected?connectedParcelQR(parcel.id):'CP1:'+parcel.id;
+   assert.equal(check.decoded,carriesQR?expectedCode:null);
    if(format==='a4')assert.equal(check.blanks,offset);
    await page.emulateMedia({media:'print'});
    const clipped=await page.locator('.cp-sheet').evaluateAll(sheets=>sheets.flatMap(sheet=>{
@@ -112,21 +121,32 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
     });
    }));
    assert.deepEqual(clipped,[],`${format} print-mode inks preserve paper margins`);
-   const name=join(output,format+(connected?'-equipe':'')+(wide?'-large':''));
+   const name=join(output,format+(connected?'-equipe':'')+(wide==='arabic'?'-darija':wide?'-large':''));
    const pdf=name+'.pdf';await page.pdf({path:pdf,preferCSSPageSize:true,printBackground:true});
    const info=execFileSync('pdfinfo',[pdf],{encoding:'utf8'});assert.match(info,new RegExp(`Pages:\\s+${expectedPages}`));
    const size=info.match(/Page size:\s+([\d.]+) x ([\d.]+) pts/);const expected=format==='thermal'?[100,150]:[210,297];for(let i=0;i<2;i++)assert(Math.abs(Number(size[i+1])*25.4/72-expected[i])<.2,'Physical page size');
-   const contents=execFileSync('pdftotext',['-layout',pdf,'-'],{encoding:'utf8'});assert(!contents.includes('PRIVATE_NOTE'));assert(!contents.includes('APPLICATION_NOT_PRINTED'));assert(contents.includes('affranchissement'));
-   if(connected){assert(contents.includes(trackingNumber));assert(contents.includes('duperopope.github.io/colispret/#suivi'));assert(!contents.includes(parcel.id));}
+   const contents=execFileSync('pdftotext',['-layout',pdf,'-'],{encoding:'utf8'});assert(!contents.includes('PRIVATE_NOTE'));assert(!contents.includes('APPLICATION_NOT_PRINTED'));const sticker=['a4','thermal'].includes(format);
+   if(sticker){
+    assert.doesNotMatch(contents,/affranchissement|projet non contractuel|github\.io/i);
+    assert.match(contents,/SIREN/);
+    if(wide==='arabic'){
+     const arabicRows=await page.locator('.cp-label [dir=auto]').evaluateAll(nodes=>nodes.filter(n=>getComputedStyle(n).direction==='rtl').length);
+     assert(arabicRows>=10,'Adresses en darija gardées sans chevauchement');
+    }
+   }else{
+    assert.match(contents,/affranchissement/);
+    if(format==='receipt')assert.match(contents,/Projet non contractuel/);
+   }
+   if(connected){assert(contents.includes(trackingNumber));if(!sticker)assert(contents.includes('duperopope.github.io/colispret/#suivi'));assert(!contents.includes(parcel.id));}
    if(format==='a4'||format==='thermal'){
-    const allLegalInside=await page.locator('.cp-label>.cp-footer').evaluateAll(nodes=>nodes.every(node=>{
-     const label=node.parentElement,bottom=label.getBoundingClientRect().bottom;
+    const allLegalInside=await page.locator('.cp-label .cp-footer').evaluateAll(nodes=>nodes.every(node=>{
+     const label=node.closest('.cp-label'),bottom=label.getBoundingClientRect().bottom;
      const inner=bottom-parseFloat(getComputedStyle(label).borderBottomWidth);
      return node.getBoundingClientRect().bottom<=inner+0.5;
     }));
     assert(allLegalInside,'Legal text stays inside the label border');
     assert.match(contents,/Fragile/);
-    assert.match(contents,/TATA GOLDEN\s*\n.*ÉTIQUETTE COLIS/i);
+    assert.match(contents.replace(/[\u202a-\u202e\u2066-\u2069]/g,''),/TATA GOLDEN[^\n]*\n.*ÉTIQUETTE COLIS/i);
     const printedIcons=await page.locator('.cp-handling-mark svg').evaluateAll(nodes=>nodes.every(node=>{
      const {width,height}=node.getBoundingClientRect();
      return width>=33&&height>=33&&getComputedStyle(node).visibility==='visible';
@@ -138,7 +158,7 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
     const paper=node.closest('.cp-sheet').getBoundingClientRect(),qr=node.getBoundingClientRect();
     return {x:(qr.left-paper.left)/paper.width,y:(qr.top-paper.top)/paper.height,w:qr.width/paper.width,h:qr.height/paper.height};
    }):null;
-   await inkOnPaper(page,pdf,name,1,150,carriesQR?'CP1:'+parcel.id:null,margin,qrBox);
+   await inkOnPaper(page,pdf,name,1,150,carriesQR?expectedCode:null,margin,qrBox);
    if(expectedPages>1)await inkOnPaper(page,pdf,name,expectedPages,96,null,margin);
    await page.emulateMedia({media:'screen'});
    await page.screenshot({path:name+'.png',fullPage:true});

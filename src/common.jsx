@@ -4,7 +4,7 @@ import {X,ArrowLeft,Check,Copy,Share2,Download,MonitorSmartphone,ShieldCheck} fr
 import {blankAddress,limits} from './model';
 export const SITE='https://duperopope.github.io/colispret/';
 export const native=()=>window.ColisPretNative;
-export const statuses={draft:'Brouillon',ready:'Prêt',received:'Réceptionné',labelled:'Étiqueté',stored:'En stockage',collected:'Pris en charge',transit:'En transit',depot:'Au point de dépôt',delivered:'Remis au destinataire',sent:'Expédié (ancien)',returned:'Retourné'};
+export const statuses={draft:'Brouillon',ready:'Prêt',received:'Déposé au bureau',labelled:'Étiqueté',stored:'En stockage',collected:'Pris en charge',transit:'En transit',depot:'Reçu au bureau d’arrivée',delivered:'Remis au destinataire',sent:'Expédié (ancien)',returned:'Retourné'};
 export const normalize=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 export const day=iso=>new Date(iso+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'});
 export const today=()=>{const d=new Date();return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};

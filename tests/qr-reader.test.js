@@ -27,3 +27,20 @@ test('blank image and bounded image processing',()=>{
  assert.throws(()=>imageSize(6000,4000));assert.throws(()=>imageSize(0,100));
  assert.deepEqual(imageSize(4000,3000),{width:1600,height:1200});
 });
+test('canonical parcel links are strict, share one ID with legacy labels, and leak no details',async()=>{
+ const {connectedParcelQR,parcelIdFromFragment}=await import('../src/parcel-qr.js');
+ const exact='https://duperopope.github.io/colispret/#colis='+UUID;
+ assert.equal(connectedParcelQR(UUID.toUpperCase()),exact);
+ assert.equal(parcelIdFromFragment('#colis='+UUID),UUID);
+ assert.deepEqual(decodeParcelQR(realQR(exact)),{status:'found',id:UUID});
+ assert.throws(()=>connectedParcelQR('a'+UUID));
+ for(const bad of [
+  exact.replace('https:','http:'),exact.replace('https://','https://user@'),exact.replace('github.io','github.io.example.invalid'),
+  exact.replace('github.io','github.io:443'),exact.replace('/colispret/','/other/'),exact.replace('/colispret/','/colispret'),
+  exact.replace('#colis=','?tracking=x#colis='),exact+'\n',exact+'&secret=customer',exact.replace('colis=','%63olis='),
+  exact.replace(UUID,UUID.replace('-','%2D')),exact.replace(UUID,UUID.replace('-4234-','-1234-'))
+ ]){
+  assert.equal(parcelIdFromQR(bad),null,bad);
+  assert.deepEqual(decodeParcelQR(realQR(bad)),{status:'foreign',id:null},bad);
+ }
+});

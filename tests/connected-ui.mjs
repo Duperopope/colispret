@@ -8,6 +8,7 @@ const p=await context.newPage();
 p.setDefaultTimeout(7500);
 const dualControl=process.env.TEST_DUAL_PICKUP==='1';
 let clearance=false, approvals=0;
+let inspection={required:true,revision:0,outcome:null};
 const url=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
 assert(['localhost','127.0.0.1'].includes(new URL(url).hostname));
 const id='c26e18ea-935a-4a36-8396-d183caa102fd',site='e768303a-ef66-4bfc-b36e-cdfe8afbf9c8',driver='48bd2807-e4cf-4fc7-b6ab-1a25b109ba89', agency='11e3da99-e56a-4245-bd2e-86690da01f9f';
@@ -34,7 +35,7 @@ await p.route('https://*.supabase.co/**',async route=>{
  if(name==='cp_city_colors')data={};
  if(name==='cp_my_actor')data={user_id:role==='agency'?agency:driver,role,site_id:site,operator_id:({agency:'TG-0001',carrier:'TR-0001',depot:'DP-0001'})[role]};
  if(name==='cp_get_parcel'&&hidden)return route.fulfill({status:403,json:{code:'42501'}});
- if(name==='cp_page_parcels'||name==='cp_get_parcel'){const view=row?{...row,...(dualControl&&role==='agency'&&row.status==='stored'?{pickup_control_required:true,pickup_driver_matricule:'TR-0001'}:{}),data:{...row.data,
+ if(name==='cp_page_parcels'||name==='cp_get_parcel'){const view=row?{...row,...(role==='agency'&&row.status==='received'?{inspection}:{}),...(row.status==='stored'?{saturday_departure:'2026-01-03'}:{}),...(dualControl&&role==='agency'&&row.status==='stored'?{pickup_control_required:true,pickup_driver_matricule:'TR-0001'}:{}),data:{...row.data,
   sender:role==='agency'?row.data.sender:{city:row.data.sender.city},
   recipient:role==='carrier'?{city:row.data.recipient.city}:row.data.recipient,
  }}:null;data=name==='cp_get_parcel'?(args.p_id===id?view:null):{parcels:view&&firstPage?[view]:[],next_cursor:null};}
@@ -53,9 +54,17 @@ await p.route('https://*.supabase.co/**',async route=>{
   assert.equal(row.status,'stored');assert.equal(row.events.length,3);clearance=true;approvals++;
   data=new Date(Date.now()+600000).toISOString();
  }
+ if(name==='cp_record_parcel_inspection'){
+  assert.equal(role,'agency');assert.equal(row.status,'received');assert.equal(args.p_id,id);
+  assert.equal(args.p_expected_revision,inspection.revision);assert.equal(args.p_expected_status_revision,0);
+  if(args.p_outcome==='object_removed'){assert.equal(args.p_object_label,'Objet fictif');assert.equal(args.p_quantity,2);}
+  inspection={...inspection,revision:inspection.revision+1,outcome:args.p_outcome,reason:args.p_reason};
+  data={...row,inspection};
+ }
  if(name==='cp_advance_parcel'){
   assert.equal(args.p_expected_status,row.status);assert.equal(args.p_id,row.id);
   if(row.status==='draft')assert.equal(args.p_receipt_given,true);
+  if(row.status==='received')assert.equal(inspection.outcome,'object_removed');
   if(row.status==='labelled'){assert.equal(args.p_location,'A1');assert.equal(args.p_scanned_id,id);}
   if(row.status==='stored'){
    assert.equal(role,'carrier');assert.equal(args.p_scanned_id,id);
@@ -64,12 +73,12 @@ await p.route('https://*.supabase.co/**',async route=>{
   }
   if(row.status==='transit'){assert.equal(role,'depot');assert.equal(args.p_location,'Rabat Agdal');assert.equal(args.p_scanned_id,id);}
   if(row.status==='depot'){
-    assert.equal(role,'depot');assert.equal(args.p_proof.shipmentId,id);
+    assert.equal(role,'depot');assert.equal(args.p_scanned_id,id);assert.equal(args.p_proof.shipmentId,id);
     assert.match(args.p_proof.photoSha256,/^[a-f0-9]{64}$/);assert.ok(!JSON.stringify(args).includes('data:image/'));
   }
   assert.ok(!Object.hasOwn(args,'actorId'));
   row.status=actions[row.status];row.events.push({status:row.status,at:'2026-01-01T10:00:00.000Z',actorId:({agency:'TG-0001',carrier:'TR-0001',depot:'DP-0001'})[role],role,proof:args.p_proof});
-  data=row;
+  data={...row,...(row.status==='received'?{inspection}:{})};
  }
  if(name==='cp_my_parcel_permissions')return route.fulfill({json:{correct_contacts:false}});
  if(name==='logout')return route.fulfill({status:204});
@@ -137,7 +146,7 @@ try{
   await doc.waitFor();
   const printed=await doc.textContent();
   assert(printed.includes(trackingNumber));
-  assert(printed.includes('https://duperopope.github.io/colispret/#suivi'));
+  assert.equal(printed.includes('https://duperopope.github.io/colispret/#suivi'),format!=='thermal');
   assert(printed.includes('932 800 352'));
   assert(!printed.includes(id));
   if(format==='receipt'){
@@ -147,7 +156,19 @@ try{
   assert.equal(await doc.locator('.cp-qr').count(),format==='thermal'?1:0);
  }
  await p.keyboard.press('Escape');
- await p.getByLabel(/J’ai vérifié le contenu/).check();await click('Confirmer la réception');
+ await p.getByLabel(/J’ai reçu le colis/).check();await click('Confirmer le dépôt du colis');
+ await btn('Vérifier et accepter').waitFor();
+ assert.equal(await btn('Confirmer l’étiquetage').count(),0);
+ await click('Mettre de côté');
+ await p.getByLabel('Motif de la mise de côté').fill('Objet à examiner');
+ await click('Enregistrer la vérification');
+ await p.getByText('Colis mis de côté pour vérification.',{exact:false}).waitFor();
+ assert.equal(await btn('Confirmer l’étiquetage').count(),0);
+ await click('Objet retiré, colis accepté');
+ await p.getByLabel('Objet retiré',{exact:true}).fill('Objet fictif');
+ await p.getByLabel('Quantité retirée',{exact:true}).fill('2');
+ await click('Enregistrer la vérification');
+ await p.getByText('Contenu accepté. L’objet retiré est au registre.',{exact:true}).waitFor();
  await click('Confirmer l’étiquetage');
  assert.equal(await btn('Confirmer le stockage').count(),0);
  await click('Scanner pour le stockage');
@@ -157,6 +178,7 @@ try{
  await p.getByLabel('Photo du QR du colis').setInputFiles(qrFile(png));
  await p.getByLabel('Zone de stockage').fill('A1');await click('Confirmer le stockage');
  await p.getByText('En stockage',{exact:true}).waitFor();
+ await p.getByText(/Départ indicatif : samedi/).waitFor();
  assert.equal(await btn('Scanner pour l’enlèvement').count(),0);
  await click('Se déconnecter');await btn('Se connecter').waitFor();
  assert.equal(await p.evaluate(()=>history.state?.cpTeamView),undefined);
@@ -189,6 +211,8 @@ try{
  assert.equal(await btn('Confirmer l’arrivée au dépôt').count(),0);
  await scan('Scanner pour la réception au dépôt');
  await p.getByLabel('Nom du point de dépôt').fill('Rabat Agdal');await click('Confirmer l’arrivée au dépôt');
+ assert.equal(await btn('Confirmer la remise').count(),0);
+ await scan('Scanner pour le retrait');
  const proof=p.locator('.cp-proof');
  await proof.getByRole('checkbox').check();
  await proof.locator('input[type=file]').setInputFiles({name:'image-test.png',mimeType:'image/png',buffer:Buffer.from(png.split(',')[1],'base64')});

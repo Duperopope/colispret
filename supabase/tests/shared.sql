@@ -94,9 +94,9 @@ begin
   begin perform public.cp_advance_parcel(id,'transit','Rabat',p_scanned_id=>depot); raise exception 'wrong scan accepted at depot'; exception when invalid_parameter_value then null; end;
   p:=public.cp_advance_parcel(id,'transit','Rabat',p_scanned_id=>id);
   if p#>>'{events,5,scannedId}' is distinct from id::text then raise exception 'depot scan not saved'; end if;
-  begin perform public.cp_advance_parcel(id,'depot',p_proof=>'{"photo":"raw.jpg"}'); raise exception 'raw photo accepted'; exception when invalid_parameter_value then null; end;
+  begin perform public.cp_advance_parcel(id,'depot',p_scanned_id=>id,p_proof=>'{"photo":"raw.jpg"}'); raise exception 'raw photo accepted'; exception when invalid_parameter_value then null; end;
   w:=jsonb_build_object('shipmentId',id,'identityChecked',true,'photoSha256',repeat('a',64),'signatureSha256',repeat('b',64),'archiveSha256',repeat('c',64));
-  p:=public.cp_advance_parcel(id,'depot',p_proof=>w);
+  p:=public.cp_advance_parcel(id,'depot',p_scanned_id=>id,p_proof=>w);
   if p->>'status' is distinct from 'delivered' or jsonb_array_length(p->'events') is distinct from 7 or
       p#>>'{events,6,actorId}' is distinct from 'DP-9003' then raise exception 'delivery audit incomplete'; end if;
 end $$;

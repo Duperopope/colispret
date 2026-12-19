@@ -3,6 +3,7 @@ import './print.css';
 import './receipt.css';
 import {agency,company,registeredOffice,labelLegal,receiptDetails} from './receipt.js';
 import {qrDataUrl} from './qr.js';
+import {connectedParcelQR} from './parcel-qr.js';
 import {handlingMarks} from './handling-marks.js';
 const limits={name:64,company:64,address:64,address2:64,postalCode:16,city:40,region:40,country:40,phone:32,email:100,ref:64,order:64,carrier:40,tracking:64,sku:40};
 function text(value,key,max=limits[key]){
@@ -38,9 +39,13 @@ function logo(){const image=el('img','cp-logo');image.src='/colispret/logo.svg';
 function header(title,sub){return append(el('header','cp-heading'),logo(),append(el('div'),el('h1',null,title),...(sub?[el('p',null,sub)]:[])));}
 function addressLines(person){return [person.name,person.company,person.address,person.address2,[person.postalCode,person.city].filter(Boolean).join(' '),person.region,person.country,person.phone].filter(Boolean);}
 function lineEstimate(person,columns){return addressLines(person).reduce((sum,line)=>sum+Math.ceil(line.length/columns),0);}
-function addressBlock(person,title,compact=false){
+function addressBlock(person,title,compact=false,autoDirection=false){
   const block=el('section','cp-address'+(compact?' cp-address-small':'')+(lineEstimate(person,35)<=7?' cp-address-readable':''));block.append(el('h2',null,title));
-  for(const line of [person.name,person.company,person.address,person.address2,[person.postalCode,person.city].filter(Boolean).join(' '),person.region,person.country])if(line)block.append(el('div',null,line));
+  for(const line of [person.name,person.company,person.address,person.address2,[person.postalCode,person.city].filter(Boolean).join(' '),person.region,person.country])if(line){
+    const row=el('div',null,line);
+    if(autoDirection)row.dir='auto';
+    block.append(row);
+  }
   if(person.phone)block.append(el('div','cp-phone',person.phone));
   if(!Object.values(person).some(Boolean))block.append(el('div',null,'Non renseigné'));
   return block;
@@ -59,14 +64,10 @@ function trackingBlock(p){
 }
 const connectedRef=p=>p.ref?('Référence : '+p.ref):'TATA GOLDEN';
 function fields(p){return append(el('div','cp-fields'),field('Référence',p.ref),field('Commande',p.order),field('Date',p.date),field('Poids',p.weight==null?'Non renseigné':p.weight.toLocaleString('fr-FR')+' kg'));}
-function qr(url){const image=el('img','cp-qr');image.src=url;image.alt='QR d’identification locale du colis';return image;}
-function footer(page,{compact=false}={}){
+function qr(url){const image=el('img','cp-qr');image.src=url;image.alt='Code QR du colis';return image;}
+function footer(page){
   const block=el('footer','cp-footer');
-  if(compact){
-    block.append(el('div',null,labelLegal));
-  }else{
-    block.append(el('div',null,'Prestataire : '+company),el('div',null,registeredOffice),el('div',null,'Agence de dépôt : '+agency));
-  }
+  block.append(el('div',null,'Prestataire : '+company),el('div',null,registeredOffice),el('div',null,'Agence de dépôt : '+agency));
   block.append(el('div',null,`${page?page+' · ':''}Ne constitue pas un affranchissement`));
   return block;
 }
@@ -93,12 +94,14 @@ function label(p,defaultSender,url){
   }
   label.append(heading);
   if(marks)label.append(marks);
-  label.append(addressBlock(sender,'Expéditeur',true),addressBlock(p.recipient,'Destinataire'),fields(p));
+  label.append(addressBlock(sender,'Expéditeur',true,true),addressBlock(p.recipient,'Destinataire',false,true),fields(p));
   const bottom=el('div','cp-label-bottom');
-  bottom.append(qr(url),p.connected?
-    append(el('div','cp-carrier cp-connected-label'),field('Numéro de suivi',p.trackingNumber||'Pas encore disponible'),...(p.trackingNumber?[el('p',null,publicTrackingPage)]:[])):
-    append(el('div','cp-carrier'),field('Transporteur',p.carrier),field('Suivi',p.tracking),el('p','cp-id',p.id)));
-  label.append(bottom,footer(null,{compact:true}));return label;
+  const printedId=p.connected?
+    append(el('div','cp-carrier cp-connected-label'),field('Numéro de suivi',p.trackingNumber||'Pas encore disponible')):
+    append(el('div','cp-carrier'),field('Transporteur',p.carrier),field('Suivi',p.tracking),el('p','cp-id',p.id));
+  printedId.append(el('footer','cp-footer',labelLegal));
+  bottom.append(qr(url),printedId);
+  label.append(bottom);return label;
 }
 function table(headers,rows,widths){
   const table=el('table','cp-table');
@@ -190,7 +193,7 @@ export async function preparePrint({parcels,sender,format,offset=0,cityColors,co
       page.append(el('div','cp-manifest-sign','Remis le : ____________________    Remis par / reçu par : ____________________'),footer(`Page ${i+1}/${count}`));root.append(page);
     }
   }else{
-    const urls=connected&&['receipt','slip'].includes(format)?[]:await Promise.all(shipments.map(p=>qrDataUrl('CP1:'+p.id)));
+    const urls=connected&&['receipt','slip'].includes(format)?[]:await Promise.all(shipments.map(p=>qrDataUrl(connected?connectedParcelQR(p.id):'CP1:'+p.id)));
     if(format==='receipt'){
       if(connected&&depositReceipt)root.append(groupedReceipt(shipments,parcels,depositReceipt));
       else {

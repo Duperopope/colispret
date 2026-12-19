@@ -1,11 +1,10 @@
 import jsQR from 'jsqr';
+import {parcelIdFromCode} from './parcel-qr.js';
+
+export const parcelIdFromQR=parcelIdFromCode;
 
 export const MAX_IMAGE_BYTES=12*1024*1024;
 export const MAX_IMAGE_PIXELS=20_000_000;
-export function parcelIdFromQR(value){
- const match=typeof value==='string'&&value.startsWith('CP1:')&&/^CP1:([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(value);
- return match?match[1].toLowerCase():null;
-}
 export function decodeParcelQR(image){
  if(!image||!Number.isInteger(image.width)||!Number.isInteger(image.height)||image.width<1||image.height<1||image.width*image.height>2_560_000||image.data?.length!==image.width*image.height*4)throw Error('Image trop grande ou invalide.');
  const result=jsQR(image.data,image.width,image.height,{inversionAttempts:'attemptBoth'});

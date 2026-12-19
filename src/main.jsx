@@ -7,7 +7,8 @@ import {Landing,PublicBrand} from './Landing';
 import {useWebInstall} from './WebInstall';
 import {LanguageSwitch,PublicLanguage,usePublicLanguage} from './PublicLanguage';
 import {syncAppHistory,idleRemaining} from './tab-session.js';
-import {getCloudSession} from './cloud.js';
+import {getCloudSession,restoreCloudSession} from './cloud.js';
+import {parcelIdFromFragment} from './parcel-qr.js';
 import './style.css';
 
 const APP=import.meta.env.BASE_URL;
@@ -21,6 +22,11 @@ function App(){
  const installation=useWebInstall();
  const [team,setTeam]=useState(()=>location.hash==='#equipe');
  const teamNavigation=useRef(null);
+ const qrTurn=useRef(0);
+ const [externalParcel,setExternalParcel]=useState(null);
+ const onExternalParcelConsumed=useCallback(request=>{
+  setExternalParcel(current=>current===request?null:current);
+ },[]);
  const [mobileDock,setMobileDock]=useState(null);
  const [teamAvailable,setTeamAvailable]=useState(false);
  useEffect(()=>{
@@ -38,6 +44,27 @@ function App(){
 
  const sync=useCallback(()=>{
   syncAppHistory();
+  const turn=++qrTurn.current;
+  const parcelId=parcelIdFromFragment(location.hash);
+  if(parcelId){
+   const path=location.pathname+location.search;
+   const alreadyOpen=Boolean(idleRemaining()&&getCloudSession());
+   const entry={...history.state};delete entry.cpTeamInterior;delete entry.cpPublicTracking;
+   // Replace the deep link with the normal shell URL. Neither the parcel ID
+   // nor a scan authorization is written into browser/session storage here.
+   history.replaceState(entry,'',path+(alreadyOpen?'#equipe':''));
+   setExternalParcel({id:parcelId});
+   setTeam(alreadyOpen);
+   if(alreadyOpen)return;
+   // A recoverable same-tab session is allowed; a guest remains on home.
+   // restoreCloudSession does no network work if no tab credential exists.
+   void restoreCloudSession().then(session=>{
+    if(!session||!idleRemaining()||turn!==qrTurn.current||location.pathname+location.search!==path||location.hash)return;
+    history.replaceState(history.state,'',path+'#equipe');
+    setTeam(true);
+   }).catch(()=>{});
+   return;
+  }
   const showTeam=location.hash==='#equipe';
   setTeam(showTeam);
   if(showTeam)document.getElementById('contenu')?.scrollTo(0,0);
@@ -47,6 +74,7 @@ function App(){
   if(event&&(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey))return;
   event?.preventDefault();
   const go=()=>{
+   if(screen==='public')setExternalParcel(null);
    if(location.hash!==(screen==='team'?'#equipe':'')){
     syncAppHistory();
     const next={...history.state};
@@ -60,6 +88,7 @@ function App(){
  };
  const openTeam=event=>navigate('team',event), goHome=event=>navigate('public',event);
  useEffect(()=>{
+  if(parcelIdFromFragment(location.hash))sync();
   addEventListener('hashchange',sync);
   function closeDialog(event){
    const dialog=document.querySelector('dialog[open]');
@@ -72,7 +101,7 @@ function App(){
     if(teamNavigation.current?.back())return;
     syncAppHistory();
     const next={...history.state};delete next.cpTeamInterior;delete next.cpPublicTracking;
-    history.pushState(next,'',location.pathname+location.search);sync();
+    setExternalParcel(null);history.pushState(next,'',location.pathname+location.search);sync();
    }
   }
   addEventListener('colispret-native-back',closeDialog);
@@ -88,7 +117,7 @@ function App(){
    <div className="tg-header-actions"><LanguageSwitch/>
    <a className="tg-login" href={APP} onClick={goHome} aria-label={t.back} title={t.back}><ArrowLeft size={18} aria-hidden="true"/><span>{t.back}</span></a></div>
   </div></header>
-  <main className="main tg-team" id="contenu" lang={language==='ary'?'ary-MA':'fr'} dir={dir}><Connected navigationRef={teamNavigation} mobileDock={mobileDock}/></main>
+  <main className="main tg-team" id="contenu" lang={language==='ary'?'ary-MA':'fr'} dir={dir}><Connected navigationRef={teamNavigation} mobileDock={mobileDock} externalParcel={externalParcel} onExternalParcelConsumed={onExternalParcelConsumed}/></main>
   <div ref={setMobileDock} className="cp-mobile-dock" dir={dir} lang={language==='ary'?'ary-MA':'fr'}/>
  </>;
 }

@@ -18,6 +18,7 @@ set local role anon;
 do $$ begin
  begin perform public.cp_parcel_status_correction(null); raise exception 'anonymous correction read'; exception when insufficient_privilege then null; end;
  begin perform public.cp_correct_parcel_status(null,null,null,null,null); raise exception 'anonymous correction write'; exception when insufficient_privilege then null; end;
+ begin perform public.cp_correct_parcel_status(null,null,null,null,null,null); raise exception 'anonymous multi correction write'; exception when insufficient_privilege then null; end;
  begin perform public.cp_advance_parcel(null,null,p_expected_revision=>1); raise exception 'anonymous revised stage'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
@@ -133,6 +134,10 @@ begin
   perform public.cp_correct_parcel_status(first_id,'depot',1,'Ne pas simuler',true);
   raise exception 'custody can be rewound';
  exception when object_not_in_prerequisite_state then null; end;
+ begin
+  perform public.cp_correct_parcel_status(first_id,'depot',1,'Ne pas simuler',true,'received');
+  raise exception 'new overload rewound verified custody';
+ exception when object_not_in_prerequisite_state then null; end;
  perform set_config('request.jwt.claim.sub',staff,true);
  perform public.cp_advance_parcel(second_id,'draft',p_receipt_given=>true);
  perform public.cp_advance_parcel(second_id,'received');
@@ -144,7 +149,8 @@ update cp_private.events set at=clock_timestamp()-interval '6 minutes'
 where parcel_id=current_setting('colispret.status_test_expiry_id')::uuid and stage=2;
 set local role authenticated;
 do $$
-declare p constant uuid:=current_setting('colispret.status_test_expiry_id')::uuid; now_parcel jsonb;
+declare p constant uuid:=current_setting('colispret.status_test_expiry_id')::uuid;
+ now_parcel jsonb; opts jsonb; before_tracking jsonb; track_code text; grouped_before text;
 begin
  perform set_config('request.jwt.claim.sub','e5100000-0000-4000-8000-000000000002',true);
  if public.cp_parcel_status_correction(p)->>'blocked'<>'not_own_recent' then raise exception 'old action offered to author'; end if;
@@ -159,6 +165,42 @@ begin
  then raise exception 'superadmin could not reverse label only'; end if;
  now_parcel:=public.cp_advance_parcel(p,'received',p_expected_revision=>1);
  if now_parcel->>'status'<>'labelled' or jsonb_array_length(now_parcel->'events')<>2 then raise exception 'label replay incorrect'; end if;
+ track_code:=now_parcel->>'tracking_number'; grouped_before:=now_parcel->>'deposit_receipt_id';
+ before_tracking:=public.cp_track_public(track_code);
+ perform set_config('request.jwt.claim.sub','e5100000-0000-4000-8000-000000000002',true);
+ perform set_config('request.jwt.claims','{"aal":"aal1"}',true);
+ perform public.cp_advance_parcel(p,'labelled',p_expected_revision=>1,p_location=>'C-03',p_scanned_id=>p);
+ if public.cp_parcel_status_correction(p)->'targets' is distinct from '["labelled"]'::jsonb then raise exception 'staff preview is too broad'; end if;
+ begin
+  perform public.cp_correct_parcel_status(p,'stored',1,'Retour trop loin',true,'received');
+  raise exception 'staff reversed a colleague’s stage';
+ exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claim.sub','e5100000-0000-4000-8000-000000000001',true);
+ perform set_config('request.jwt.claims','{"aal":"aal2"}',true);
+ opts:=public.cp_parcel_status_correction(p);
+ if opts->'targets' is distinct from '["labelled","received"]'::jsonb then raise exception 'admin targets wrong'; end if;
+ begin
+  perform public.cp_correct_parcel_status(p,'stored',1,'Annuler le bon',true,'draft');
+  raise exception 'signed deposit may not be erased';
+ exception when insufficient_privilege then null; end;
+ begin
+  perform public.cp_correct_parcel_status(p,'stored',1,'Fausse remise',true,'delivered');
+  raise exception 'correction manufactured a delivery';
+ exception when insufficient_privilege then null; end;
+ now_parcel:=public.cp_correct_parcel_status(p,'stored',1,'Stockage et étiquetage à refaire',true,'received');
+ if now_parcel->>'status'<>'received' or now_parcel->>'status_revision'<>'3' or jsonb_array_length(now_parcel->'events')<>1
+  or now_parcel->>'deposit_receipt_id' is distinct from grouped_before or public.cp_track_public(track_code) is distinct from before_tracking
+ then raise exception 'atomic correction changed receipt, public history or event state'; end if;
+ opts:=public.cp_parcel_status_correction(p);
+ if opts#>>'{history,0,revision}'<>'3' or opts#>>'{history,0,stage}'<>'2' or opts#>>'{history,1,original_location}'<>'C-03'
+ then raise exception 'both corrections must preserve originals'; end if;
+ perform public.cp_advance_parcel(p,'received',p_expected_revision=>3);
+ now_parcel:=public.cp_advance_parcel(p,'labelled',p_expected_revision=>3,p_location=>'D-04',p_scanned_id=>p);
+ if now_parcel#>>'{events,2,location}'<>'D-04' or jsonb_array_length(now_parcel->'events')<>3 then raise exception 'two subsequent stage repeats failed'; end if;
+ begin
+  perform public.cp_correct_parcel_status(p,'stored',1,'Ancien onglet',true,'received');
+  raise exception 'old correction accepted after restored stage';
+ exception when serialization_failure then null; end;
 end $$;
 reset role;
 do $$

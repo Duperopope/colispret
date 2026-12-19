@@ -114,3 +114,7 @@
 .cp-op-chevron{flex:none;color:#466d65}
 [dir=rtl] :is(.cp-op-chevron,.cp-op-back){transform:scaleX(-1)}
 .cp-op-disclosure>summary{display:list-item;cursor:pointer;min-height:44px;padding-block:10px}
+
+.cp-login-preference{display:grid;align-items:start;gap:.2rem;color:#435e57}
+.cp-login-preference .check{min-height:44px}
+.cp-login-preference .btn{justify-self:start}

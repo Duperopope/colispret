@@ -4,6 +4,7 @@ import {useTeamText} from './TeamLanguage';
 import {useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import {cloudConfigured,cloudRPC,getCloudSession,restoreCloudSession,register,signIn,signOut} from './cloud.js';
 import {markActivity,idleRemaining,readTabView,saveTabView,syncAppHistory} from './tab-session.js';
+import {forgetLoginEmail,readLoginEmail,saveLoginEmail} from './login-email.js';
 import {Dialog,statusLabel,statuses} from './common.jsx';
 import {DeliveryProof,ProofReader,IdentityProofDemo} from './DeliveryProof.jsx';
 import {Preview} from './Preview.jsx';
@@ -11,6 +12,7 @@ import {TariffAdmin} from './TariffAdmin.jsx';
 import {TariffEstimate} from './TariffEstimate.jsx';
 import {ParcelDestination} from './ParcelDestination.jsx';
 import {ParcelStatusBadge} from './ParcelStatusCorrection.jsx';
+import {ParcelJourney, ParcelInspection, WaitingForDeparture} from './ParcelJourney.jsx';
 import {ParcelContactButtons,ParcelCorrectionDialog,ParcelDispatchButton} from './ParcelCorrections.jsx';
 import {AdminParcelOperations} from './AdminParcelOperations.jsx';
 import {HeldParcels} from './HeldParcels.jsx';
@@ -36,9 +38,9 @@ import {ParcelDocuments} from './ParcelDocuments.jsx';
 const names={agency:'Agence',carrier:'Transporteur',depot:'Point de dépôt'};
 const panelTitles={declarations:'Registre des objets à signaler',contacts:'Carnet clients',cities:'Couleurs de tri',offices:'Coordonnées des bureaux',admin:'Comptes d’accès',tariffs:'Tarifs de transport',transport:'Transport et véhicules', 'proof-demo':'Preuve de remise fictive'};
 const roleHeadings={agency:'Suivi des expéditions',carrier:'Colis à transporter',depot:'Réception des colis'};
-const actions={received:'Confirmer la réception',labelled:'Confirmer l’étiquetage',stored:'Confirmer le stockage',collected:'Confirmer l’enlèvement',transit:'Confirmer le départ vers la destination',depot:'Confirmer l’arrivée au dépôt',delivered:'Confirmer la remise'};
-const scanActions={stored:'Scanner pour le stockage',collected:'Scanner pour l’enlèvement',depot:'Scanner pour la réception au dépôt'};
-const scanStages={labelled:'stored',stored:'collected',transit:'depot'};
+const actions={received:'Confirmer le dépôt du colis',labelled:'Confirmer l’étiquetage',stored:'Confirmer le stockage',collected:'Confirmer l’enlèvement',transit:'Confirmer le départ vers la destination',depot:'Confirmer l’arrivée au dépôt',delivered:'Confirmer la remise'};
+const scanActions={stored:'Scanner pour le stockage',collected:'Scanner pour l’enlèvement',depot:'Scanner pour la réception au dépôt',delivered:'Scanner pour le retrait'};
+const scanStages={labelled:'stored',stored:'collected',transit:'depot',depot:'delivered'};
 const places={stored:'Zone de stockage',depot:'Nom du point de dépôt'};
 const dateFormat=new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short'});
 const labelOf=p=>p.data.ref||p.tracking_number||'Colis';
@@ -78,12 +80,30 @@ function allowedPanel(view,actor,admin){
 
 function ConnectForm({submit,activate,busy}) {
  const [newAccount,setNewAccount]=useState(false);
+ const [remembered,setRemembered]=useState(readLoginEmail);
+ const [remember,setRemember]=useState(Boolean(remembered));
  const {language,dir,t}=usePublicLanguage();
- return <form className="flow cp-auth-form" lang={language==='ary'?'ary-MA':'fr'} dir={dir} onSubmit={e=>{e.preventDefault();const fields=new FormData(e.currentTarget);(newAccount?activate:submit)(fields.get('email'),fields.get('password'));}}>
+ const tx=useTeamText(),emailInput=useRef(null);
+ return <form className="flow cp-auth-form" lang={language==='ary'?'ary-MA':'fr'} dir={dir} onSubmit={e=>{
+  e.preventDefault();const fields=new FormData(e.currentTarget);
+  if(newAccount)activate(fields.get('email'),fields.get('password'));
+  else submit(fields.get('email'),fields.get('password'),remember);
+ }}>
   <p>{newAccount?t.authNewHelp:t.authHelp}</p>
-  <label className="field">{t.email}<input dir="ltr" type="email" name="email" autoComplete="username" required/></label>
+  <label className="field">{t.email}<input ref={emailInput} dir="ltr" type="email" name="email" autoComplete="username" maxLength={254} defaultValue={remembered} required/></label>
   <label className="field">{t.password}<input dir="auto" type="password" name="password" autoComplete={newAccount?'new-password':'current-password'} minLength={newAccount?12:undefined} required/></label>
   <button className="btn primary" disabled={busy}>{newAccount?t.createAccount:t.signIn}</button>
+  {!newAccount&&<div className="cp-login-preference">
+   <label className="check"><input type="checkbox" checked={remember} onChange={event=>{
+    const checked=event.target.checked;setRemember(checked);
+    if(!checked){forgetLoginEmail();setRemembered('');}
+   }}/>{tx("Mémoriser mon adresse sur cet appareil")}</label>
+   <small>{tx("Appareil personnel uniquement. L’adresse est mémorisée 30 jours, pas le mot de passe ni la connexion.")}</small>
+   {remembered&&<button type="button" className="btn text" onClick={()=>{
+    forgetLoginEmail();setRemembered('');setRemember(false);
+    if(emailInput.current){emailInput.current.value='';emailInput.current.focus();}
+   }}>{tx("Oublier cette adresse")}</button>}
+  </div>}
   <button type="button" className="btn secondary" disabled={busy} onClick={()=>setNewAccount(x=>!x)}>{newAccount?t.backSignIn:t.firstSignIn}</button>
  </form>;
 }
@@ -190,7 +210,7 @@ function Stage({parcel,next,busy,advance,scannedId,startScan}) {
   {places[next]&&<label className="field">{tx(places[next])}<input maxLength={80} placeholder={next==='stored'?tx('Ex. A-02'):undefined} value={location} onChange={e=>locate(e.target.value)}/></label>}
   {next==='received'&&<>
    <p className="hint">{tx("Les conditions générales du bon sont en projet. Ne pas utiliser pour des envois réels.")}</p>
-   <label className="check"><input type="checkbox" checked={receiptGiven} onChange={e=>confirm(e.target.checked)}/>{tx("J’ai vérifié le contenu et remis le bon à l’expéditeur.")}</label>
+   <label className="check"><input type="checkbox" checked={receiptGiven} onChange={e=>confirm(e.target.checked)}/>{tx("J’ai reçu le colis et remis le bon de dépôt à l’expéditeur.")}</label>
   </>}
   {scanActions[next]&&<p role="status">{tx("QR reconnu. Vérifiez le colis avant de continuer.")}</p>}
   {next==='delivered'&&<DeliveryProof shipmentId={parcel.id} onChange={prove}/>}
@@ -218,12 +238,13 @@ function PickupRelease({parcel,busy,scanned,onScan,onRelease,expires}) {
     </div>}
  </section>;
 }
-function ParcelDetail({parcel,actor,scannerOnly,busy,deleteDraft,advance,scannedId,startScan,print,attachCarrier,manageTransport,createTransport,chooseVehicle,openReceipt,goList,scanAgain,adminOperations,pickupRelease,contactActions,dispatchAction,statusAdmin,onStatusChanged}) {
+function ParcelDetail({parcel,actor,scannerOnly,busy,deleteDraft,advance,scannedId,startScan,print,attachCarrier,manageTransport,createTransport,chooseVehicle,openReceipt,goList,scanAgain,adminOperations,pickupRelease,contactActions,dispatchAction,statusAdmin,onStatusChanged,onInspectionChanged}) {
  const tx=useTeamText(), id=useId();
  const [confirmDelete,setConfirmDelete]=useState(false);
  const next=parcel.status==='draft'?stages[0]:stages[stages.indexOf(parcel.status)+1];
  const authorized=next&&roleForStage(next)===actor.role;
  const held=parcel.operational_hold===true;
+ const lang=usePublicLanguage()?.language||'fr';
  const events=parcel.events||[];
  const proof=events.at(-1)?.proof;
  const agency=actor.role==='agency', reference=parcel.data.ref, tracking=parcel.tracking_number;
@@ -252,10 +273,14 @@ function ParcelDetail({parcel,actor,scannerOnly,busy,deleteDraft,advance,scanned
   {scannerOnly&&<div className="cp-detail-section"><bdi>{parcel.data.sender?.city}</bdi> ↔ <bdi>{parcel.data.recipient?.city}</bdi><StorageSpot parcel={parcel}/></div>}
   <section className="cp-detail-section cp-detail-next" aria-labelledby={id+'-next'}>
    <h3 id={id+'-next'}>{tx("Prochaine étape")}</h3>
-   {held?<p role="status">{tx("Ce colis est mis de côté. L’enlèvement est bloqué.")}</p>:authorized?<Stage key={parcel.id+':'+parcel.status} {...{parcel,next,busy,advance,scannedId,startScan}}/>:
+   <WaitingForDeparture parcel={parcel} lang={lang}/>
+   {held?<p role="status">{tx("Ce colis est mis de côté. L’enlèvement est bloqué.")}</p>:authorized?<ParcelInspection key={parcel.id+':inspection:'+parcel.status} parcel={parcel} onSaved={onInspectionChanged} disabled={busy}>
+     <Stage key={parcel.id+':'+parcel.status+':'+(parcel.status_revision||0)} {...{parcel,next,busy,advance,scannedId,startScan}}/>
+    </ParcelInspection>:
     <p className="cp-detail-instruction">{next?tx('L’étape suivante est réservée au rôle')+' '+tx(names[roleForStage(next)]).toLowerCase()+'.':tx("Parcours terminé.")}</p>}
   </section>
   {pickupRelease}
+  <ParcelJourney parcel={parcel}/>
   {(agency||hasAdminActions)&&<div className="cp-detail-support">
    {agency&&<ParcelDocuments id={id+'-docs'} busy={busy} print={print} openReceipt={openReceipt}/>}
    {hasAdminActions&&<section ref={adminSection} tabIndex={-1} className="cp-detail-section cp-detail-admin" aria-labelledby={id+'-admin'}>
@@ -310,7 +335,7 @@ function ParcelDetail({parcel,actor,scannerOnly,busy,deleteDraft,advance,scanned
   {actor.role==='depot'&&proof&&<ProofReader key={proof.archiveSha256} proof={proof}/>}
  </section>;
 }
-export function Connected({navigationRef,mobileDock}) {
+export function Connected({navigationRef,mobileDock,externalParcel,onExternalParcelConsumed}) {
  const tx=useTeamText();
  const language=usePublicLanguage()?.language||'fr';
  const [session,setSession]=useState(null), [actor,setActor]=useState(null), [rows,setRows]=useState([]);
@@ -321,6 +346,11 @@ export function Connected({navigationRef,mobileDock}) {
  const elevated=session?.aal==='aal2';
  const scannerOnly=scannerAccess(actor,admin);
  const awaitingCode=Boolean(session?.mfaFactors?.length&&!elevated);
+ const loginEmailPreference=useRef(null);
+ function finishLoginEmail(){
+  const preference=loginEmailPreference.current;loginEmailPreference.current=null;
+  if(preference&&preference.id===getCloudSession()?.user?.id)saveLoginEmail(preference.email,preference.remember);
+ }
  const [error,setError]=useState(''),[busy,setBusy]=useState(cloudConfigured),[selected,select]=useState(null);
  const [scanHelp,setScanHelp]=useState(false),[lastScannedId,setLastScannedId]=useState(null);
  const scanRequest=useRef(0);
@@ -457,6 +487,7 @@ export function Connected({navigationRef,mobileDock}) {
   });
  }
  async function logOut(){
+  loginEmailPreference.current=null;
   setPickupExpiry(null);resetBatch();setListFilter({opened:false,query:'',order:'recent'});
   setRows([]);setExtraParcel(null);setCursor(null);setActor(null);setAdmin(null);setColors({});setPanel(null);closeScan();setLastScannedId(null);clearCreate();setPrint(null);setReceipt(null);select(null);setScanProof(null);setSession(null);await signOut();
  }
@@ -672,18 +703,41 @@ export function Connected({navigationRef,mobileDock}) {
    setScanError(showError(e));setError(showError(e));setScanAttempt(k=>k+1);
   }
  }
+ // External camera/browser links look up a parcel with the normal visibility
+ // RPC, but must never take the scanner path or leave prior scan proof active.
+ const consumedParcelLink=useRef(null);
+ useEffect(()=>{
+  if(!externalParcel||externalParcel===consumedParcelLink.current||!session||awaitingCode||busy)return;
+  consumedParcelLink.current=externalParcel;
+  onExternalParcelConsumed?.(externalParcel);
+  if(!actor){setNotice('Ce QR ne correspond à aucun colis auquel vous avez accès.');return;}
+  guard(()=>perform(async()=>{
+   const request=++scanRequest.current;
+   setScanProof(null);setLastScannedId(null);setPickupExpiry(null);setNotice('');
+   const found=await cloudRPC('cp_get_parcel',{p_id:externalParcel.id}).catch(e=>{
+    if([403,404].includes(e.status)||e.code==='P0002'||e.code==='42501')return null;
+    throw e;
+   });
+   if(request!==scanRequest.current||getCloudSession()?.user.id!==session.user.id)return;
+   openPanel(null);closeScan();setAssignment(null);setParcelVehicle(null);setPrint(null);setReceipt(null);setExtraParcel(null);
+   if(!found||found.id!==externalParcel.id||!found.data){
+    setNotice('Ce QR ne correspond à aucun colis auquel vous avez accès.');return;
+   }
+   setExtraParcel(found);select(found.id);
+  }));
+ },[externalParcel,session,awaitingCode,busy,actor,onExternalParcelConsumed]);
  if(awaitingCode)return <section className="cp-connected body flow" aria-label={tx("Connexion à l’espace équipe")}>
   <header className="cp-team-head"><div><p className="cp-team-kicker">{tx("TATA GOLDEN · TRANSPORT FRANCE ↔ MAROC")}</p><h1>{tx("Vérifier la connexion")}</h1></div></header>
   <AdminMfa loginFactors={session.mfaFactors} onVerified={()=>perform(async()=>{
-   await refresh();setSession(getCloudSession());
+   await refresh();finishLoginEmail();setSession(getCloudSession());
   },{clearRows:true})}/>
   {error&&<p role="alert">{tx(error)}</p>}
   {busy&&<p role="status">{tx("Ouverture de l’espace équipe…")}</p>}
   {error&&!busy&&getCloudSession()?.aal==='aal2'&&<button type="button" className="btn primary" onClick={()=>perform(async()=>{
-   await refresh();setSession(getCloudSession());
+   await refresh();finishLoginEmail();setSession(getCloudSession());
   },{clearRows:true})}>{tx("Réessayer d’ouvrir l’espace équipe")}</button>}
   <button type="button" className="btn secondary" disabled={busy} onClick={()=>perform(async()=>{
-   setSession(null);setActor(null);setAdmin(null);setRows([]);setColors({});setNotice('');await signOut();
+   loginEmailPreference.current=null;setSession(null);setActor(null);setAdmin(null);setRows([]);setColors({});setNotice('');await signOut();
   })}>{tx("Annuler la connexion")}</button>
  </section>;
  if(batchPrint&&session&&actor?.role==='agency')
@@ -711,8 +765,11 @@ export function Connected({navigationRef,mobileDock}) {
   </div>}
   {cloudConfigured&&!session&&!busy&&!resumeFailed&&<ConnectForm busy={busy} activate={(email,password)=>perform(async()=>{
    setNotice('');await register(email,password);setNotice('Si vous avez déjà un compte, connectez-vous directement. Sinon, confirmez votre adresse depuis le courriel reçu, puis revenez vous connecter ici. Pensez à vérifier les indésirables.');
-  })} submit={(email,password)=>perform(async()=>{
-   setNotice('');const next=await signIn(email,password);setSession(next);if(!next.mfaFactors?.length)await refresh();
+  })} submit={(email,password,remember)=>perform(async()=>{
+   setNotice('');loginEmailPreference.current=null;
+   const next=await signIn(email,password);
+   loginEmailPreference.current={email,remember,id:next.user.id};
+   setSession(next);if(!next.mfaFactors?.length){await refresh();finishLoginEmail();}
   },{clearRows:true})}/>}
   {busy&&<p role="status">{tx("Communication avec le serveur…")}</p>}
   {error&&<p role="alert">{tx(error)}</p>}
@@ -767,6 +824,7 @@ export function Connected({navigationRef,mobileDock}) {
     <ParcelDetail {...{actor,parcel,busy,scannerOnly,scannedId:!scanProof?.purpose&&scanProof?.status===parcel.status&&scanProof?.statusRevision===(parcel.status_revision||0)?scanProof.id:null,print:setPrint}}
      statusAdmin={Boolean(admin&&elevated)}
      onStatusChanged={next=>{applyVehicleParcel(next);setScanProof(null);setPickupExpiry(null);setNotice('');}}
+     onInspectionChanged={next=>{applyVehicleParcel(next);setNotice('');bumpRegister(version=>version+1);}}
      goList={()=>{select(null);setLastScannedId(null);setScanProof(null);setError('')}}
      scanAgain={lastScannedId===parcel.id?()=>beginScan(null,parcel.id):undefined}
      pickupRelease={actor.role==='agency'&&parcel.status==='stored'&&!parcel.operational_hold&&parcel.pickup_control_required?
@@ -830,6 +888,8 @@ export function Connected({navigationRef,mobileDock}) {
       }
       setScanProof(null);
       try{await cloudRPC('cp_advance_parcel',parcel.status_revision>0?{...args,p_expected_revision:parcel.status_revision}:args);}catch(e){
+       if(e?.reason==='CP_INSPECTION_REQUIRED')throw Error('Vérifiez et acceptez le contenu avant de confirmer l’étiquetage.');
+       if(e?.reason==='CP_WITHDRAWAL_QR_REQUIRED')throw Error('Scannez à nouveau le QR du colis avant le retrait.');
        if(e?.code==='CPR01')throw Error('Le bureau doit confirmer la remise en votre présence. Scannez de nouveau après sa confirmation.');
        throw e;
       }

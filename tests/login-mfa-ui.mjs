@@ -39,7 +39,12 @@ try{
    return route.fulfill({json:bodies[name]});
   });
   const button=n=>page.getByRole('button',{name:n,exact:true});
+  const preference='colispret:team:login-email:1';
+  const remember=()=>page.getByRole('checkbox',{name:'Mémoriser mon adresse sur cet appareil'});
+  const optedIn=width===1440;
   async function login(){
+   assert.equal(await remember().isChecked(),false);
+   if(optedIn)await remember().check();
    await page.getByLabel('Courriel').fill('fixture@example.invalid');
    await page.getByLabel('Mot de passe').fill('mot de passe fictif');
    await button('Se connecter').click();
@@ -52,6 +57,7 @@ try{
   assert.equal(await button('Administration').count(),0);
   assert.deepEqual(business,[]);
   assert.equal(await page.evaluate(()=>sessionStorage.length),0);
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),preference),null);
   await page.reload();await login(); // unfinished MFA cannot restore a session
   const code=page.getByLabel('Code à 6 chiffres de l’application');
   assert.equal(await code.getAttribute('inputmode'),'numeric');
@@ -64,8 +70,21 @@ try{
   await page.getByText('Super-administrateur',{exact:true}).waitFor();
   assert.ok(business.includes('cp_page_parcels'));
   const saved=await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage,history.state,location.href]));
-  for(const secret of ['mot de passe fictif','000123','fixture-refresh','fixture@example.invalid',token('aal2')])assert(!saved.includes(secret));
-  assert.equal(await page.evaluate(()=>localStorage.length),0);
+  for(const secret of ['mot de passe fictif','000123','fixture-refresh',...(optedIn?[]:['fixture@example.invalid']),token('aal2')])assert(!saved.includes(secret));
+  assert.equal(await page.evaluate(()=>localStorage.length),Number(optedIn));
+  if(optedIn){
+   const record=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),preference);
+   assert.deepEqual(Object.keys(record).sort(),['email','expires']);
+   assert.equal(record.email,'fixture@example.invalid');
+   const newTab=await context.newPage();
+   let requests=0;
+   await newTab.route('https://*.supabase.co/**',route=>{requests++;return route.abort();});
+   await newTab.goto(url+'#equipe');
+   assert.equal(await newTab.getByLabel('Courriel').inputValue(),record.email);
+   assert.equal(await newTab.getByLabel('Mot de passe').inputValue(),'');
+   assert.equal(requests,0,'le rappel local de l’adresse n’ouvre pas de connexion');
+   await newTab.close();
+  }
   userFails=true;
   const before=business.length;
   await page.reload();
@@ -87,6 +106,12 @@ try{
   await button('Se connecter').waitFor();
   assert.equal(await page.evaluate(()=>sessionStorage.length),0);
   revoked=false;
+  if(optedIn){
+   assert.equal(await page.getByLabel('Courriel').inputValue(),'fixture@example.invalid');
+   await button('Oublier cette adresse').click();
+   assert.equal(await page.getByLabel('Courriel').inputValue(),'');
+   assert.equal(await page.evaluate(k=>localStorage.getItem(k),preference),null);
+  }
   await login();
   await button('Annuler la connexion').click();
   await button('Se connecter').waitFor();
@@ -94,5 +119,5 @@ try{
   assert.deepEqual(errors,[]);
   await context.close();
  }
- console.log('Connexion MFA : challenge avant données, code incorrect, code à zéro initial, annulation et nouvelle connexion ; 320/390/1440.');
+ console.log('Connexion MFA : challenge avant données, code incorrect, code à zéro initial, annulation, nouvelle connexion et adresse facultative sans session durable ; 320/390/1440.');
 }finally{await browser.close();}
