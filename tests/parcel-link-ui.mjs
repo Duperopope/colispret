@@ -36,7 +36,8 @@ try{
     if(a.p_id!==id)return route.fulfill({status:403,json:{code:'42501',message:'Colis inaccessible'}});
     return route.fulfill({json:shown});
    }
-   if(name==='cp_advance_parcel'){writes.push(name);return route.fulfill({json:shown});}
+   if(name==='cp_my_office_reserves')return route.fulfill({json:{configured:false,reserves:[]}});
+  if(name==='cp_advance_parcel'){writes.push(name);return route.fulfill({json:shown});}
    const dataByName={token:{access_token:token,refresh_token:'fixture',expires_in:3600,user:{id:uid}},
     user:{id:uid,factors:[]},cp_my_actor:{user_id:uid,role,site_id:site,operator_id:'TG-9901'},
     cp_my_admin:role==='agency'?{role:'dev_admin'}:null,cp_activate_my_admin:false,cp_activate_my_admin_invite:false,

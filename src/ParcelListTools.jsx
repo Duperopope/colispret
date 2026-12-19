@@ -7,12 +7,13 @@ import './BatchPrint.css';
 
 export const batchLimit=30;
 export function storageSpot(parcel){
- if(parcel?.status!=='stored')return '';
+ if(parcel?.status!=='stored'||parcel.open_office_transfer?.state==='dispatched')return '';
  const spot=parcel.storage_location||(Array.isArray(parcel.events)?parcel.events.find(event=>event.status==='stored')?.location:null);
  return typeof spot==='string'?spot.trim().slice(0,80):'';
 }
 export function StorageSpot({parcel}){
  const tx=useTeamText(),spot=storageSpot(parcel);
+ if(parcel?.open_office_transfer?.state==='dispatched')return <small className="cp-batch-storage">{tx('Transfert entre bureaux en cours')}</small>;
  return spot?<small className="cp-batch-storage"><MapPin size={14} aria-hidden="true"/><span>{tx('Réserve')} : <bdi>{spot}</bdi></span></small>:null;
 }
 const matches=(p,input)=>{

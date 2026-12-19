@@ -39,7 +39,8 @@ try{
     cp_my_actor:{user_id:'scanner-fictif',role:'carrier',site_id:site,operator_id:'TR-SCAN'},
     cp_city_colors:{},cp_my_parcel_permissions:{correct_contacts:false},cp_page_parcels:{parcels:rows,next_cursor:null},cp_get_parcel:row||null,
    };
-   if(name==='cp_advance_parcel'){
+   if(name==='cp_my_office_reserves')return route.fulfill({json:{configured:false,reserves:[]}});
+  if(name==='cp_advance_parcel'){
     assert.equal(args.p_id,ids[0]);assert.equal(args.p_scanned_id,ids[0]);assert.equal(args.p_expected_status,'stored');
     row.status='collected';return route.fulfill({json:row});
    }

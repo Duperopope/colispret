@@ -1,5 +1,5 @@
 import {DeclarationRegister,ParcelDeclaration} from './Declarations.jsx';
-import {ArrowLeft,ChevronRight,FileText,Link2,PackagePlus,Plus,QrCode,ShieldCheck,Truck} from 'lucide-react';
+import {ArrowLeft,ArrowRightLeft,ChevronRight,FileText,Link2,PackagePlus,Plus,QrCode,ShieldCheck,Truck} from 'lucide-react';
 import {useTeamText} from './TeamLanguage';
 import {useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import {cloudConfigured,cloudRPC,getCloudSession,restoreCloudSession,register,signIn,signOut} from './cloud.js';
@@ -37,9 +37,10 @@ import {usePublicLanguage} from './PublicLanguage.jsx';
 import './connected.css';
 import './ParcelDetail.css';
 import {ParcelStorageEdit} from './ParcelStorageEdit.jsx';
+import {OfficeTransferDesk} from './OfficeTransferDesk.jsx';
 import {ParcelDocuments} from './ParcelDocuments.jsx';
 
-const panelTitles={declarations:'Registre des objets à signaler',contacts:'Carnet clients',cities:'Couleurs de tri',offices:'Coordonnées des bureaux',admin:'Comptes d’accès',tariffs:'Tarifs de transport',transport:'Transport et véhicules', 'proof-demo':'Preuve de remise fictive'};
+const panelTitles={'office-transfers':'Transferts entre bureaux',declarations:'Registre des objets à signaler',contacts:'Carnet clients',cities:'Couleurs de tri',offices:'Coordonnées des bureaux',admin:'Comptes d’accès',tariffs:'Tarifs de transport',transport:'Transport et véhicules', 'proof-demo':'Preuve de remise fictive'};
 const roleHeadings={agency:'Suivi des expéditions',carrier:'Colis à transporter',depot:'Réception des colis'};
 const actions={received:'Confirmer le dépôt du colis',labelled:'Confirmer l’étiquetage',stored:'Confirmer le stockage',collected:'Confirmer l’enlèvement',transit:'Confirmer le départ vers la destination',depot:'Confirmer l’arrivée au dépôt',delivered:'Confirmer la remise'};
 const verifiedActionHeading={received:'Dépôt au bureau',labelled:'Étiquetage du colis',stored:'Rangement en réserve',
@@ -71,10 +72,11 @@ const streetFields={name:'Nom',address:'Adresse',city:'Ville',postalCode:'Code p
 const parcelId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const scannerAccess=(actor,admin)=>actor?.role==='carrier'&&!admin;
 function allowedPanel(view,actor,admin){
- if(scannerAccess(actor,admin))return false;
+ if(scannerAccess(actor,admin))return view==='office-transfers';
  switch(view){
   case 'declarations':return Boolean(admin)||actor?.role==='agency';
   case 'contacts':return actor?.role==='agency';
+  case 'office-transfers':return actor?.role==='agency'||actor?.role==='carrier';
   case 'my-access':return Boolean(actor&&!admin);
   case 'cities':case 'transport':return Boolean(admin)||actor?.role==='agency';
   case 'admin':case 'tariffs':return Boolean(admin);
@@ -211,11 +213,31 @@ function Create({options,create,busy,cancel,configure,recheck,onDirty}) {
 function Stage({parcel,next,busy,advance,scannedId,startScan}) {
  const tx=useTeamText();
  const [location,locate]=useState(''),[receiptGiven,confirm]=useState(false),[proof,prove]=useState(null);
+ const [catalogue,setCatalogue]=useState(null),[catalogueRetry,retryCatalogue]=useState(0);
+ const storage=next==='stored',canChooseStorage=storage&&scannedId===parcel.id;
+ useEffect(()=>{
+  if(!canChooseStorage)return;
+  let live=true;
+  setCatalogue(null);locate('');
+  cloudRPC('cp_my_office_reserves').then(result=>{
+   if(typeof result?.configured!=='boolean'||!Array.isArray(result.reserves)||
+    !result.reserves.every(r=>typeof r?.id==='string'&&typeof r.name==='string'))throw Error();
+   if(live)setCatalogue(result);
+  }).catch(()=>{if(live)setCatalogue(false);});
+  return()=>{live=false;};
+ },[canChooseStorage,parcel.id,catalogueRetry]);
+ const namedStorage=storage&&catalogue?.configured;
  if(scanActions[next]&&scannedId!==parcel.id)return <div className="flow cp-detail-stage-content">
   <p className="cp-detail-instruction">{tx("Scannez le QR de ce colis pour confirmer le passage.")}</p><button className="btn primary cp-detail-step-button" onClick={startScan} disabled={busy}><QrCode size={18} aria-hidden="true"/>{tx(scanActions[next])}</button></div>;
  return <fieldset className="flow cp-detail-stage-content" disabled={busy}>
   <legend className="sr-only">{tx(verifiedActionHeading[next])}</legend>
-  {places[next]&&<label className="field">{tx(places[next])}<input maxLength={80} placeholder={next==='stored'?tx('Ex. A-02'):undefined} value={location} onChange={e=>locate(e.target.value)}/></label>}
+  {storage&&catalogue===null&&<p role="status">{tx('Chargement des réserves…')}</p>}
+  {storage&&catalogue===false&&<div className="flow"><p role="alert">{tx('Impossible de charger les réserves de ce bureau.')}</p>
+   <button type="button" className="btn secondary" onClick={()=>retryCatalogue(n=>n+1)}>{tx('Recharger les réserves')}</button></div>}
+  {namedStorage&&(catalogue.reserves.length?<label className="field">{tx(places[next])}<select value={location} required onChange={e=>locate(e.target.value)}>
+   <option value="">{tx('Choisir une réserve')}</option>{catalogue.reserves.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
+  </select></label>:<p>{tx('Aucune réserve active. Demandez au responsable d’en ajouter depuis Bureaux.')}</p>)}
+  {places[next]&&(!storage||catalogue&&catalogue.configured===false)&&<label className="field">{tx(places[next])}<input maxLength={80} placeholder={storage?tx('Ex. A-02'):undefined} value={location} onChange={e=>locate(e.target.value)}/></label>}
   {next==='received'&&<>
    <p className="hint">{tx("Les conditions générales du bon sont en projet. Ne pas utiliser pour des envois réels.")}</p>
    <label className="check"><input type="checkbox" checked={receiptGiven} onChange={e=>confirm(e.target.checked)}/>{tx("J’ai reçu le colis et remis le bon de dépôt à l’expéditeur.")}</label>
@@ -223,9 +245,10 @@ function Stage({parcel,next,busy,advance,scannedId,startScan}) {
   {scanActions[next]&&<p role="status">{tx("QR reconnu. Vérifiez le colis avant de continuer.")}</p>}
   {next==='delivered'&&<DeliveryProof shipmentId={parcel.id} onChange={prove}/>}
   <button className="btn primary cp-detail-step-button" type="button"
-    disabled={(places[next]&&!location.trim())||(next==='received'&&!receiptGiven)||(next==='delivered'&&!proof)}
+    disabled={(storage&&!catalogue)||(places[next]&&!location.trim())||(next==='received'&&!receiptGiven)||(next==='delivered'&&!proof)}
     onClick={()=>advance({p_id:parcel.id,p_expected_status:parcel.status,
-      p_location:places[next]?location.trim():null,p_receipt_given:receiptGiven,
+      p_location:places[next]&&!namedStorage?location.trim():null,p_receipt_given:receiptGiven,
+      ...(namedStorage?{p_reserve_id:location}:{}),
       p_scanned_id:scanActions[next]?scannedId:null,p_proof:next==='delivered'?proof:null})}>{tx(actions[next])}</button>
  </fieldset>;
 }
@@ -246,7 +269,7 @@ function PickupRelease({parcel,busy,scanned,onScan,onRelease,expires}) {
     </div>}
  </section>;
 }
-function ParcelDetail({parcel,actor,scannerOnly,busy,removal,advance,scannedId,startScan,print,attachCarrier,manageTransport,createTransport,chooseVehicle,openReceipt,goList,scanAgain,adminOperations,pickupRelease,contactActions,dispatchAction,statusAdmin,onStatusChanged,onInspectionChanged,onStorageChanged}) {
+function ParcelDetail({parcel,actor,scannerOnly,busy,removal,advance,scannedId,startScan,print,attachCarrier,manageTransport,createTransport,chooseVehicle,openReceipt,goList,scanAgain,adminOperations,pickupRelease,contactActions,dispatchAction,statusAdmin,onStatusChanged,onInspectionChanged,onStorageChanged,transferAction}) {
  const tx=useTeamText(), id=useId();
  const next=parcel.status==='draft'?stages[0]:stages[stages.indexOf(parcel.status)+1];
  const authorized=next&&roleForStage(next)===actor.role;
@@ -257,12 +280,13 @@ function ParcelDetail({parcel,actor,scannerOnly,busy,removal,advance,scannedId,s
  const agency=actor.role==='agency', reference=parcel.data.ref, tracking=parcel.tracking_number;
  const inspectionNeeded=agency&&parcel.status==='received'&&parcel.inspection?.required&&
    !['accepted','object_removed'].includes(parcel.inspection?.outcome);
+ const transferActive=['requested','dispatched'].includes(parcel.open_office_transfer?.state);
  const inReserve=parcel.status==='stored'&&agency&&!held;
- const heading=held?'Enlèvement bloqué':inspectionNeeded?'Vérification du contenu':inReserve?'Départ du samedi':verifiedActionHeading[next];
+ const heading=transferActive?'Transfert entre bureaux en cours':held?'Enlèvement bloqué':inspectionNeeded?'Vérification du contenu':inReserve?'Départ du samedi':verifiedActionHeading[next];
  const showTracking=tracking&&reference&&tracking!==reference;
- const canManageTransport=agency&&!parcel.archived&&parcel.transport?.profile_id&&vehicleStage(parcel.status);
+ const canManageTransport=agency&&!parcel.archived&&!transferActive&&parcel.transport?.profile_id&&vehicleStage(parcel.status);
  const changeScanAccount=canManageTransport&&attachCarrier;
- const reserveEditor=agency&&statusAdmin&&!parcel.archived&&(parcel.status==='stored'||parcel.storage_revision>0)?
+ const reserveEditor=agency&&statusAdmin&&!parcel.archived&&!transferActive&&(parcel.status==='stored'||parcel.storage_revision>0)?
   <ParcelStorageEdit key={parcel.id} {...{parcel,busy}} onChanged={onStorageChanged}/>:null;
  const hasAdminActions=Boolean(removal||adminOperations||dispatchAction), adminSection=useRef(null);
  return <section className="flow cp-parcel-detail" aria-label={tx("Colis partagé")}>
@@ -287,7 +311,7 @@ function ParcelDetail({parcel,actor,scannerOnly,busy,removal,advance,scannedId,s
   {parcel.archived&&<p className="cp-archive-banner" role="status">{tx('Colis archivé. Le dossier et le suivi sont conservés.')}</p>}
   {!parcel.archived&&heading&&(held||authorized||inReserve||agency)&&<section className="cp-detail-section cp-detail-next" aria-labelledby={id+'-next'}>
    <h3 id={id+'-next'}>{tx(heading)}</h3>
-   {inReserve&&<WaitingForDeparture parcel={parcel} lang={lang}/>}
+   {inReserve&&!transferActive&&<WaitingForDeparture parcel={parcel} lang={lang}/>}
    {held?<p role="status">{tx("Ce colis est mis de côté. L’enlèvement est bloqué.")}</p>:authorized?<ParcelInspection key={parcel.id+':inspection:'+parcel.status} parcel={parcel} onSaved={onInspectionChanged} disabled={busy}>
      <Stage key={parcel.id+':'+parcel.status+':'+(parcel.status_revision||0)} {...{parcel,next,busy,advance,scannedId,startScan}}/>
     </ParcelInspection>:inReserve||!verifiedActionHint[next]?null:
@@ -319,14 +343,14 @@ function ParcelDetail({parcel,actor,scannerOnly,busy,removal,advance,scannedId,s
     <div><small>{tx("Véhicule")}</small><strong>{parcel.transport.vehicle_identifier||tx("Non renseigné")}</strong>{parcel.transport.vehicle_label&&<span dir="auto">{parcel.transport.vehicle_label}</span>}</div>
     {agency&&<div><small>{tx("Accès au scan d’enlèvement")}</small><strong>{parcel.carrier_user_id?tx("Compte conducteur associé"):tx("Aucun compte associé à ce colis")}</strong>{changeScanAccount&&<button type="button" className="btn secondary cp-link-scan-account" disabled={busy} onClick={attachCarrier}><Link2 size={17} aria-hidden="true"/>{parcel.carrier_user_id?tx("Mettre à jour le compte de scan"):tx("Associer le compte pour le scan")}</button>}</div>}
    </div>
-   {agency&&(parcel.status==='stored'||reserveEditor)&&<div className="cp-reserve-row"><StorageSpot parcel={parcel}/>{reserveEditor}</div>}
+   {agency&&(parcel.status==='stored'||reserveEditor)&&<div className="cp-reserve-row">{parcel.open_office_transfer?.state!=='dispatched'&&<StorageSpot parcel={parcel}/>} {reserveEditor}{transferAction}</div>}
    {canManageTransport&&(chooseVehicle||manageTransport)&&<div className="cp-detail-actions cp-vehicle-actions">
     {chooseVehicle&&<button type="button" className="btn secondary" disabled={busy} onClick={chooseVehicle}><Truck size={17} aria-hidden="true"/>{parcel.transport.vehicle_identifier?tx("Modifier le véhicule"):tx("Renseigner le véhicule")}</button>}
     {manageTransport&&<button type="button" className="btn secondary" disabled={busy} onClick={manageTransport}>{tx("Ouvrir la fiche transporteur")}</button>}
    </div>}
    {createTransport&&<button type="button" className="btn text cp-vehicle-create" disabled={busy} onClick={createTransport}><Plus size={17} aria-hidden="true"/>{tx("Créer une fiche transporteur")}</button>}
   </section>}
-  {!parcel.transport&&agency&&(parcel.status==='stored'||reserveEditor)&&<section className="cp-detail-section cp-reserve-row"><StorageSpot parcel={parcel}/>{reserveEditor}</section>}
+  {!parcel.transport&&agency&&(parcel.status==='stored'||reserveEditor)&&<section className="cp-detail-section cp-reserve-row">{parcel.open_office_transfer?.state!=='dispatched'&&<StorageSpot parcel={parcel}/>} {reserveEditor}{transferAction}</section>}
   {!parcel.transport&&createTransport&&<section className="cp-detail-section cp-detail-transport">
    <h3><Truck size={19} aria-hidden="true"/>{tx("Transport")}</h3>
    <button type="button" className="btn secondary cp-vehicle-create" disabled={busy} onClick={createTransport}><Plus size={17} aria-hidden="true"/>{tx("Créer une fiche transporteur")}</button>
@@ -378,6 +402,7 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
  const canBatch=activeRows.some(p=>batchScope(p,actor));
  const [adminStart,setAdminStart]=useState(null),[createDirty,setCreateDirty]=useState(false);
  const [editParcel,setEditParcel]=useState(null);
+ const [transferParcel,setTransferParcel]=useState(null),[transferVersion,bumpTransfers]=useState(0);
  const [assignment,setAssignment]=useState(null),[parcelVehicle,setParcelVehicle]=useState(null),[returnTransportProfile,setReturnTransportProfile]=useState(null),[transportMode,setTransportMode]=useState(""),[leave,setLeave]=useState(null),[returnParcel,setReturnParcel]=useState(null),[transportCarry,setTransportCarry]=useState(null),[adminSite,setAdminSite]=useState(null);
  const wasInterior=useRef(false), droppingInterior=useRef(false), rail=useRef(null);
  const subpage=Boolean(panel||selected||options||scan||print||batch||batchPrint||assignment||parcelVehicle||editParcel);
@@ -399,6 +424,7 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
   if(leave){setLeave(null);return true;}
   if(!subpage)return false;
   guard(()=>{
+   if(panel==='office-transfers'){void perform(backFromTransfers);return;}
    if(panel==='transport'&&(returnParcel||adminStart==='transport')){void perform(backFromTransport);return;}
    if(panel==='admin'&&adminStart){
     if(adminStart==='carrier'){setPanel('transport');setAdminStart(transportCarry);}
@@ -593,7 +619,16 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
    if(dispatch)setOptions(dispatch);
   }else if(panel&&!allowedPanel(panel,id,privileged))setPanel(null);
  }
- function openPanel(name){setAssignment(null);setEditParcel(null);setPickupExpiry(null);resetBatch();setAdminStart(null);setReturnParcel(null);setReturnTransportProfile(null);setTransportMode("");setTransportCarry(null);setAdminSite(null);setPanel(name);clearCreate();select(null);setLastScannedId(null);setScanProof(null);setError('');}
+ function openPanel(name){setTransferParcel(null);setAssignment(null);setEditParcel(null);setPickupExpiry(null);resetBatch();setAdminStart(null);setReturnParcel(null);setReturnTransportProfile(null);setTransportMode("");setTransportCarry(null);setAdminSite(null);setPanel(name);clearCreate();select(null);setLastScannedId(null);setScanProof(null);setError('');}
+ function openTransfers(parcel=null){
+  openPanel('office-transfers');
+  if(parcel)setTransferParcel({id:parcel.id,tracking_number:parcel.tracking_number});
+ }
+ async function backFromTransfers(){
+  const target=transferParcel?.id||null;
+  openPanel(null);
+  await refresh(undefined,target);
+ }
  function openSetup(view){openPanel(view==='transport'?'transport':'admin');setAdminStart(view);}
  function openTransportFromParcel(parcel,mode=''){
   openPanel('transport');setReturnParcel(parcel.id);
@@ -816,7 +851,7 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
  const onScan=()=>guard(()=>{resetBatch();if(options||panel)openPanel(null);beginScan();});
  return <section ref={rail} className="cp-connected body flow" aria-label={tx("Suivi partagé")}>
   {teamNav?<TeamNavigation mobileDock={mobileDock} helpTopic={scannerOnly?'scan':panel||(options?'create':parcel?'parcel':'parcels')} actor={actor} admin={admin} elevated={elevated} panel={panel} busy={busy} onPanel={onPanel} onScan={onScan}
-   onRefresh={()=>{resetBatch();bumpRegister(version=>version+1);void perform(refresh,{clearRows:true})}} onSignOut={onSignOut} onAccount={actor&&!admin&&!scannerOnly?()=>onPanel('my-access'):undefined}/>:<header className="cp-team-head">
+   onRefresh={()=>{if(panel==='office-transfers'){bumpTransfers(n=>n+1);return;}resetBatch();bumpRegister(version=>version+1);void perform(refresh,{clearRows:true})}} onSignOut={onSignOut} onAccount={actor&&!admin&&!scannerOnly?()=>onPanel('my-access'):undefined}/>:<header className="cp-team-head">
     <div><p className="cp-team-kicker">{tx("TATA GOLDEN · TRANSPORT FRANCE ↔ MAROC")}</p><h1>{tx(heading)}</h1>
      {session&&!busy&&!error&&<p>{tx("Aucun accès actif pour ce compte.")}</p>}</div>
     {session&&<button className="btn secondary" disabled={busy} onClick={onSignOut}>{tx("Se déconnecter")}</button>}
@@ -866,6 +901,9 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
    {panel==='declarations'&&admin&&!elevated&&actor?.role!=='agency'&&<AdminMfa onVerified={()=>setSession(getCloudSession())}/>}
    {!panel&&!actor&&admin&&elevated&&<button type="button" className="btn secondary" onClick={()=>openPanel('declarations')}>{tx('Registre des objets à signaler')}</button>}
    {panel==='contacts'&&actor?.role==='agency'&&<ContactBook onClose={()=>openPanel(null)}/>}
+   {panel==='office-transfers'&&['agency','carrier'].includes(actor?.role)&&<OfficeTransferDesk key={actor.user_id+':'+actor.site_id}
+    actor={actor} canRequest={Boolean(actor.role==='agency'&&admin&&elevated)} focusedParcel={transferParcel} refreshKey={transferVersion}
+    onBack={()=>perform(backFromTransfers)} onTransport={()=>openPanel('transport')} onChanged={()=>{setScanProof(null);setPickupExpiry(null);}}/>}
    {panel==='proof-demo'&&actor?.role==='depot'&&<IdentityProofDemo/>}
    {panel==='cities'&&(admin||actor?.role==='agency')&&<CitySettings colors={colors}
      destinations={rows.map(p=>p.data.recipient?.city).filter(Boolean)}
@@ -886,13 +924,18 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
 
    },{clearRows:true})}/>:parcel?<>
     <ParcelDetail {...{actor,parcel,busy,scannerOnly,scannedId:!scanProof?.purpose&&scanProof?.status===parcel.status&&scanProof?.statusRevision===(parcel.status_revision||0)?scanProof.id:null,print:setPrint}}
-     statusAdmin={Boolean(admin&&elevated&&!parcel.archived)}
+     statusAdmin={Boolean(admin&&elevated&&!parcel.archived&&!parcel.open_office_transfer)}
+     transferAction={actor.role==='agency'&&parcel.source_site_id===actor.site_id&&!parcel.archived&&parcel.status==='stored'&&
+      (parcel.open_office_transfer||admin&&elevated&&!parcel.operational_hold&&!parcel.deposit_receipt_id)?
+       <button type="button" className="btn secondary cp-transfer-swap" disabled={busy} onClick={()=>openTransfers(parcel)}>
+        <ArrowRightLeft size={17} aria-hidden="true"/>{tx(parcel.open_office_transfer?'Voir le transfert':'Transférer vers un autre bureau')}
+       </button>:null}
      onStatusChanged={next=>{applyVehicleParcel(next);setScanProof(null);setPickupExpiry(null);setNotice('');}}
      onStorageChanged={next=>{applyVehicleParcel(next);setScanProof(null);setPickupExpiry(null);}}
      onInspectionChanged={next=>{applyVehicleParcel(next);setNotice('');bumpRegister(version=>version+1);}}
      goList={()=>{select(null);setLastScannedId(null);setScanProof(null);setError('')}}
      scanAgain={lastScannedId===parcel.id?()=>beginScan(null,parcel.id):undefined}
-     pickupRelease={actor.role==='agency'&&parcel.status==='stored'&&!parcel.operational_hold&&parcel.pickup_control_required?
+     pickupRelease={actor.role==='agency'&&parcel.status==='stored'&&!parcel.operational_hold&&!parcel.open_office_transfer&&parcel.pickup_control_required?
       <PickupRelease key={parcel.id+':'+(scanProof?.expires||'pending')} parcel={parcel} busy={busy}
        scanned={scanProof?.purpose==='pickup-release'&&scanProof.id===parcel.id&&scanProof.statusRevision===(parcel.status_revision||0)&&scanProof.expires>Date.now()}
        expires={pickupExpiry?.id===parcel.id&&pickupExpiry?.vehicle===parcel.transport?.vehicle_id&&pickupExpiry?.driver===parcel.carrier_user_id&&Date.parse(pickupExpiry.expires)>Date.now()?pickupExpiry.expires:null}
@@ -950,7 +993,11 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
        setScanProof(null);throw Error('Le scan a expiré. Scannez de nouveau ce colis.');
       }
       setScanProof(null);
-      try{await cloudRPC('cp_advance_parcel',parcel.status_revision>0?{...args,p_expected_revision:parcel.status_revision}:args);}catch(e){
+      try{
+       if(args.p_reserve_id)await cloudRPC('cp_advance_parcel_to_reserve',{p_id:args.p_id,p_expected_revision:parcel.status_revision||0,
+        p_reserve_id:args.p_reserve_id,p_scanned_id:args.p_scanned_id});
+       else await cloudRPC('cp_advance_parcel',parcel.status_revision>0?{...args,p_expected_revision:parcel.status_revision}:args);
+      }catch(e){
        if(e?.reason==='CP_INSPECTION_REQUIRED')throw Error('Vérifiez et acceptez le contenu avant de confirmer l’étiquetage.');
        if(e?.reason==='CP_WITHDRAWAL_QR_REQUIRED')throw Error('Scannez à nouveau le QR du colis avant le retrait.');
        if(e?.code==='CPR01')throw Error('Le bureau doit confirmer la remise en votre présence. Scannez de nouveau après sa confirmation.');
@@ -965,6 +1012,9 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
      {actor.role==='agency'?
       <button className="btn primary cp-new-parcel" disabled={busy} onClick={()=>perform(startParcel)}><PackagePlus size={19} aria-hidden="true"/>{tx("Créer un colis")}</button>:
       <button className="btn primary cp-new-parcel" disabled={busy} onClick={onScan}><QrCode size={19} aria-hidden="true"/>{tx('Scanner un colis')}</button>}
+     {actor.role==='agency'&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>openTransfers()}>
+      <ArrowRightLeft size={17} aria-hidden="true"/>{tx('Transferts entre bureaux')}
+     </button>}
      {actor.role==='agency'&&<button type="button" className="btn secondary" disabled={busy} aria-label={tx('Registre des objets à signaler')} onClick={()=>openPanel('declarations')}><FileText size={17} aria-hidden="true"/>{tx('Objets à signaler')}</button>}
      </div>
     </div>

@@ -31,7 +31,8 @@ try{
     history=[{revision:1,stage:3,operator_id:caller,at:when,reason:a.p_reason,original_at:when,original_operator:caller,original_location:'A-01'}];
     current={...current,status:'labelled',status_revision:1,events:[older]};return route.fulfill({json:current});
    }
-   if(name==='cp_advance_parcel'){
+   if(name==='cp_my_office_reserves')return route.fulfill({json:{configured:false,reserves:[]}});
+  if(name==='cp_advance_parcel'){
     const a=route.request().postDataJSON();rescans++;
     assert.deepEqual(a,{p_id:id,p_expected_status:'labelled',p_location:'B-02',p_receipt_given:false,p_scanned_id:id,p_proof:null,p_expected_revision:1});
     current={...current,status:'stored',events:[older,{...original,location:'B-02'}]};return route.fulfill({json:current});

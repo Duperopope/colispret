@@ -5,6 +5,7 @@ const publicKey='sb_publishable_Mm-hU9FxjTFjnX5C52C2SA_BVaWzvBx';
 export const cloudConfigured=Boolean(publicKey&&url);
 const allowed=new Set([
  'cp_admin_parcel_storage_options','cp_admin_move_parcel_storage',
+ 'cp_my_office_reserves','cp_advance_parcel_to_reserve','cp_admin_office_reserves','cp_admin_add_reserve','cp_admin_set_reserve_active','cp_admin_move_parcel_to_reserve',
  'cp_admin_parcel_removal_options','cp_admin_apply_parcel_removal','cp_admin_archived_parcels',
  'cp_parcel_management_status','cp_set_parcel_management_status',
  'cp_record_parcel_inspection','cp_correct_parcel_contact','cp_correct_parcel_dispatch','cp_parcel_status_correction','cp_correct_parcel_status',
@@ -17,6 +18,7 @@ allowed.add('cp_admin_assign_carrier_checked');
 for(const name of ['cp_link_existing_scan_account','cp_available_scan_accounts'])allowed.add(name);
 allowed.add('cp_admin_update_existing_operator');
 for(const name of ['cp_admin_site_archive_preview','cp_admin_delete_unused_site'])allowed.add(name);
+for(const name of ['cp_office_transfer_options','cp_request_office_transfer','cp_office_transfer_queue','cp_office_transfer_receiving_options','cp_scan_office_transfer','cp_act_office_transfer'])allowed.add(name);
 const messages={
  invalid_credentials:'Adresse ou mot de passe incorrect.',
  email_not_confirmed:'Confirmez votre adresse avant de vous connecter.',
@@ -54,8 +56,10 @@ async function request(path,data,{token,expectsBody=true,method='POST'}={}){
    typeof value?.message==='string'&&/^CP_REMOVAL_(?:STEP_UP_REQUIRED|STALE|BLOCKED)$/.test(value.message)?value.message:null;
   const operatorReason=path==='/rest/v1/rpc/cp_admin_update_existing_operator'&&typeof value?.message==='string'&&
    /^CP_ACCOUNT_(?:FLEET_LINKED|OPEN_PARCELS|PENDING_ADMIN|STALE)$/.test(value.message)?value.message:null;
+  const transferReason=/^\/rest\/v1\/rpc\/cp_(?:act|request)_office_transfer$/.test(path)&&typeof value?.message==='string'&&
+   /^CP_TRANSFER_(?:TARGET_UNREADY|CARRIER_UNREADY|JOURNEY_REQUIRED)$/.test(value.message)?value.message:null;
   const fleetReason=path==='/rest/v1/rpc/cp_admin_transport_profile_lifecycle'&&typeof value?.message==='string'&&/^CP_TRANSPORT_(?:STALE|LINKED|IN_USE)$/.test(value.message)?value.message:null;
-  throw Object.assign(fail((parcelReason==='CP_PARCEL_ON_HOLD'?'Ce colis est mis de côté. L’enlèvement est bloqué.':null)||(reason==='vehicle_required'?'Le bureau doit renseigner le véhicule avant l’enlèvement.':null)||messages[code]||(response.status===429?'Trop de tentatives. Réessayez dans quelques minutes.':response.status===401?'Reconnectez-vous à l’espace équipe.':'Le service équipe a refusé la demande.'),response.status,code),reason||officeReason||officeArchiveReason||officeRenameReason||parcelReason||fleetReason||operatorReason||mfaCarrier||flowReason||removalReason?{reason:reason||officeReason||officeArchiveReason||officeRenameReason||parcelReason||fleetReason||operatorReason||mfaCarrier||flowReason||removalReason}:{});
+  throw Object.assign(fail((parcelReason==='CP_PARCEL_ON_HOLD'?'Ce colis est mis de côté. L’enlèvement est bloqué.':null)||(reason==='vehicle_required'?'Le bureau doit renseigner le véhicule avant l’enlèvement.':null)||messages[code]||(response.status===429?'Trop de tentatives. Réessayez dans quelques minutes.':response.status===401?'Reconnectez-vous à l’espace équipe.':'Le service équipe a refusé la demande.'),response.status,code),reason||officeReason||officeArchiveReason||officeRenameReason||parcelReason||fleetReason||transferReason||operatorReason||mfaCarrier||flowReason||removalReason?{reason:reason||officeReason||officeArchiveReason||officeRenameReason||parcelReason||fleetReason||transferReason||operatorReason||mfaCarrier||flowReason||removalReason}:{});
  }
  if(expectsBody&&value===null&&path.startsWith('/auth/'))throw fail('La connexion n’a pas pu être confirmée.',502);
  return value;

@@ -6,6 +6,7 @@ import {TeamTutorial} from './TeamTutorial';
 import {ParcelContactGrant} from './ParcelContactGrant.jsx';
 import {TeamAccountPending,TeamAccountSetupMode} from './TeamAccountSetup.jsx';
 import {ArchivedOfficeDetails} from './ArchivedOfficeDetails.jsx';
+import {OfficeReservesAdmin} from './OfficeReservesAdmin.jsx';
 import {OperatorAccessReview} from './OperatorAccessReview.jsx';
 import './admin-grid.css';
 import {Archive,ArchiveRestore,ArrowLeft,ArrowLeftRight,Building2,LayoutGrid,PackageCheck,PackagePlus,Pencil,ScanLine,ShieldCheck,Truck,UserPlus,UserRound,UserX,Users} from 'lucide-react';
@@ -439,6 +440,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
      <div className="cp-account-actions">
       <ActionIcon icon={Pencil} label={tx("Renommer le bureau")} disabled={busy} onClick={()=>beginRename(s)}>{tx("Renommer")}</ActionIcon>
       {s.kind!=='both'&&<ActionIcon icon={ArrowLeftRight} label={tx("Activer départ et arrivée")} disabled={busy} onClick={()=>{setRenaming(null);setOfficeAction(null);setOfficeError('');setDual(s);}}>{tx('Activer départ et arrivée')}</ActionIcon>}
+      {(technical||s.id===originSiteId)&&<OfficeReservesAdmin site={s} busy={busy}/>}
       <ActionIcon icon={Archive} label={tx("Retirer le bureau")} disabled={busy} onClick={()=>chooseOfficeAction(s)}>{tx('Retirer le bureau')}</ActionIcon>
      </div>
      {officeRenameForm(s.id)}

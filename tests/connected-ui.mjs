@@ -7,6 +7,7 @@ const context=await browser.newContext({viewport:{width:390,height:820}});
 const p=await context.newPage();
 p.setDefaultTimeout(7500);
 const dualControl=process.env.TEST_DUAL_PICKUP==='1';
+const namedReserve=dualControl;
 let clearance=false, approvals=0;
 let inspection={required:true,revision:0,outcome:null};
 const url=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
@@ -61,11 +62,18 @@ await p.route('https://*.supabase.co/**',async route=>{
   inspection={...inspection,revision:inspection.revision+1,outcome:args.p_outcome,reason:args.p_reason};
   data={...row,inspection};
  }
+ if(name==='cp_my_office_reserves')return route.fulfill({json:{configured:namedReserve,reserves:namedReserve?[{id:'reserve-A1',name:'A1'}]:[]}});
+ if(name==='cp_advance_parcel_to_reserve'){
+  assert.equal(namedReserve,true);assert.equal(role,'agency');assert.equal(row.status,'labelled');
+  assert.deepEqual(args,{p_id:id,p_expected_revision:0,p_reserve_id:'reserve-A1',p_scanned_id:id});
+  row.status='stored';row.events.push({status:'stored',at:'2026-01-01T10:00:00.000Z',actorId:'TG-0001',role,location:'A1'});
+  data=row;
+ }
  if(name==='cp_advance_parcel'){
   assert.equal(args.p_expected_status,row.status);assert.equal(args.p_id,row.id);
   if(row.status==='draft')assert.equal(args.p_receipt_given,true);
   if(row.status==='received')assert.equal(inspection.outcome,'object_removed');
-  if(row.status==='labelled'){assert.equal(args.p_location,'A1');assert.equal(args.p_scanned_id,id);}
+  if(row.status==='labelled'){assert(!namedReserve);assert.equal(args.p_location,'A1');assert.equal(args.p_scanned_id,id);}
   if(row.status==='stored'){
    assert.equal(role,'carrier');assert.equal(args.p_scanned_id,id);
    if(dualControl&&!clearance)return route.fulfill({status:400,json:{code:'CPR01',message:'Le bureau doit confirmer la remise en présence du conducteur'}});
@@ -176,7 +184,9 @@ try{
  await p.getByLabel('Photo du QR du colis').setInputFiles(qrFile(alien));
  await p.getByRole('alert').getByText(/ne correspond pas au colis sélectionné|aucun colis/).waitFor();
  await p.getByLabel('Photo du QR du colis').setInputFiles(qrFile(png));
- await p.getByLabel('Zone de stockage').fill('A1');await click('Confirmer le stockage');
+ if(namedReserve)await p.getByLabel('Zone de stockage').selectOption('reserve-A1');
+ else await p.getByLabel('Zone de stockage').fill('A1');
+ await click('Confirmer le stockage');
  await p.getByText('En stockage',{exact:true}).waitFor();
  await p.getByText(/Départ indicatif : samedi/).waitFor();
  assert.equal(await btn('Scanner pour l’enlèvement').count(),0);

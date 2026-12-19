@@ -12,6 +12,7 @@ const isPhoneWidth=()=>phoneWidth.matches;
 const roleTitles = {agency:'Expéditions',carrier:'Colis à transporter',depot:'Réception des colis'};
 const roles = {agency:'Agence',carrier:'Conducteur',depot:'Point de dépôt'};
 const titles = {
+  'office-transfers':'Transferts entre bureaux',
   declarations:'Objets à signaler',
   contacts:'Carnet clients', transport:'Transporteurs et véhicules', admin:'Comptes et accès',
   offices:'Bureaux', tariffs:'Tarifs', cities:'Villes et couleurs', 'proof-demo':'Essai de remise', 'my-access':'Mon compte d’équipe'
@@ -34,6 +35,7 @@ export function TeamNavigation({mobileDock,actor,admin,elevated,panel,busy,onPan
   const actions = [
     actor && !scannerOnly && {key:null,label:'Colis',icon:Package},
     actor && {key:'scan',label:'Scanner',name:'Scanner un colis partagé',icon:ScanLine,action:onScan},
+    scannerOnly && {key:'office-transfers',label:'Transferts',name:'Transferts entre bureaux',icon:Truck},
     role==='agency' && {key:'contacts',label:'Clients',name:'Carnet clients',icon:ContactRound},
     (admin || role==='agency') && {key:'transport',label:'Transport',icon:Truck},
     admin && {key:'admin',label:'Comptes',name:'Comptes et accès',icon:KeyRound},

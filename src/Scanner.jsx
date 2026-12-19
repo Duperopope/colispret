@@ -4,7 +4,7 @@ import {Camera,ImagePlus,Keyboard,Square} from 'lucide-react';
 import {decodeParcelQR,imageSize,MAX_IMAGE_BYTES} from './qrReader.js';
 import './Scanner.css';
 
-export function Scanner({onRead,connected=false}){
+export function Scanner({onRead,connected=false,cameraOnly=false}){
  const tx=useTeamText();
  const video=useRef(null),stream=useRef(null),timer=useRef(null),expiry=useRef(null),alive=useRef(true),generation=useRef(0),accepted=useRef(false),fileInput=useRef(null);
  const [active,setActive]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[reference,setReference]=useState('');
@@ -22,10 +22,10 @@ export function Scanner({onRead,connected=false}){
    stream.current=media;video.current.srcObject=media;await video.current.play();
    if(!alive.current||request!==generation.current)return;
    setActive(true);setMessage('Placez le QR ColisPrêt dans le cadre.');
-   const scan=()=>{if(!alive.current||request!==generation.current)return;try{if(video.current?.readyState>=2){const result=decodeParcelQR(pixels(video.current,960));if(result.id){finish(result.id,result.id);return;}if(result.status==='foreign')setMessage('Ce QR ne correspond pas à un colis ColisPrêt.');}}catch{setMessage('Lecture difficile. Éclairez le QR ou importez une photo.');}timer.current=setTimeout(scan,150);};scan();
+   const scan=()=>{if(!alive.current||request!==generation.current)return;try{if(video.current?.readyState>=2){const result=decodeParcelQR(pixels(video.current,960));if(result.id){finish(result.id,result.id);return;}if(result.status==='foreign')setMessage('Ce QR ne correspond pas à un colis ColisPrêt.');}}catch{setMessage(cameraOnly?'Lecture difficile. Éclairez le QR de l’étiquette.':'Lecture difficile. Éclairez le QR ou importez une photo.');}timer.current=setTimeout(scan,150);};scan();
    if(request!==generation.current)return;
-   expiry.current=setTimeout(()=>{stop();setMessage('Caméra arrêtée après 90 secondes. Vous pouvez réessayer ou importer une photo.');},90_000);
-  }catch(error){if(alive.current&&request===generation.current){stop();setMessage(error?.name==='NotAllowedError'?'Accès caméra refusé. Autorisez-le dans votre navigateur ou importez une photo.':error?.name==='NotFoundError'?(connected?'Aucune caméra disponible. Importez une photo du QR.':'Aucune caméra disponible. Importez une photo ou saisissez la référence.'):(connected?'Impossible de démarrer la caméra. Importez une photo du QR.':'Impossible de démarrer la caméra. Importez une photo ou saisissez la référence.'));}}
+   expiry.current=setTimeout(()=>{stop();setMessage(cameraOnly?'Caméra arrêtée après 90 secondes. Réessayez.':'Caméra arrêtée après 90 secondes. Vous pouvez réessayer ou importer une photo.');},90_000);
+  }catch(error){if(alive.current&&request===generation.current){stop();setMessage(cameraOnly?'Impossible d’utiliser la caméra. Vérifiez l’autorisation puis réessayez.':error?.name==='NotAllowedError'?'Accès caméra refusé. Autorisez-le dans votre navigateur ou importez une photo.':error?.name==='NotFoundError'?(connected?'Aucune caméra disponible. Importez une photo du QR.':'Aucune caméra disponible. Importez une photo ou saisissez la référence.'):(connected?'Impossible de démarrer la caméra. Importez une photo du QR.':'Impossible de démarrer la caméra. Importez une photo ou saisissez la référence.'));}}
   finally{if(alive.current)setBusy(false);}
  }
  async function readPhoto(event){
@@ -42,7 +42,7 @@ export function Scanner({onRead,connected=false}){
  }
  function submit(event){event.preventDefault();const value=reference.trim();if(!value){setMessage('Saisissez la référence inscrite sur le colis.');return;}accepted.current=false;finish(value);}
  return <div className="cp-scan">
-  <p className="cp-scan-intro">{connected?tx("Utilisez la caméra ou une photo du QR de l’étiquette. Aucun statut ne change sans confirmation."):tx("Retrouvez un colis enregistré sur cet appareil.")}{' '+tx("La caméra et les photos sont traitées localement.")}</p>
+  <p className="cp-scan-intro">{connected?tx(cameraOnly?"Scannez l’étiquette avec la caméra. Le scan seul ne valide pas le transfert.":"Utilisez la caméra ou une photo du QR de l’étiquette. Aucun statut ne change sans confirmation."):tx("Retrouvez un colis enregistré sur cet appareil.")}{' '+tx("La caméra et les photos sont traitées localement.")}</p>
   <div className={'cp-scan-view'+(active?' cp-scan-view-active':'')}>
    <video ref={video} muted playsInline aria-label={tx("Aperçu de la caméra")} hidden={!active}/>
    {!active&&<div className="cp-scan-placeholder"><Camera size={30} aria-hidden="true"/><strong>{tx("Le QR de votre colis")}</strong><span>{tx("Placez le code bien à plat et dans la lumière.")}</span></div>}
@@ -50,13 +50,15 @@ export function Scanner({onRead,connected=false}){
   </div>
   <div className="cp-scan-actions">
    {active?<button type="button" className="btn secondary" onClick={()=>{stop();setMessage('Caméra arrêtée.');}}><Square size={18} aria-hidden="true"/>{tx("Arrêter la caméra")}</button>:cameraSupported&&<button type="button" className="btn primary" onClick={startCamera} disabled={busy}><Camera size={18} aria-hidden="true"/>{tx("Activer la caméra")}</button>}
-   <button type="button" className={'btn '+(cameraSupported?'secondary':'primary')} onClick={()=>fileInput.current?.click()} disabled={busy}><ImagePlus size={18} aria-hidden="true"/>{tx("Importer une photo")}</button>
-   <input ref={fileInput} className="cp-scan-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={readPhoto} tabIndex={-1} aria-label={tx("Photo du QR du colis")}/>
+   {!cameraOnly&&<>
+    <button type="button" className={'btn '+(cameraSupported?'secondary':'primary')} onClick={()=>fileInput.current?.click()} disabled={busy}><ImagePlus size={18} aria-hidden="true"/>{tx("Importer une photo")}</button>
+    <input ref={fileInput} className="cp-scan-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={readPhoto} tabIndex={-1} aria-label={tx("Photo du QR du colis")}/>
+   </>}
   </div>
-  {!cameraSupported&&<p className="cp-scan-help">{connected?tx("Importez une photo du QR."):tx("Importez une photo du QR ou utilisez la référence du colis.")}</p>}
-  <p className="cp-scan-help">{tx("JPEG, PNG ou WebP · 12 Mo maximum. Seuls les QR ColisPrêt sont acceptés.")}</p>
+  {!cameraSupported&&<p className="cp-scan-help">{cameraOnly?tx("Ce transfert exige une caméra. Ouvrez ColisPrêt dans un navigateur avec accès à la caméra."):connected?tx("Importez une photo du QR."):tx("Importez une photo du QR ou utilisez la référence du colis.")}</p>}
+  {!cameraOnly&&<p className="cp-scan-help">{tx("JPEG, PNG ou WebP · 12 Mo maximum. Seuls les QR ColisPrêt sont acceptés.")}</p>}
   <p className="cp-scan-status" role="status" aria-live="polite">{tx(message)}</p>
-  {!connected&&<form className="cp-scan-manual" onSubmit={submit}>
+  {!connected&&!cameraOnly&&<form className="cp-scan-manual" onSubmit={submit}>
    <label htmlFor="cp-scan-reference"><Keyboard size={18} aria-hidden="true"/>{tx("Ou saisir une référence")}</label>
    <div><input id="cp-scan-reference" value={reference} onChange={e=>setReference(e.target.value)} maxLength={100} placeholder={tx("Référence du colis")} autoComplete="off" spellCheck={false}/><button type="submit" className="btn secondary" disabled={!reference.trim()||busy}>{tx("Retrouver")}</button></div>
   </form>}

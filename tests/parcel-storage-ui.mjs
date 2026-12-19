@@ -14,17 +14,20 @@ try{
    data:{ref:'RANGEMENT-01',sender:{name:'Déposant fictif',city:'Lyon'},recipient:{name:'Contact fictif',city:'Rabat'}},
    transport:{profile_id:'88888888-8888-4888-8888-888888888888',first_name:'Test',last_name:'Transport',vehicle_identifier:'V-01'},
    events:[{status:'stored',at:when,actorId:'TG-FICTIF',location:'A-01'}]};
+  const named=width===320;
   const jwt='fixture.'+Buffer.from(JSON.stringify({aal:admin?'aal2':'aal1'})).toString('base64url')+'.fixture';
   await p.route('https://*.supabase.co/**',route=>{
    const name=new URL(route.request().url()).pathname.split('/').pop();
    if(name==='cp_admin_parcel_storage_options'){
     assert.equal(admin,true);assert.deepEqual(route.request().postDataJSON(),{p_parcel_id:id});
     return route.fulfill({json:{eligible:true,status_revision:0,revision:current.storage_revision||0,location:current.storage_location||'A-01',
+     ...(named?{reserve_catalogue:{configured:true,reserves:[{id:'r-a',name:'A-01'},{id:'r-b',name:'B-09'}]}}:{}),
      history:current.storage_revision?[{status_revision:0,revision:1,previous_location:'A-01',location:'B-09',reason:'Rangement vérifié',operator_id:'TG-9901',at:when}]:[]}});
    }
-   if(name==='cp_admin_move_parcel_storage'){
+   if(name==='cp_admin_move_parcel_storage'||name==='cp_admin_move_parcel_to_reserve'){
+    assert.equal(name=== 'cp_admin_move_parcel_to_reserve',named);
     const a=route.request().postDataJSON();mutations.push(a);
-    assert.deepEqual(a,{p_parcel_id:id,p_expected_status_revision:0,p_expected_revision:0,p_location:'B-09',
+    assert.deepEqual(a,{p_parcel_id:id,p_expected_status_revision:0,p_expected_revision:0,...(named?{p_reserve_id:'r-b'}:{p_location:'B-09'}),
      p_reason:'Rangement vérifié',p_confirmed_in_office:true});
     if(stale)return route.fulfill({status:409,json:{code:'40001',message:'Emplacement modifié entre-temps'}});
     current={...current,storage_location:'B-09',storage_revision:1};
@@ -49,9 +52,16 @@ try{
   if(!admin){assert.equal(await edit.count(),0);await c.close();continue;}
   await edit.click();
   const dialog=p.getByRole('dialog',{name:'Modifier l’emplacement'}),save=button('Enregistrer l’emplacement',dialog);
-  const position=dialog.getByLabel('Nouvel emplacement');
-  await position.waitFor();assert.equal(await position.inputValue(),'A-01');
-  await position.fill('B-09');
+  if(named){
+   const position=dialog.getByLabel('Nouvelle réserve');
+   await position.selectOption('r-b');
+   assert.equal(await dialog.getByLabel('Nouvel emplacement').count(),0);
+   assert.equal(await position.locator('option[value="r-a"]').count(),0);
+  }else{
+   const position=dialog.getByLabel('Nouvel emplacement');
+   await position.waitFor();assert.equal(await position.inputValue(),'A-01');
+   await position.fill('B-09');
+  }
   await dialog.getByLabel('Motif du changement d’emplacement').fill('Rangement vérifié');
   assert.equal(await save.isEnabled(),false);
   await dialog.getByRole('checkbox').check();

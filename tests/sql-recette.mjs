@@ -5,6 +5,8 @@ import {readFile,readdir} from 'node:fs/promises';
 const root=new URL('../supabase/',import.meta.url);
 const pg=new PGlite();
 const files=[
+ 'office_reserves',
+ 'interoffice_transfer',
  'parcel_storage_move',
  'existing_account_roles','admin_account_activation',
  'site_archive_disposal',

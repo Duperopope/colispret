@@ -1,0 +1,4 @@
+.cp-office-reserve-list{display:grid;gap:.45rem;list-style:none;padding:0}
+.cp-office-reserve-list li{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;border-block-end:1px solid #d5e0dc;padding:.45rem 0}
+.cp-office-reserve-list strong{overflow-wrap:anywhere;flex:1}
+.cp-office-reserve-list button{white-space:normal;min-inline-size:0}
