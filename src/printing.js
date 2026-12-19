@@ -132,6 +132,7 @@ function receipt(p,sender,url,events){
   const pages=[],first=3,more=10,count=1+Math.ceil(Math.max(0,p.items.length-first)/more);
   for(let i=0;i<count;i++){
     const page=sheet('receipt');
+    if(!historicalProject(version))page.classList.add('cp-receipt-updated');
     if(!i && lineEstimate(sender,30)<=7 && lineEstimate(p.recipient,30)<=7 && p.items.slice(0,first).every(x=>x.name.length<=30&&x.sku.length<=16))page.classList.add('cp-receipt-roomy');
     const heading=header(i?'Annexe · Contenu déclaré':'Bon de dépôt',(p.connected?connectedRef(p):`Réf. ${p.ref} · Colis ${p.id}`)+(i?'':' · Total colis : 1'));
     if(!p.connected)heading.append(qr(url));
@@ -163,6 +164,7 @@ function groupedReceipt(shipments,inputs,group){
  const head=shipments[0],parts=inputs.map(p=>receiptDetails(p.events));
  const {terms,version}=parts[0];
  const mixed=parts.some(part=>part.version!==version);
+ if(mixed||!historicalProject(version))page.classList.add('cp-receipt-updated');
  const allReceived=shipments.every(p=>!p.draft);
  const id=typeof group.id==='string'&&/^[0-9a-f-]{36}$/i.test(group.id)?group.id.replaceAll('-','').toUpperCase():'';
  if(!id)throw new TypeError('Bon de dépôt groupé invalide.');

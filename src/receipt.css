@@ -41,3 +41,7 @@
 
 /* Keep the legal block inside the 12 mm A4 inset even with wide addresses. */
 .cp-receipt:not(.cp-receipt-roomy){gap:2.55mm}
+
+/* New deposit instructions: keep the legal footer within the A4 inset even with long addresses and all handling marks. */
+.cp-receipt-updated:not(.cp-receipt-roomy){gap:2mm}
+.cp-receipt-updated:not(.cp-receipt-roomy) .cp-receipt-terms{padding-block:2mm}
