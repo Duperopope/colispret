@@ -26,12 +26,12 @@ const fullName=p=>[p.first_name,p.last_name].join(' ');
 const normalize=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
 const vehicleList=p=>p.vehicles??[];
 
-export function TransportProfiles({canEdit=false,originSiteId,onManageAccounts,onChanged,onClose,returnToParcel=false,returnToExisting=false,initialProfileId=''}){
+export function TransportProfiles({canEdit=false,originSiteId,onManageAccounts,onChanged,onClose,returnToParcel=false,returnToExisting=false,initialProfileId='',initialMode=''}){
  const tx=useTeamText();
  const [sites,setSites]=useState(null),[site,setSite]=useState(originSiteId||'');
  const [data,setData]=useState(null),[attempt,retry]=useState(0);
  const [selected,select]=useState(initialProfileId),[query,search]=useState('');
- const [mode,setMode]=useState(''),[vehicle,setVehicle]=useState(null),[account,setAccount]=useState('');
+ const [mode,setMode]=useState(canEdit&&initialMode==='profile'?'profile':''),[vehicle,setVehicle]=useState(null),[account,setAccount]=useState('');
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
  const [lifecycle,setLifecycle]=useState(null),[lifecycleError,setLifecycleError]=useState('');
  const heading=useRef(null);
@@ -126,7 +126,7 @@ export function TransportProfiles({canEdit=false,originSiteId,onManageAccounts,o
      <label className="field">{tx("Téléphone (facultatif)")}<input type="tel" name="phone" maxLength={32} defaultValue={profile?.phone}/></label>
      <label className="field">{tx("Entreprise (facultatif)")}<input name="company" maxLength={120} defaultValue={profile?.company}/></label>
     </div>}
-    {mode==='vehicle'&&<><p>{tx("Cette modification concerne la fiche du véhicule. Les colis déjà enregistrés gardent leur historique.")}</p><div className="cp-fleet-grid">
+    {mode==='vehicle'&&<><p>{tx("Cette modification met à jour la fiche. Pour un colis non enlevé, ouvre Modifier le véhicule pour reprendre ces informations.")}</p><div className="cp-fleet-grid">
      <label className="field">{tx("Identifiant du véhicule")}<input name="identifier" required pattern=".*\S.*" placeholder={tx("Immatriculation ou n° de parc")} maxLength={40} defaultValue={vehicle?.identifier}/></label>
      <label className="field">{tx("Description (facultatif)")}<input name="label" placeholder={tx("Ex. Fourgon blanc")} maxLength={80} defaultValue={vehicle?.label}/></label>
     </div></>}
@@ -139,9 +139,9 @@ export function TransportProfiles({canEdit=false,originSiteId,onManageAccounts,o
      </select></label>
     </>}
     {error&&<p role="alert">{tx(error)}</p>}
-    <div className="cp-fleet-actions">
-     <button type="submit" className="btn primary" disabled={busy||(mode==='account'&&account===(profile.carrier_user_id||''))}>{busy?tx("Enregistrement…"):mode==='account'?(account?'Confirmer le lien':'Dissocier le compte'):tx("Enregistrer")}</button>
+    <div className="cp-fleet-actions cp-fleet-form-actions">
      <button type="button" className="btn secondary" disabled={busy} onClick={()=>show(selected)}>{tx("Annuler")}</button>
+     <button type="submit" className="btn primary" disabled={busy||(mode==='account'&&account===(profile.carrier_user_id||''))}>{busy?tx("Enregistrement…"):mode==='account'?(account?'Confirmer le lien':'Dissocier le compte'):tx("Enregistrer")}</button>
     </div>
    </form>:profile?<div className="cp-fleet-grid">
     <div className="cp-fleet-card">

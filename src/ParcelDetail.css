@@ -66,3 +66,6 @@
  .cp-vehicle-actions{display:grid;grid-template-columns:minmax(0,1fr)}
  #root .cp-detail-transport .cp-vehicle-actions .btn{width:100%;justify-content:center;text-align:center}
 }
+.cp-vehicle-refresh>small{flex-basis:100%}
+.cp-vehicle-refresh{background:#e8f4ec;border:1px solid #d5e7db}
+#root .cp-detail-transport .cp-vehicle-create{justify-self:start}

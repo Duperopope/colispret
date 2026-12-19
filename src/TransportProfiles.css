@@ -18,3 +18,10 @@
 .cp-fleet-plate{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:.4rem;padding:.2rem .55rem;letter-spacing:.04em}
 @container (min-width:38rem){.cp-fleet-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (max-width:31rem){.cp-fleet-head>.btn,.cp-fleet-actions>.btn{flex:1 1 100%}}
+.cp-fleet-form-actions{justify-content:flex-end}
+@container(max-width:31rem){
+ .cp-fleet-form-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+ .cp-fleet-form-actions>.btn{min-width:0;padding-inline:.35rem;white-space:normal}
+ .cp-fleet-form-actions>.btn.primary{grid-column:2;grid-row:1}
+ .cp-fleet-form-actions>.btn.secondary{grid-column:1;grid-row:1}
+}

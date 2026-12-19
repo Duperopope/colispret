@@ -19,6 +19,10 @@ do $$ begin
     perform public.cp_set_parcel_vehicle_checked(null,null,null,null,null);
     raise exception 'anonymous assignment';
   exception when insufficient_privilege then null; end;
+  begin
+    perform public.cp_refresh_parcel_vehicle(null,null,null,null,null,null);
+    raise exception 'anonymous refresh';
+  exception when insufficient_privilege then null; end;
 end $$;
 reset role;
 
@@ -50,6 +54,30 @@ begin
     or jsonb_array_length(result->'events') is distinct from 1 then
     raise exception 'first assignment changed custody or returned the wrong vehicle';
   end if;
+  -- Change only the fleet card, exactly as on the owner's phone.
+  perform public.cp_save_transport_vehicle(profile,'VH-401-NEW','Fourgon blanc',first_vehicle);
+  if public.cp_get_parcel(parcel)#>>'{transport,vehicle_identifier}' is distinct from 'VH-401' then
+    raise exception 'editing the fleet overwrote the parcel';
+  end if;
+  begin
+    perform public.cp_refresh_parcel_vehicle(parcel,first_vehicle,'received',profile,
+      '{"identifier":"VH-401","label":""}', '{"identifier":"VH-401","label":""}');
+    raise exception 'refresh accepted an out of date fleet target';
+  exception when serialization_failure then null; end;
+  -- Still the same physical vehicle. Store only its new metadata.
+  result:=public.cp_refresh_parcel_vehicle(parcel,first_vehicle,'received',profile,
+    '{"identifier":"VH-401","label":""}', '{"identifier":"VH-401-NEW","label":"Fourgon blanc"}');
+  if result#>>'{transport,vehicle_identifier}' is distinct from 'VH-401-NEW'
+    or result#>>'{transport,vehicle_id}' is distinct from first_vehicle::text
+    or result#>>'{transport,vehicle_label}' is distinct from 'Fourgon blanc'
+    or result->>'status' is distinct from 'received' or jsonb_array_length(result->'events') is distinct from 1 then
+    raise exception 'correct vehicle metadata not confirmed or custody changed';
+  end if;
+  begin
+    perform public.cp_refresh_parcel_vehicle(parcel,first_vehicle,'received',profile,
+      '{"identifier":"VH-401","label":""}', '{"identifier":"VH-401-NEW","label":"Fourgon blanc"}');
+    raise exception 'stale refresh overwrote the current snapshot';
+  exception when serialization_failure then null; end;
   perform set_config('request.jwt.claim.sub',staff,true);
   perform set_config('request.jwt.claims','{"aal":"aal1"}',true);
   begin
@@ -70,7 +98,7 @@ begin
     perform public.cp_set_parcel_vehicle_checked(parcel,other_vehicle,first_vehicle,'received',profile);
     raise exception 'different profile vehicle permitted';
   exception when invalid_parameter_value then null; end;
-  if public.cp_get_parcel(parcel)#>>'{transport,vehicle_identifier}' is distinct from 'VH-401' then
+  if public.cp_get_parcel(parcel)#>>'{transport,vehicle_identifier}' is distinct from 'VH-401-NEW' then
     raise exception 'stale operation modified parcel';
   end if;
   -- Same bureau staff can act after choosing again against the current row.
@@ -84,6 +112,11 @@ begin
       perform public.cp_set_parcel_vehicle_checked(parcel,first_vehicle,second_vehicle,'received',profile);
       raise exception 'foreign or non-agency operator assigned vehicle';
     exception when insufficient_privilege then null; end;
+    begin
+      perform public.cp_refresh_parcel_vehicle(parcel,second_vehicle,'received',profile,
+        '{"identifier":"VH-402","label":""}', '{"identifier":"VH-402","label":""}');
+      raise exception 'foreign or non-agency operator refreshed vehicle';
+    exception when insufficient_privilege then null; end;
   end loop;
 end $$;
 reset role;
@@ -91,5 +124,8 @@ do $$ begin
   if (select count(*) from cp_private.admin_audit where action='set_vehicle' and actor_id in
     ('e4100000-0000-4000-8000-000000000001','e4100000-0000-4000-8000-000000000002')) <> 2
   then raise exception 'wrong number of audited vehicle writes'; end if;
+  if (select count(*) from cp_private.admin_audit where action='refresh_vehicle'
+    and actor_id='e4100000-0000-4000-8000-000000000001') <> 1
+  then raise exception 'wrong number of audited refreshes'; end if;
 end $$;
 rollback;

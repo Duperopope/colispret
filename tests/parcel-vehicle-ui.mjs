@@ -18,16 +18,35 @@ try{
   const p=await context.newPage(),mutations=[],pageErrors=[];
   p.setDefaultTimeout(7500);
   p.on('pageerror',err=>pageErrors.push(err.message));
-  let shown=parcel,mode='no-alternative',readMode='ok';
+  let shown=parcel,mode='no-alternative',readMode='ok',fleetId='FOURGON-01',fleetLabel='',created=0,refreshes=0;
+  const fleetFirst=()=>({id:first,identifier:fleetId,label:fleetLabel});
   await p.route('https://*.supabase.co/**',route=>{
    const name=new URL(route.request().url()).pathname.split('/').pop();
    if(name==='cp_admin_team')return route.fulfill({json:{sites:[{id:site,active:true,kind:'both',name:'Agence fictive'}]}});
    if(name==='cp_transport_directory')return route.fulfill({json:{profiles:[
-    {id:profile,first_name:'Transporteur',last_name:'Fictif',vehicles:[{id:first,identifier:'FOURGON-01'}]}],carriers:[]}});
+    {id:profile,first_name:'Transporteur',last_name:'Fictif',vehicles:[fleetFirst()]},
+    ...(created?[{id:'44444444-5555-4444-8444-444444444444',first_name:'Omar',last_name:'Fictif',vehicles:[]}]:[])],carriers:[]}});
+   if(name==='cp_save_transport_profile'){
+    const a=route.request().postDataJSON(); assert.equal(a.p_first_name,'Omar');assert.equal(a.p_last_name,'Fictif');assert.equal(a.p_id,null);assert.equal(a.p_site_id,site);
+    created++;return route.fulfill({json:{id:'44444444-5555-4444-8444-444444444444'}});
+   }
+   if(name==='cp_save_transport_vehicle'){
+    const a=route.request().postDataJSON();assert.equal(a.p_id,first);assert.equal(a.p_profile_id,profile);
+    fleetId=a.p_identifier;fleetLabel=a.p_label;
+    return route.fulfill({json:{id:first}});
+   }
+   if(name==='cp_refresh_parcel_vehicle'){
+    const a=route.request().postDataJSON();refreshes++;
+    assert.deepEqual(a,{p_parcel_id:id,p_vehicle_id:first,p_expected_status:'received',p_expected_profile_id:profile,
+     p_before:{identifier:'FOURGON-01',label:''},p_target:{identifier:'FOURGON-01-MAJ',label:'Fourgon blanc'}});
+    assert.equal(shown.transport.vehicle_identifier,'FOURGON-01');
+    shown={...shown,transport:{...shown.transport,vehicle_identifier:fleetId,vehicle_label:fleetLabel}};
+    return route.fulfill({json:shown});
+   }
    if(name==='cp_dispatch_options'){
     if(readMode==='failed')return route.fulfill({status:503,json:{message:'unavailable'}});
     return route.fulfill({json:{profiles:[
-     {id:profile,vehicles:[{id:first,identifier:'FOURGON-01'},...(mode==='no-alternative'?[]:[{id:second,identifier:'FOURGON-02',label:'Bleu'}])]},
+     {id:profile,vehicles:[fleetFirst(),...(mode==='no-alternative'?[]:[{id:second,identifier:'FOURGON-02',label:'Bleu'}])]},
      {id:'another-profile',vehicles:[{id:'forbidden',identifier:'AUTRE-BUREAU'}]}
     ],carriers:[],depots:[]}});
    }
@@ -62,7 +81,7 @@ try{
   const alert=modal.getByRole('alert');
   const current=plate=>section.getByText(plate,{exact:true}).waitFor();
   await open();
-  await modal.getByText('Aucun autre véhicule disponible pour ce transporteur.').waitFor();
+  await modal.getByText('Le véhicule de cette fiche est déjà affecté à ce colis.').waitFor();
   const fit=await modal.evaluate(d=>{
    const rect=d.getBoundingClientRect(), viewport=window.visualViewport;
    return {left:rect.left,right:rect.right,width:viewport.width,scroll:d.scrollWidth,client:d.clientWidth,bodyScroll:document.documentElement.scrollWidth,zoom:getComputedStyle(d.closest('.tg-team.main')).zoom};
@@ -128,6 +147,37 @@ try{
   await section.or(listRow).first().waitFor();
   if(await listRow.isVisible())await openParcel();
   await current('FOURGON-02');
+  // The actual scenario: edit the sole fleet vehicle, then explicitly refresh the parcel.
+  shown=parcel;mode='no-alternative';
+  await p.reload();
+  await section.or(listRow).first().waitFor();
+  if(await listRow.isVisible())await openParcel();
+  await current('FOURGON-01');
+  await button('Créer une fiche transporteur',section).click();
+  await p.getByLabel('Prénom',{exact:true}).fill('Omar');
+  await p.getByLabel('Nom',{exact:true}).fill('Fictif');
+  await button('Enregistrer').click();
+  await p.getByRole('status').getByText('Fiche enregistrée.').waitFor();
+  assert.equal(created,1);
+  await button('Retour au colis').click();
+  await current('FOURGON-01');
+  await button('Ouvrir la fiche transporteur',section).click();
+  await button('Modifier le véhicule FOURGON-01').click();
+  await p.getByLabel('Identifiant du véhicule').fill('FOURGON-01-MAJ');
+  await p.getByLabel('Description (facultatif)').fill('Fourgon blanc');
+  await button('Enregistrer').click();
+  await p.getByRole('status').getByText('Véhicule enregistré.',{exact:true}).waitFor();
+  await button('Retour au colis').click();
+  await current('FOURGON-01');
+  await open();
+  await modal.getByText('FOURGON-01-MAJ · Fourgon blanc',{exact:true}).waitFor();
+  assert.equal(await modal.getByText('Aucun véhicule disponible pour ce transporteur.').count(),0);
+  await button('Mettre à jour sur ce colis',modal).click();
+  await current('FOURGON-01-MAJ'); assert.equal(refreshes,1);
+  await p.reload();
+  await section.or(listRow).first().waitFor();
+  if(await listRow.isVisible())await openParcel();
+  await current('FOURGON-01-MAJ');
   assert.deepEqual(pageErrors,[]);
   await context.close();
  }

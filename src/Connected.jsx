@@ -1,5 +1,5 @@
 import {DeclarationRegister,ParcelDeclaration} from './Declarations.jsx';
-import {ArrowLeft,ChevronRight,FileText,Link2,PackagePlus,QrCode,ShieldCheck,Tag,Truck} from 'lucide-react';
+import {ArrowLeft,ChevronRight,FileText,Link2,PackagePlus,Plus,QrCode,ShieldCheck,Tag,Truck} from 'lucide-react';
 import {useTeamText} from './TeamLanguage';
 import {useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import {cloudConfigured,cloudRPC,getCloudSession,restoreCloudSession,register,signIn,signOut} from './cloud.js';
@@ -46,6 +46,9 @@ function sameBatchOperator(expected,current){
   current.site_id===expected.site_id&&current.user_id===expected.user_id);
 }
 const transportName=p=>[p?.company,[p?.first_name,p?.last_name].filter(Boolean).join(' ')].filter(Boolean).join(' · ')||'Transporteur';
+const snapshotVehicle=t=>({identifier:t?.vehicle_identifier||'',label:t?.vehicle_label||''});
+const fleetVehicle=v=>({identifier:v.identifier,label:v.label||''});
+const sameVehicleInfo=(a,b)=>a.identifier===b.identifier&&a.label===b.label;
 const vehicleStage=status=>['draft','received','labelled','stored'].includes(status);
 const vehicleConflict='Ce colis a changé entre-temps. Vérifiez le véhicule actuel avant de réessayer.';
 const vehicleUnknown='Enregistrement non confirmé. Revérifiez le véhicule du colis avant de réessayer.';
@@ -212,7 +215,7 @@ function PickupRelease({parcel,busy,scanned,onScan,onRelease,expires}) {
     </div>}
  </section>;
 }
-function ParcelDetail({parcel,actor,scannerOnly,busy,deleteDraft,advance,scannedId,startScan,print,attachCarrier,manageTransport,chooseVehicle,openReceipt,goList,scanAgain,adminOperations,pickupRelease}) {
+function ParcelDetail({parcel,actor,scannerOnly,busy,deleteDraft,advance,scannedId,startScan,print,attachCarrier,manageTransport,createTransport,chooseVehicle,openReceipt,goList,scanAgain,adminOperations,pickupRelease}) {
  const tx=useTeamText(), id=useId();
  const [confirmDelete,setConfirmDelete]=useState(false);
  const next=parcel.status==='draft'?stages[0]:stages[stages.indexOf(parcel.status)+1];
@@ -277,7 +280,7 @@ function ParcelDetail({parcel,actor,scannerOnly,busy,deleteDraft,advance,scanned
    <h3 id={id+'-transport'}><Truck size={19} aria-hidden="true"/>{tx("Transport")}</h3>
    <div className="cp-detail-transport-data">
     {agency&&<div><small>{tx("Fiche transporteur")}</small><strong>{transportName(parcel.transport)}</strong></div>}
-    <div><small>{tx("Véhicule")}</small><strong>{parcel.transport.vehicle_identifier||tx("Non renseigné")}</strong></div>
+    <div><small>{tx("Véhicule")}</small><strong>{parcel.transport.vehicle_identifier||tx("Non renseigné")}</strong>{parcel.transport.vehicle_label&&<span dir="auto">{parcel.transport.vehicle_label}</span>}</div>
     {agency&&<div><small>{tx("Accès au scan d’enlèvement")}</small><strong>{parcel.carrier_user_id?tx("Compte conducteur associé"):tx("Aucun compte associé à ce colis")}</strong></div>}
    </div>
    {agency&&<StorageSpot parcel={parcel}/>}
@@ -285,6 +288,11 @@ function ParcelDetail({parcel,actor,scannerOnly,busy,deleteDraft,advance,scanned
     {chooseVehicle&&<button type="button" className="btn secondary" disabled={busy} onClick={chooseVehicle}><Truck size={17} aria-hidden="true"/>{parcel.transport.vehicle_identifier?tx("Modifier le véhicule"):tx("Renseigner le véhicule")}</button>}
     {manageTransport&&<button type="button" className="btn secondary" disabled={busy} onClick={manageTransport}>{tx("Ouvrir la fiche transporteur")}</button>}
    </div>}
+   {createTransport&&<button type="button" className="btn text cp-vehicle-create" disabled={busy} onClick={createTransport}><Plus size={17} aria-hidden="true"/>{tx("Créer une fiche transporteur")}</button>}
+  </section>}
+  {!parcel.transport&&createTransport&&<section className="cp-detail-section cp-detail-transport">
+   <h3><Truck size={19} aria-hidden="true"/>{tx("Transport")}</h3>
+   <button type="button" className="btn secondary cp-vehicle-create" disabled={busy} onClick={createTransport}><Plus size={17} aria-hidden="true"/>{tx("Créer une fiche transporteur")}</button>
   </section>}
   {deleteDraft&&confirmDelete&&<Dialog title={tx("Supprimer ce brouillon ?")} close={()=>{if(!busy)setConfirmDelete(false);}}>
    <div className="body flow">
@@ -338,7 +346,7 @@ export function Connected({navigationRef,mobileDock}) {
  const batchHidden=batchRows.filter(p=>!displayedIds.has(p.id)).length;
  const canBatch=activeRows.some(p=>batchScope(p,actor));
  const [adminStart,setAdminStart]=useState(null),[createDirty,setCreateDirty]=useState(false);
- const [assignment,setAssignment]=useState(null),[parcelVehicle,setParcelVehicle]=useState(null),[returnTransportProfile,setReturnTransportProfile]=useState(null),[leave,setLeave]=useState(null),[returnParcel,setReturnParcel]=useState(null),[transportCarry,setTransportCarry]=useState(null),[adminSite,setAdminSite]=useState(null);
+ const [assignment,setAssignment]=useState(null),[parcelVehicle,setParcelVehicle]=useState(null),[returnTransportProfile,setReturnTransportProfile]=useState(null),[transportMode,setTransportMode]=useState(""),[leave,setLeave]=useState(null),[returnParcel,setReturnParcel]=useState(null),[transportCarry,setTransportCarry]=useState(null),[adminSite,setAdminSite]=useState(null);
  const wasInterior=useRef(false), droppingInterior=useRef(false), rail=useRef(null);
  const subpage=Boolean(panel||selected||options||scan||print||batch||batchPrint||assignment||parcelVehicle);
  const routeKey=panel||(options?'create':selected||'list');
@@ -551,9 +559,12 @@ export function Connected({navigationRef,mobileDock}) {
    if(dispatch)setOptions(dispatch);
   }else if(panel&&!allowedPanel(panel,id,privileged))setPanel(null);
  }
- function openPanel(name){setPickupExpiry(null);resetBatch();setAdminStart(null);setReturnParcel(null);setReturnTransportProfile(null);setTransportCarry(null);setAdminSite(null);setPanel(name);clearCreate();select(null);setLastScannedId(null);setScanProof(null);setError('');}
+ function openPanel(name){setPickupExpiry(null);resetBatch();setAdminStart(null);setReturnParcel(null);setReturnTransportProfile(null);setTransportMode("");setTransportCarry(null);setAdminSite(null);setPanel(name);clearCreate();select(null);setLastScannedId(null);setScanProof(null);setError('');}
  function openSetup(view){openPanel(view==='transport'?'transport':'admin');setAdminStart(view);}
- function openTransportFromParcel(parcel){openPanel('transport');setReturnParcel(parcel.id);setReturnTransportProfile(parcel.transport?.profile_id||null);}
+ function openTransportFromParcel(parcel,mode=''){
+  openPanel('transport');setReturnParcel(parcel.id);
+  setReturnTransportProfile(mode==='profile'?null:parcel.transport?.profile_id||null);setTransportMode(mode);
+ }
  function closeVehicle(){
   if(!busy){setParcelVehicle(null);setError('');}
  }
@@ -576,24 +587,29 @@ export function Connected({navigationRef,mobileDock}) {
   if(!Array.isArray(options?.profiles))throw Error('Impossible de charger les véhicules. Réessayez.');
   const profile=options.profiles.find(p=>p.id===fresh.transport.profile_id);
   const current=fresh.transport.vehicle_id||'';
-  const vehicles=(profile?.vehicles??[]).filter(v=>v?.id&&v.identifier&&v.id!==current);
-  setParcelVehicle({id,parcel:fresh,vehicles,value:'',canOpenFleet:Boolean(profile&&!vehicles.length),blocked:!profile?'La fiche transporteur liée au colis n’est plus disponible.':!vehicles.length?
-   current?'Aucun autre véhicule disponible pour ce transporteur.':'Aucun véhicule disponible pour ce transporteur.':null});
+  const eligible=(profile?.vehicles??[]).filter(v=>v?.id&&v.identifier);
+  const vehicles=eligible.filter(v=>v.id!==current), same=eligible.find(v=>v.id===current);
+  const update=same&&!sameVehicleInfo(snapshotVehicle(fresh.transport),fleetVehicle(same))?fleetVehicle(same):null;
+  setParcelVehicle({id,parcel:fresh,vehicles,value:'',update,canOpenFleet:Boolean(profile&&!vehicles.length),blocked:!profile?'La fiche transporteur liée au colis n’est plus disponible.':!vehicles.length&&!update?
+   same?'Le véhicule de cette fiche est déjà affecté à ce colis.':'Aucun véhicule disponible pour ce transporteur.':null});
  }
- async function saveParcelVehicle(choice){
-  const before=choice.parcel,vehicleId=choice.value;
-  if(!choice.vehicles.some(v=>v.id===vehicleId))return;
+ async function saveParcelVehicle(choice,refreshCurrent=false){
+  const before=choice.parcel,vehicleId=refreshCurrent?before.transport.vehicle_id:choice.value;
+  if(refreshCurrent?!choice.update:!choice.vehicles.some(v=>v.id===vehicleId))return;
   try {
    // Don't replace a colleague's already-confirmed choice from a stale dialog.
    const fresh=await cloudRPC('cp_get_parcel',{p_id:before.id});
    if(fresh?.id!==before.id||!fresh.data)throw Error(vehicleConflict);
    applyVehicleParcel(fresh);
    if(fresh.status!==before.status||fresh.transport?.profile_id!==before.transport.profile_id||
-    (fresh.transport.vehicle_id||'')!==(before.transport.vehicle_id||''))throw Error(vehicleConflict);
-   const changed=await cloudRPC('cp_set_parcel_vehicle_checked',{p_parcel_id:before.id,p_vehicle_id:vehicleId,
-    p_expected_vehicle_id:before.transport.vehicle_id||null,p_expected_status:before.status,p_expected_profile_id:before.transport.profile_id});
+    (fresh.transport.vehicle_id||'')!==(before.transport.vehicle_id||'')||
+    !sameVehicleInfo(snapshotVehicle(fresh.transport),snapshotVehicle(before.transport)))throw Error(vehicleConflict);
+   const expected={p_parcel_id:before.id,p_vehicle_id:vehicleId,p_expected_status:before.status,p_expected_profile_id:before.transport.profile_id};
+   const changed=refreshCurrent?await cloudRPC('cp_refresh_parcel_vehicle',{...expected,p_before:snapshotVehicle(before.transport),p_target:choice.update}):
+    await cloudRPC('cp_set_parcel_vehicle_checked',{...expected,p_expected_vehicle_id:before.transport.vehicle_id||null});
    if(changed?.id!==before.id||!changed.data||changed.transport?.profile_id!==before.transport.profile_id||
-    changed.transport?.vehicle_id!==vehicleId||!changed.transport.vehicle_identifier)throw Error(vehicleUnknown);
+    changed.transport?.vehicle_id!==vehicleId||!changed.transport.vehicle_identifier||
+    (refreshCurrent&&!sameVehicleInfo(snapshotVehicle(changed.transport),choice.update)))throw Error(vehicleUnknown);
    applyVehicleParcel(changed);setPickupExpiry(null);setScanProof(null);setParcelVehicle(null);setNotice('Véhicule enregistré pour ce colis.');
   }catch(e){
    if(e?.status===401)throw e;
@@ -723,7 +739,7 @@ export function Connected({navigationRef,mobileDock}) {
    {panel==='admin'&&admin&&(elevated?<TeamAdmin admin={admin} originSiteId={adminSite||actor?.site_id} initialView={adminStart} onClose={()=>adminStart==='carrier'?(setPanel('transport'),setAdminStart(transportCarry)):adminStart?perform(startParcel):openPanel(null)}/>:<AdminMfa onVerified={()=>setSession(getCloudSession())}/>)}
    {panel==='tariffs'&&admin&&(elevated?<TariffAdmin/>:<AdminMfa onVerified={()=>setSession(getCloudSession())}/>)}
    {panel==='offices'&&(admin||actor)&&(admin&&!elevated?<AdminMfa onVerified={()=>setSession(getCloudSession())}/>:<OfficeProfiles owner={admin?.role==='dev_admin'&&elevated} admin={Boolean(admin&&elevated)} onClose={()=>openPanel(null)}/>)}
-   {panel==='transport'&&(admin||actor?.role==='agency')&&(admin&&!elevated?<AdminMfa onVerified={()=>setSession(getCloudSession())}/>:<TransportProfiles actor={actor} admin={admin} canEdit={Boolean(admin&&elevated)} originSiteId={adminSite||actor?.site_id} returnToParcel={adminStart==='transport'||Boolean(returnParcel)} returnToExisting={Boolean(returnParcel)} initialProfileId={returnTransportProfile}
+   {panel==='transport'&&(admin||actor?.role==='agency')&&(admin&&!elevated?<AdminMfa onVerified={()=>setSession(getCloudSession())}/>:<TransportProfiles actor={actor} admin={admin} canEdit={Boolean(admin&&elevated)} originSiteId={adminSite||actor?.site_id} returnToParcel={adminStart==='transport'||Boolean(returnParcel)} returnToExisting={Boolean(returnParcel)} initialProfileId={returnTransportProfile} initialMode={transportMode}
     onClose={()=>perform(backFromTransport)} onManageAccounts={admin&&elevated?siteId=>{setAdminSite(siteId);setTransportCarry(adminStart);setPanel('admin');setAdminStart('carrier');clearCreate();}:undefined}/>)}
    {panel==='declarations'&&(actor?.role==='agency'||(admin&&elevated))&&<DeclarationRegister refreshKey={registerVersion} agencySiteId={actor?.role==='agency'?actor.site_id:null} onClose={()=>openPanel(null)}/>}
    {panel==='declarations'&&admin&&!elevated&&actor?.role!=='agency'&&<AdminMfa onVerified={()=>setSession(getCloudSession())}/>}
@@ -797,6 +813,7 @@ export function Connected({navigationRef,mobileDock}) {
      attachCarrier={admin&&elevated?()=>perform(()=>attachTransportAccount(parcel)):undefined}
      chooseVehicle={actor.role==='agency'?()=>perform(()=>chooseParcelVehicle(parcel.id)):undefined}
      manageTransport={actor.role==='agency'?()=>openTransportFromParcel(parcel):undefined}
+     createTransport={admin&&elevated&&actor.role==='agency'&&vehicleStage(parcel.status)?()=>openTransportFromParcel(parcel,'profile'):undefined}
      startScan={()=>beginScan(parcel.id)} advance={args=>perform(async()=>{
       if(args.p_scanned_id&&(!scanProof||scanProof.id!==args.p_id||scanProof.status!==args.p_expected_status||scanProof.expires<=Date.now())){
        setScanProof(null);throw Error('Le scan a expiré. Scannez de nouveau ce colis.');
@@ -843,6 +860,10 @@ export function Connected({navigationRef,mobileDock}) {
   }}>
    {parcelVehicle.loading&&!error&&<p role="status">{tx("Chargement des véhicules…")}</p>}
    {parcelVehicle.parcel&&<p className="cp-vehicle-current"><span>{tx("Véhicule actuel :")}</span> <strong dir="auto">{parcelVehicle.parcel.transport.vehicle_identifier||tx("Non renseigné")}</strong></p>}
+   {parcelVehicle.update&&<div className="cp-vehicle-current cp-vehicle-refresh">
+    <span>{tx("Dans la fiche transporteur :")}</span><strong dir="auto">{parcelVehicle.update.identifier}{parcelVehicle.update.label?' · '+parcelVehicle.update.label:''}</strong>
+    <small>{tx("Le même véhicule a été modifié. Tu peux reprendre ses nouvelles informations pour ce colis.")}</small>
+   </div>}
    {parcelVehicle.blocked&&<p role="status" className="cp-vehicle-hint">{tx(parcelVehicle.blocked)}</p>}
    {Boolean(parcelVehicle.vehicles?.length)&&<><label className="field">{tx("Véhicule")}<select name="parcelVehicle" value={parcelVehicle.value} required disabled={busy}
     onChange={event=>{const value=event.target.value;setParcelVehicle(old=>({...old,value}));}}>
@@ -850,8 +871,9 @@ export function Connected({navigationRef,mobileDock}) {
    </select></label><small>{tx("Modifiable jusqu’au scan d’enlèvement.")}</small></>}
    {error&&<p role="alert" className="cp-vehicle-hint">{tx(error)}</p>}
    <div className="cp-vehicle-actions">
-    {Boolean(parcelVehicle.vehicles?.length)&&<button className="btn primary" disabled={busy||!parcelVehicle.value}>{tx(busy?"Enregistrement…":"Enregistrer le véhicule")}</button>}
-    {parcelVehicle.canOpenFleet&&admin&&<button type="button" className="btn primary" disabled={busy} onClick={()=>{
+    {parcelVehicle.update&&<button type="button" className="btn primary" disabled={busy} onClick={()=>perform(()=>saveParcelVehicle(parcelVehicle,true))}>{tx("Mettre à jour sur ce colis")}</button>}
+    {Boolean(parcelVehicle.vehicles?.length)&&<button className={"btn "+(parcelVehicle.update?"secondary":"primary")} disabled={busy||!parcelVehicle.value}>{tx(busy?"Enregistrement…":"Enregistrer le véhicule")}</button>}
+    {parcelVehicle.canOpenFleet&&admin&&<button type="button" className={"btn "+(parcelVehicle.update?"secondary":"primary")} disabled={busy} onClick={()=>{
      const current=parcelVehicle.parcel;closeVehicle();openTransportFromParcel(current);
     }}>{tx("Ouvrir la fiche transporteur")}</button>}
     <button type="button" className="btn secondary" disabled={busy} onClick={closeVehicle}>{tx("Annuler")}</button>
