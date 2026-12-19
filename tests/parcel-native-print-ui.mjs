@@ -17,7 +17,7 @@ const contacts={
 const parcels=ids.map((id,i)=>({
  id,source_site_id:site,deposit_receipt_id:i<2?groupId:null,receipt_position:i<2?i+1:null,
  tracking_number:'TG-00A'+i+'-CD34-EF56-AB78-CD90',status:'received',created_at:'2026-03-30T09:00:00Z',
- events:[{status:'received',at:'2026-03-30T09:00:00Z',actorId:'TG-FICTIF',termsVersion:i===1&&process.env.TEST_MIXED_RECEIPTS==='1'?'TG-DEPOT-01-PROJET':'TG-DEPOT-02-CONSIGNES'}],
+ events:[{status:'received',at:'2026-03-30T09:00:00Z',actorId:'TG-FICTIF',termsVersion:i===1&&process.env.TEST_MIXED_RECEIPTS==='1'?'TG-DEPOT-01-PROJET':'TG-DEPOT-03-DOUANE'}],
  data:{...(i===2?{
   sender:{...contacts.sender,phone:'06 00 00 00 00'},
   recipient:{...contacts.sender,address:'Lotissement 12',city:'Meknès',postalCode:'50000',country:'Maroc',phone:'06 00 00 00 00'}
@@ -141,10 +141,13 @@ try{
  tab=await sendToDriver(1);
  await realPdf(tab,'etiquette-a4-case-haute',1,{labelPage:1,labelIds:[ids[2]]});
  tab=await printThroughApp('Bon de dépôt',1);
+ await tab.emulateMedia({media:'print'});
+ const ink=await tab.locator('.cp-receipt-alert').evaluateAll(rows=>rows.map(row=>getComputedStyle(row).color));
+ assert.deepEqual(ink,Array(4).fill('rgb(153, 27, 27)'));
  contents=await realPdf(tab,'bon-seul',1,{total:1});
  assert.match(contents,/50\s*€/);
  assert.match(contents,/500\s*DH/);
- assert.doesNotMatch(contents,/SHEIN|10 jours|100\s*€|1 000 DH/);
+ assert.match(contents,/SHEIN interdits/); assert.match(contents,/L’indemnité est déterminée/); assert.doesNotMatch(contents,/100\s*€|1 000 DH|10 jours|affranchissement|fictif.*non enregistré|Agence de dépôt\s*:/i);
  await button('Tous les colis').click();
  await openParcel(1);
  tab=await printThroughApp('Étiquette QR',1);
@@ -158,7 +161,7 @@ try{
  tab=await printThroughApp('Bon de dépôt groupé',1);
  contents=await realPdf(tab,'bon-groupe',1,{total:2});
  if(process.env.TEST_MIXED_RECEIPTS==='1'){
-  assert.match(contents,/TG-DEPOT-02-CONSIGNES\s*:\s*colis 1/);
+  assert.match(contents,/TG-DEPOT-03-DOUANE\s*:\s*colis 1/);
   assert.match(contents,/TG-DEPOT-01-PROJET\s*:\s*colis 2/);
   assert.doesNotMatch(contents,/SHEIN/);
  }else{

@@ -81,7 +81,7 @@ export function Preview({parcels,sender,cityColors,close,initialFormat='a4',init
     <summary>{tx("Conseils d’impression")}</summary>
     <p>{format==='thermal'?tx("Papier 100 × 150 mm."):tx("Papier A4.")}{' '+tx("Taille réelle / 100 %, sans marges ni en-têtes ajoutés. Choisissez « Enregistrer au format PDF » dans la fenêtre d’impression pour télécharger le document.")}</p>
     {demo&&<p>{tx('Exemple fictif, non enregistré.')}</p>}
-    {!["a4","thermal"].includes(format)&&<p>{tx("Ces documents ne constituent pas un affranchissement.")}</p>}
+    {!["a4","thermal","receipt","counter","dossier"].includes(format)&&<p>{tx("Ces documents ne constituent pas un affranchissement.")}</p>}
    </details>
    {state.error&&<div className="cp-preview-error" role="alert"><p>{tx(state.error)}</p><button type="button" className="cp-preview-btn" onClick={()=>setAttempt(value=>value+1)}><RotateCcw size={20} aria-hidden="true"/>{tx("Réessayer")}</button></div>}
   </header>,document.body);

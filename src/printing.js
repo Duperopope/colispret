@@ -1,7 +1,7 @@
 import {cityColor,inkFor,handlingLabels,validateHandling,validateCityColors} from './labels.js';
 import './print.css';
 import './receipt.css';
-import {agency,company,registeredOffice,labelLegal,receiptDetails,LEGACY_RECEIPT_VERSION} from './receipt.js';
+import {agency,company,registeredOffice,labelLegal,receiptDetails,LEGACY_RECEIPT_VERSION,RECEIPT_VERSION} from './receipt.js';
 import {qrDataUrl} from './qr.js';
 import {connectedParcelQR} from './parcel-qr.js';
 import {handlingMarks} from './handling-marks.js';
@@ -65,10 +65,11 @@ function trackingBlock(p){
 const connectedRef=p=>p.ref?('Référence : '+p.ref):'TATA GOLDEN';
 function fields(p){return append(el('div','cp-fields'),field('Référence',p.ref),field('Commande',p.order),field('Date',p.date),field('Poids',p.weight==null?'Non renseigné':p.weight.toLocaleString('fr-FR')+' kg'));}
 function qr(url){const image=el('img','cp-qr');image.src=url;image.alt='Code QR du colis';return image;}
-function footer(page){
+function footer(page,{currentReceipt=false}={}){
   const block=el('footer','cp-footer');
-  block.append(el('div',null,'Prestataire : '+company),el('div',null,registeredOffice),el('div',null,'Agence de dépôt : '+agency));
-  block.append(el('div',null,`${page?page+' · ':''}Ne constitue pas un affranchissement`));
+  block.append(el('div',null,'Prestataire : '+company),el('div',null,registeredOffice));
+  if(!currentReceipt)block.append(el('div',null,'Agence de dépôt : '+agency));
+  block.append(el('div',null,currentReceipt?page:`${page?page+' · ':''}Ne constitue pas un affranchissement`));
   return block;
 }
 function sheet(format){const page=el('section','cp-sheet cp-'+format);page.setAttribute('aria-label',format==='thermal'?'Étiquette 100 × 150 mm':'Page A4');return page;}
@@ -127,13 +128,29 @@ function slip(p,sender,url){
 const historicalProject=version=>version===LEGACY_RECEIPT_VERSION;
 const receiptTitle=version=>historicalProject(version)?'Conditions générales de dépôt · Projet à valider par TATA GOLDEN':'Consignes de dépôt et de retrait';
 const receiptFooter=(version,page)=>[historicalProject(version)?'Projet non contractuel':null,version,'Page '+page].filter(Boolean).join(' · ');
+function appendReceiptTerms(conditions,terms){
+ for(const [title,description,tone] of terms){
+  const line=el('p',tone==='alert'?'cp-receipt-alert':tone==='ary'?'cp-receipt-ar':null);
+  if(tone==='ary'){line.dir='rtl';line.lang='ary';}
+  if(title)line.append(el('strong',null,title+' : '));
+  line.append(el('span',null,description));
+  conditions.append(line);
+ }
+}
 function receipt(p,sender,url,events){
   const {version,terms,received,actor}=receiptDetails(events);
-  const pages=[],first=3,more=10,count=1+Math.ceil(Math.max(0,p.items.length-first)/more);
+  const roomy=lineEstimate(sender,30)<=7 && lineEstimate(p.recipient,30)<=7 &&
+    p.items.slice(0,3).every(x=>x.name.length<=30&&x.sku.length<=16);
+  // Keep the terms and the signatures on the signed first page. Move long
+  // inventories to the numbered annex, rather than reducing legal font size.
+  const denseCustoms=version===RECEIPT_VERSION&&!roomy;
+  const pages=[],first=denseCustoms?1:3,more=denseCustoms?11:10;
+  const count=1+Math.ceil(Math.max(0,p.items.length-first)/more);
   for(let i=0;i<count;i++){
     const page=sheet('receipt');
     if(!historicalProject(version))page.classList.add('cp-receipt-updated');
-    if(!i && lineEstimate(sender,30)<=7 && lineEstimate(p.recipient,30)<=7 && p.items.slice(0,first).every(x=>x.name.length<=30&&x.sku.length<=16))page.classList.add('cp-receipt-roomy');
+    if(version===RECEIPT_VERSION)page.classList.add('cp-receipt-customs');
+    if(version!==RECEIPT_VERSION && !i && roomy)page.classList.add('cp-receipt-roomy');
     const heading=header(i?'Annexe · Contenu déclaré':'Bon de dépôt',(p.connected?connectedRef(p):`Réf. ${p.ref} · Colis ${p.id}`)+(i?'':' · Total colis : 1'));
     if(!p.connected)heading.append(qr(url));
     page.append(heading);
@@ -151,10 +168,10 @@ function receipt(p,sender,url,events){
       if(count>1)page.append(el('p',null,`Suite du contenu en annexe · ${count-1} page(s) à joindre.`));
       const conditions=el('section','cp-receipt-terms');
       conditions.append(el('h2',null,receiptTitle(version)));
-      for(const [title,description] of terms)conditions.append(append(el('p'),el('strong',null,title+' : '),el('span',null,description)));
+      appendReceiptTerms(conditions,terms);
       page.append(conditions,append(el('div','cp-signatures'),el('section',null,'Client expéditeur · Nom, date et signature'),el('section',null,'Agent de dépôt · Identifiant, date et signature')));
     }
-    page.append(footer(receiptFooter(version,`${i+1}/${count}`)));
+    page.append(footer(receiptFooter(version,`${i+1}/${count}`),{currentReceipt:version===RECEIPT_VERSION}));
     pages.push(page);
   }
   return pages;
@@ -165,6 +182,7 @@ function groupedReceipt(shipments,inputs,group){
  const {terms,version}=parts[0];
  const mixed=parts.some(part=>part.version!==version);
  if(mixed||!historicalProject(version))page.classList.add('cp-receipt-updated');
+ if(!mixed&&version===RECEIPT_VERSION)page.classList.add('cp-receipt-customs');
  const allReceived=shipments.every(p=>!p.draft);
  const id=typeof group.id==='string'&&/^[0-9a-f-]{36}$/i.test(group.id)?group.id.replaceAll('-','').toUpperCase():'';
  if(!id)throw new TypeError('Bon de dépôt groupé invalide.');
@@ -182,9 +200,9 @@ function groupedReceipt(shipments,inputs,group){
   const groups=new Map();
   parts.forEach((part,index)=>groups.set(part.version,[...(groups.get(part.version)??[]),index+1]));
   for(const [edition,members] of groups)conditions.append(el('p',null,`${edition} : colis ${members.join(', ')}.`));
- }else for(const [title,description] of terms)conditions.append(append(el('p'),el('strong',null,title+' : '),el('span',null,description)));
+ }else appendReceiptTerms(conditions,terms);
  page.append(conditions,append(el('div','cp-signatures'),el('section',null,'Client expéditeur · Nom, date et signature'),el('section',null,'Agent de dépôt · Identifiant, date et signature')));
- page.append(footer(mixed?'Voir les éditions par colis · Page 1/1':receiptFooter(version,'1/1')));
+ page.append(footer(mixed?'Voir les éditions par colis · Page 1/1':receiptFooter(version,'1/1'),{currentReceipt:parts.some(part=>part.version===RECEIPT_VERSION)}));
  return page;
 }
 /** Creates detached printable pages. The caller owns preview, insertion and print(). */

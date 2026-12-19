@@ -45,3 +45,17 @@
 /* New deposit instructions: keep the legal footer within the A4 inset even with long addresses and all handling marks. */
 .cp-receipt-updated:not(.cp-receipt-roomy){gap:2mm}
 .cp-receipt-updated:not(.cp-receipt-roomy) .cp-receipt-terms{padding-block:2mm}
+
+/* Keep the signed customs notices in a single A4 flow, including on mobile. */
+.cp-receipt-customs .cp-receipt-terms{font-size:11.5px;line-height:1.26;border-color:#991b1b;border-left-color:#991b1b}
+.cp-receipt-customs .cp-receipt-terms h2,.cp-receipt-customs .cp-receipt-alert{color:#991b1b}
+.cp-receipt-customs .cp-receipt-alert{font-weight:600}
+.cp-receipt-customs .cp-receipt-terms p{margin-top:.65mm}
+.cp-receipt-customs .cp-receipt-ar{text-align:right}
+.cp-receipt-customs.cp-receipt-updated{gap:1.2mm}
+.cp-receipt-customs .cp-signatures section{height:18mm}
+.cp-receipt-customs .cp-table :is(th,td){padding-block:1.15mm}
+.cp-receipt-customs .cp-heading{padding-bottom:2mm}
+.cp-receipt-customs .cp-public-tracking{padding-block:1.6mm}
+.cp-receipt-customs .cp-fields{padding-block:1mm}
+.cp-receipt-customs .cp-addresses{padding-bottom:1mm}

@@ -71,7 +71,7 @@ await p.route('https://*.supabase.co/**',async route=>{
  }
  if(name==='cp_advance_parcel'){
   assert.equal(args.p_expected_status,row.status);assert.equal(args.p_id,row.id);
-  if(row.status==='draft'){assert.equal(args.p_receipt_given,true);assert.equal(args.p_receipt_terms,'TG-DEPOT-02-CONSIGNES');assert.equal(args.p_expected_revision,0);}
+  if(row.status==='draft'){assert.equal(args.p_receipt_given,true);assert.equal(args.p_receipt_terms,'TG-DEPOT-03-DOUANE');assert.equal(args.p_expected_revision,0);}
   if(row.status==='received')assert.equal(inspection.outcome,'object_removed');
   if(row.status==='labelled'){assert(!namedReserve);assert.equal(args.p_location,'A1');assert.equal(args.p_scanned_id,id);}
   if(row.status==='stored'){

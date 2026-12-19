@@ -134,12 +134,13 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
      assert(arabicRows>=10,'Adresses en darija gardées sans chevauchement');
     }
    }else{
-    assert.match(contents,/affranchissement/);
+    if(format==='receipt')assert.doesNotMatch(contents,/affranchissement|Agence de dépôt\s*:/);
+    else assert.match(contents,/affranchissement/);
     if(format==='receipt'){
-     assert.match(contents,/TG-DEPOT-02-CONSIGNES/);
+     assert.match(contents,/TG-DEPOT-03-DOUANE/);
      assert.match(contents,/50\s+€/);
      assert.match(contents,/500\s+DH/);
-     assert.doesNotMatch(contents,/SHEIN|10 jours/);
+     assert.match(contents,/SHEIN interdits/);
     }
    }
    if(connected){assert(contents.includes(trackingNumber));if(!sticker)assert(contents.includes('duperopope.github.io/colispret/#suivi'));assert(!contents.includes(parcel.id));}
