@@ -25,7 +25,7 @@ const server=await createServer({cacheDir:'node_modules/.vite-transport-tests',s
 }]});
 const sites=[{id:'one',kind:'agency',name:'Bureau nord',active:true},{id:'two',kind:'both',name:'Bureau sud',active:true},{id:'three',kind:'depot',name:'Arrivée',active:true}];
 const directory={profiles:[],carriers:[{user_id:'driver',operator_id:'TR-0001'}]};
-const errors=[],writes=[];
+const errors=[],writes=[],lifecycleWrites=[];let archiveBlocked=true;
 let browser;
 try{
  await server.listen();
@@ -45,13 +45,22 @@ try{
    case 'cp_transport_directory':return reply(a.p_site_id==='two'?directory:{profiles:[],carriers:[]});
    case 'cp_save_transport_profile':
     writes.push(a);
-    directory.profiles[0]={id:'p',first_name:a.p_first_name,last_name:a.p_last_name,company:a.p_company,phone:a.p_phone,vehicles:directory.profiles[0]?.vehicles||[]};
+    directory.profiles[0]={id:'p',active:true,first_name:a.p_first_name,last_name:a.p_last_name,company:a.p_company,phone:a.p_phone,vehicles:directory.profiles[0]?.vehicles||[]};
     return reply({id:'p'});
    case 'cp_save_transport_vehicle':
     if(a.p_identifier==='DOUBLON')return route.fulfill({status:400,json:{code:'23505',message:'vehicle_duplicate'}});
     writes.push(a);
     directory.profiles[0].vehicles[0]={id:'v',identifier:a.p_identifier,label:a.p_label};
     return reply({id:'v'});
+   case 'cp_admin_transport_profile_lifecycle':{
+    lifecycleWrites.push(a);
+    assert.equal(a.p_site_id,'two');assert.equal(a.p_profile_id,'p');
+    if(a.p_action==='archive'&&archiveBlocked)return route.fulfill({status:400,json:{code:'55000',message:'CP_TRANSPORT_IN_USE'}});
+    if(a.p_action==='archive'){directory.archived_profiles=[{...directory.profiles[0],active:false}];directory.profiles=[];}
+    if(a.p_action==='restore'){directory.profiles=[{...directory.archived_profiles[0],active:true}];directory.archived_profiles=[];}
+    if(a.p_action==='delete_unused')directory.profiles=[];
+    return reply({id:'p',action:a.p_action});
+   }
    case 'cp_link_transport_account':
     writes.push(a);
     directory.profiles[0].carrier_user_id=a.p_carrier_user_id;
@@ -111,6 +120,28 @@ try{
  await page.getByText('Éloïse Martin',{exact:true}).click();
  await page.getByText('TATA-43',{exact:true}).waitFor();
  assert.deepEqual(await page.getByRole('button').allTextContents(),['Tous les transporteurs','Fermer']);
+ await page.goto(url+'?lifecycle');
+ await input('Bureau de départ').selectOption('two');
+ await page.getByText('Éloïse Martin',{exact:true}).click();
+ await click('Archiver le transporteur');
+ assert.equal(lifecycleWrites.length,0);
+ await click('Confirmer');
+ await page.getByRole('alert').getByText(/Des colis sont encore en cours/).waitFor();
+ await click('Annuler');
+ archiveBlocked=false;
+ await click('Archiver le transporteur');await click('Confirmer');
+ await page.getByText('Fiche transporteur archivée.',{exact:true}).waitFor();
+ await page.getByText('Transporteurs archivés',{exact:true}).click();
+ await page.getByText('Éloïse Martin',{exact:true}).click();
+ await click('Réactiver le transporteur');await click('Confirmer');
+ await page.getByText('Fiche transporteur réactivée.',{exact:true}).waitFor();
+ await page.getByText('Éloïse Martin',{exact:true}).click();
+ await click('Supprimer la fiche inutilisée');
+ await click('Annuler');
+ assert.equal(lifecycleWrites.length,3,'Une confirmation annulée ne supprime rien');
+ await click('Supprimer la fiche inutilisée');await click('Confirmer');
+ await page.getByText('Fiche transporteur supprimée.',{exact:true}).waitFor();
+ assert.deepEqual(lifecycleWrites.map(a=>[a.p_action,a.p_expected_active]),[['archive',true],['archive',true],['restore',false],['delete_unused',true]]);
  assert.deepEqual(errors,[]);
  console.log('Transporteurs : création indépendante, véhicules, compte explicite, droits et mise en page vérifiés.');
 }finally{

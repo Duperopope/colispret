@@ -41,6 +41,14 @@ try{
   await p.goto(url+'#equipe');
   await p.getByLabel('Courriel').fill('test@example.invalid');await p.getByLabel('Mot de passe').fill('mot de passe fictif');
   await button('Se connecter').click();
+  if(role==='carrier'){
+   await button('Scanner un colis').waitFor();
+   assert.equal(await button('Impression par lot').count(),0);
+   assert.equal(await button('Rechercher ou trier').count(),0);
+   assert(!requests.some(([name])=>name==='cp_page_parcels'),'Le conducteur ne charge pas de liste');
+   await c.close();
+   continue;
+  }
   await button('Rechercher ou trier').click();
   const search=p.getByRole('searchbox',{name:'Recherche dans les colis affichés'});
   const sort=p.getByLabel('Trier les colis affichés');
@@ -59,11 +67,6 @@ try{
   await search.fill('');
   await sort.selectOption('status');
   assert.deepEqual(await p.locator('.cp-parcel-reference').allTextContents(),['LOT-A','LOT-B','AUTRE-BUREAU']);
-  if(role==='carrier'){
-   assert.equal(await button('Impression par lot').count(),0);
-   await c.close();
-   continue;
-  }
   await sort.selectOption('city');
   await button('Impression par lot').click();
   const check=label=>p.getByRole('checkbox',{name:new RegExp('^Sélectionner le colis '+label)});

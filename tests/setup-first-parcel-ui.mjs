@@ -46,8 +46,8 @@ try{
     deletions++;
     if(deletions===1)return route.fulfill({status:409,json:{code:'40001'}});
     row=null;json=true;break;
-   case 'cp_set_parcel_vehicle':
-    assert.deepEqual(args,{p_parcel_id:id,p_vehicle_id:vehicle});json=row={...row,transport:{...row.transport,vehicle_id:vehicle,vehicle_identifier:'PARC-07'}};break;
+   case 'cp_set_parcel_vehicle_checked':
+    assert.deepEqual(args,{p_parcel_id:id,p_vehicle_id:vehicle,p_expected_vehicle_id:null,p_expected_status:'draft',p_expected_profile_id:profile});json=row={...row,transport:{...row.transport,vehicle_id:vehicle,vehicle_identifier:'PARC-07'}};break;
    case 'cp_admin_assign_carrier':
     assert.deepEqual(args,{p_parcel_id:id,p_carrier_user_id:driver});json=row={...row,carrier_user_id:driver};break;
    default:throw Error('RPC inattendue: '+name);

@@ -21,6 +21,8 @@ const siteBlockers={
  CP_SITE_HAS_LINKED_TRANSPORT:'Déliez les comptes conducteurs des fiches transport de ce bureau avant de le retirer.',
  CP_SITE_NAME_CONFLICT:'Un bureau actif porte déjà ce nom pour le même type de trajet.',
  CP_SITE_NOT_FOUND:'Ce bureau n’est plus disponible. Actualisez la liste.',
+ CP_SITE_INVALID_NAME:'Saisissez un nom de bureau entre 1 et 100 caractères.',
+ CP_SITE_RENAME_CONFLICT:'Ce bureau a été renommé depuis l’ouverture de la fiche. Rouvrez la fiche pour recommencer.',
  CP_SITE_RETRY:'Le bureau est en cours de modification. Réessayez.',
 };
 const siteError=e=>siteBlockers[e?.reason]??(e?.code==='PGRST202'?'La gestion du retrait des bureaux n’est pas encore disponible.':teamError(e));
@@ -123,6 +125,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
  const [adminEmail,setAdminEmail]=useState(''),[edit,setEdit]=useState(null),[dual,setDual]=useState(null);
  const [adminInviteTarget,setAdminInviteTarget]=useState('');
  const [showInvite,setShowInvite]=useState(false);
+ const [renaming,setRenaming]=useState(null),[renameError,setRenameError]=useState('');
  const [officeAction,setOfficeAction]=useState(null),[officeError,setOfficeError]=useState('');
  const [officePreview,setOfficePreview]=useState(null),[previewRetry,setPreviewRetry]=useState(0);
  useEffect(()=>{
@@ -137,7 +140,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
  },[officeAction,previewRetry]);
  const officeBlockers=officePreview?.result;
  const officeBlocked=Boolean(officeBlockers?.parcels.length||officeBlockers?.accounts||officeBlockers?.pending_invites||officeBlockers?.linked_transport);
- function chooseOfficeAction(site){setDual(null);setOfficeError('');setOfficePreview(null);setOfficeAction(site);}
+ function chooseOfficeAction(site){setRenaming(null);setDual(null);setOfficeError('');setOfficePreview(null);setOfficeAction(site);}
  const [secret,setSecret]=useState(null),[confirm,setConfirm]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const tata=admin?.role==='tata_admin', technical=admin?.role==='dev_admin';
  const allowed=tata||technical;
@@ -158,7 +161,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
   setSecret(null);choose('security');setAdminInviteTarget(account.user_id);
  }
  function choose(next){
-  setView(next);setAdminInviteTarget('');setShowInvite(false);setNotice('');setPerson({});setEmail('');setAdminEmail('');setOwnerName({});setError('');setConfirm(null);setEdit(null);setDual(null);setOfficeAction(null);setOfficeError('');
+  setView(next);setAdminInviteTarget('');setShowInvite(false);setNotice('');setPerson({});setEmail('');setAdminEmail('');setOwnerName({});setError('');setConfirm(null);setEdit(null);setRenaming(null);setDual(null);setOfficeAction(null);setOfficeError('');
   if(next==='carrier'||next==='people'){
    setRole(next==='carrier'?'carrier':'agency');
    setSite(next==='carrier'?(originSiteId||''):'');setNumber('');
@@ -235,6 +238,40 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
    setTeam(await cloudRPC('cp_admin_team'));setDual(null);
    setNotice('Ce bureau peut maintenant servir au départ et à l’arrivée. Les droits des comptes n’ont pas changé.');
   });
+ }
+
+ function beginRename(site){
+  setOfficeAction(null);setDual(null);setRenameError('');setNotice('');
+  setRenaming({id:site.id,oldName:site.name,name:site.name});
+ }
+ async function renameOffice(e){
+  e.preventDefault();
+  if(!renaming||busy||!renaming.name.trim()||renaming.name.trim()===renaming.oldName)return;
+  const {id,oldName,name}=renaming;
+  setBusy(true);setError('');setRenameError('');
+  try{
+   const updated=await cloudRPC('cp_admin_rename_site',{p_site_id:id,p_expected_name:oldName,p_name:name.trim()});
+   if(updated?.id!==id||updated.name!==name.trim())throw new Error('Le nouveau nom du bureau n’a pas été confirmé.');
+   setTeam(previous=>previous&&({...previous,sites:previous.sites.map(s=>s.id===id?updated:s)}));
+   setRenaming(null);setNotice('Bureau renommé.');
+   try{setTeam(await cloudRPC('cp_admin_team'));}catch{/* Retain the confirmed rename. */}
+  }catch(e){
+   setRenameError(e?.code==='PGRST202'?'La modification du nom du bureau n’est pas encore disponible.':siteError(e));
+   if(e?.reason==='CP_SITE_RENAME_CONFLICT'){
+    try{setTeam(await cloudRPC('cp_admin_team'));}catch{/* Leave the attempted change visible. */}
+   }
+  }finally{setBusy(false);}
+ }
+ function officeRenameForm(id){
+  if(renaming?.id!==id)return null;
+  return <form className="cp-setup flow cp-account-form" onSubmit={renameOffice} aria-label={tx("Renommer le bureau")}>
+   <label className="field">{tx("Nouveau nom du bureau")}<input ref={focusAccountHeading} maxLength={100} required disabled={busy} value={renaming.name} onChange={e=>setRenaming({...renaming,name:e.target.value})}/></label>
+   {renameError&&<p role="alert">{tx(renameError)}</p>}
+   <div className="cp-account-actions">
+    <button type="button" className="btn secondary" disabled={busy} onClick={()=>setRenaming(null)}>{tx("Annuler")}</button>
+    <button type="submit" className="btn primary" disabled={busy||!renaming.name.trim()||renaming.name.trim()===renaming.oldName}>{tx("Enregistrer")}</button>
+   </div>
+  </form>;
  }
 
  async function setOfficeActive(){
@@ -326,9 +363,11 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
     {sites.filter(s=>s.active).map(s=><li className="record cp-account-record" key={s.id}>
      <span><strong>{s.name}</strong><br/><small>{tx(s.kind==='both'?'Départ et arrivée activés':kinds[s.kind])??s.kind}</small></span>
      <div className="cp-account-actions">
-      {s.kind!=='both'&&<ActionIcon icon={ArrowLeftRight} label={tx("Activer départ et arrivée")} disabled={busy} onClick={()=>{setOfficeAction(null);setOfficeError('');setDual(s);}}>{tx('Activer départ et arrivée')}</ActionIcon>}
+      <ActionIcon icon={Pencil} label={tx("Renommer le bureau")} disabled={busy} onClick={()=>beginRename(s)}>{tx("Renommer")}</ActionIcon>
+      {s.kind!=='both'&&<ActionIcon icon={ArrowLeftRight} label={tx("Activer départ et arrivée")} disabled={busy} onClick={()=>{setRenaming(null);setOfficeAction(null);setOfficeError('');setDual(s);}}>{tx('Activer départ et arrivée')}</ActionIcon>}
       <ActionIcon icon={Archive} label={tx("Retirer le bureau")} disabled={busy} onClick={()=>chooseOfficeAction(s)}>{tx('Retirer le bureau')}</ActionIcon>
      </div>
+     {officeRenameForm(s.id)}
     </li>)}
    </ul>}
    {sites.some(s=>!s.active)&&<details className="cp-offices-archived">
@@ -336,8 +375,10 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
     <ul className="records">{sites.filter(s=>!s.active).map(s=><li className="record cp-account-record" key={s.id}>
      <span><strong>{s.name}</strong> · {tx(kinds[s.kind])??s.kind}</span>
      <div className="cp-account-actions">
-      <ActionIcon icon={ArchiveRestore} label={tx("Réactiver le bureau")} disabled={busy} onClick={()=>chooseOfficeAction(s)}/>
+      <ActionIcon icon={Pencil} label={tx("Renommer le bureau")} disabled={busy} onClick={()=>beginRename(s)}>{tx("Renommer")}</ActionIcon>
+      <ActionIcon icon={ArchiveRestore} label={tx("Réactiver le bureau")} disabled={busy} onClick={()=>chooseOfficeAction(s)}>{tx("Réactiver le bureau")}</ActionIcon>
      </div>
+     {officeRenameForm(s.id)}
     </li>)}</ul>
    </details>}
    {officeAction&&<section className="cp-setup flow" aria-label={tx(officeAction.active?"Confirmer le retrait du bureau":"Confirmer la réactivation du bureau")}>
@@ -425,8 +466,8 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
       <span className={'cp-person-state'+(a.active?' is-active':'')}>{tx(a.active?'Actif':'Inactif')}</span>
      </div>
       {!a.protected&&<div className="cp-account-actions">
-      <ActionIcon icon={Pencil} label={tx("Modifier l’affectation")} disabled={busy} onClick={()=>setEdit({id:a.user_id,first_name:a.first_name,last_name:a.last_name,role:a.role,site:a.site_id,active:a.active,number:a.operator_id.split('-')[1]})}/>
-      {a.active&&<ActionIcon icon={UserX} label={tx("Retirer l’accès")} disabled={busy} onClick={()=>setConfirm({type:'account',id:a.user_id,label:a.operator_id})}/>}
+      <ActionIcon icon={Pencil} label={tx("Modifier l’affectation")} disabled={busy} onClick={()=>setEdit({id:a.user_id,first_name:a.first_name,last_name:a.last_name,role:a.role,site:a.site_id,active:a.active,number:a.operator_id.split('-')[1]})}>{tx("Modifier l’affectation")}</ActionIcon>
+      {a.active&&<ActionIcon icon={UserX} label={tx("Retirer l’accès")} disabled={busy} onClick={()=>setConfirm({type:'account',id:a.user_id,label:a.operator_id})}>{tx("Retirer l’accès")}</ActionIcon>}
       {edit?.id!==a.user_id&&technical&&canInviteExistingAdmin(a,team?.admin_invites)&&<ActionIcon icon={ShieldCheck} label={tx('Préparer l’invitation administrateur')} disabled={busy} onClick={()=>openAdminInvite(a)}>{tx('Droits administrateur')}</ActionIcon>}
       </div>}
    {edit?.id===a.user_id&&<form className="flow cp-account-form" onSubmit={saveOperator}>

@@ -115,6 +115,15 @@ begin
  begin perform public.cp_advance_parcel(parcel,'stored'); raise exception 'pickup without QR'; exception when invalid_parameter_value then null; end;
  result:=public.cp_advance_parcel(parcel,'stored',p_scanned_id=>parcel);
  if result->>'status' is distinct from 'collected' or result->'transport' is distinct from '{"vehicle_identifier":"VEH-02","vehicle_label":""}'::jsonb then raise exception 'pickup or projection'; end if;
+ if result->'data' is distinct from '{"ref":null,"sender":{"city":"Test"},"recipient":{"city":"Test"}}'::jsonb then raise exception 'unexpected driver parcel fields: %', result->'data'; end if;
+ begin
+  perform public.cp_advance_parcel(parcel,'stored',p_scanned_id=>parcel);
+  raise exception 'duplicated pickup changed custody';
+ exception when serialization_failure then null;
+ end;
+ if public.cp_get_parcel(parcel)->>'status' is distinct from 'collected'
+    or jsonb_array_length(public.cp_get_parcel(parcel)->'events')<>4
+ then raise exception 'duplicate pickup changed status or inserted an extra event'; end if;
  perform set_config('request.jwt.claim.sub',admin,true);
  begin perform public.cp_set_parcel_vehicle(parcel,vehicle); raise exception 'changed after pickup'; exception when invalid_parameter_value then null; end;
  begin perform public.cp_admin_assign_carrier(parcel,null); raise exception 'removed after pickup'; exception when invalid_parameter_value then null; end;

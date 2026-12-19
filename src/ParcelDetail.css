@@ -54,3 +54,15 @@
  #root .cp-detail-nav .btn{font-size:.82rem;padding-inline:.57rem;line-height:1.2}
  #root .cp-detail-admin .cp-detail-actions{display:grid;grid-template-columns:1fr}
 }
+.cp-vehicle-actions{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center}
+.cp-detail-transport-data>div{background:#f3f7f4;padding:.55rem .65rem;border-radius:.55rem}
+.cp-vehicle-form{gap:.7rem;min-inline-size:0}
+.cp-vehicle-form select{inline-size:100%;min-block-size:48px}
+.cp-vehicle-form small{color:#435e57}
+.cp-vehicle-current,.cp-vehicle-hint{padding:.7rem .85rem;border-radius:.65rem;background:#edf5ef;overflow-wrap:anywhere}
+.cp-vehicle-current{display:flex;flex-wrap:wrap;gap:.25rem .6rem;justify-content:space-between}
+.cp-vehicle-hint{background:#fff5e4;color:#684320}
+@media(max-width:600px){
+ .cp-vehicle-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+ #root .cp-detail-transport .cp-vehicle-actions .btn{width:100%;justify-content:center;text-align:center}
+}

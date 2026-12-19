@@ -39,7 +39,13 @@
 /* A portrait phone using the desktop site can report a wide layout viewport.
    Keep the team forms readable in that specific tall touch scenario too. */
 @media(min-width:880px) and (max-width:1160px) and (max-aspect-ratio:10/17) and (hover:none) and (any-pointer:coarse){
- #root .tg-team-header,#root .tg-team.main{zoom:2.05}
+ #root .tg-team-header,#root .tg-team.main{--cp-touch-zoom:2.05;zoom:var(--cp-touch-zoom);max-inline-size:calc(100vw / var(--cp-touch-zoom))}
+ #root .tg-team.main dialog{
+  inset-inline:0;margin-inline:auto;max-inline-size:calc((100vw - 32px) / var(--cp-touch-zoom));
+  max-block-size:calc((100dvh - 48px) / var(--cp-touch-zoom))
+ }
+ #root .tg-team .cp-vehicle-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+ #root .tg-team .cp-detail-transport .cp-vehicle-actions .btn{text-align:center;justify-content:center}
  #root .tg-team-header .tg-inner{padding-inline:12px}
  #root .tg-team-header .tg-header-line{min-height:64px;padding-block:8px;gap:8px}
  #root .tg-team-header .tg-brand img{width:36px;height:36px}

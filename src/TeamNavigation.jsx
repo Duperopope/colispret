@@ -14,28 +14,30 @@ const roles = {agency:'Agence',carrier:'Conducteur',depot:'Point de dépôt'};
 const titles = {
   declarations:'Objets à signaler',
   contacts:'Carnet clients', transport:'Transporteurs et véhicules', admin:'Comptes et accès',
-  offices:'Bureaux', cities:'Villes et couleurs', 'proof-demo':'Essai de remise', 'my-access':'Mon compte d’équipe'
+  offices:'Bureaux', tariffs:'Tarifs', cities:'Villes et couleurs', 'proof-demo':'Essai de remise', 'my-access':'Mon compte d’équipe'
 };
 
 export function TeamNavigation({mobileDock,actor,admin,elevated,panel,busy,onPanel,onScan,onRefresh,onSignOut,onAccount,helpTopic}) {
  const tx=useTeamText();
   const phone=useSyncExternalStore(subscribePhone,isPhoneWidth);
   const role = actor?.role;
-  const settings = ['offices'];
+  const scannerOnly=role==='carrier'&&!admin;
+  const settings = scannerOnly?[]:['offices'];
   if (admin || role==='agency') settings.push('cities');
+  if (admin) settings.push('tariffs');
   if (role==='depot') settings.push('proof-demo');
   const configuring = settings.includes(panel);
-  const title = titles[panel] || roleTitles[role] || 'Administration';
+  const title = titles[panel] || (scannerOnly?'Scanner':roleTitles[role]) || 'Administration';
   const identity = admin ? (admin.role==='dev_admin'?'Super-administrateur':'Administrateur TATA GOLDEN') : roles[role];
   const security = elevated?'Double authentification active':'Administration à sécuriser';
   const Shield = elevated ? ShieldCheck : ShieldAlert;
   const actions = [
-    actor && {key:null,label:'Colis',icon:Package},
+    actor && !scannerOnly && {key:null,label:'Colis',icon:Package},
     actor && {key:'scan',label:'Scanner',name:'Scanner un colis partagé',icon:ScanLine,action:onScan},
     role==='agency' && {key:'contacts',label:'Clients',name:'Carnet clients',icon:ContactRound},
     (admin || role==='agency') && {key:'transport',label:'Transport',icon:Truck},
     admin && {key:'admin',label:'Comptes',name:'Comptes et accès',icon:KeyRound},
-    {key:'offices',label:settings.length>1?'Réglages':'Bureaux',icon:Settings}
+    !scannerOnly && {key:'offices',label:settings.length>1?'Réglages':'Bureaux',icon:Settings}
   ].filter(Boolean);
   const menu=<div role="navigation" aria-label={tx("Espace équipe")} className={'cp-work-links count-'+actions.length}>
       {actions.map(({key,label,name,icon:Icon,action})=>
@@ -57,9 +59,9 @@ export function TeamNavigation({mobileDock,actor,admin,elevated,panel,busy,onPan
         </div>
       </div>
       <TeamTutorial key={helpTopic} topic={helpTopic} disabled={busy}/>
-      <button type="button" aria-label={tx("Actualiser")} title={tx("Actualiser")} disabled={busy} onClick={onRefresh}>
+      {!scannerOnly&&<button type="button" aria-label={tx("Actualiser")} title={tx("Actualiser")} disabled={busy} onClick={onRefresh}>
         <RefreshCw aria-hidden size={18}/><span>{tx("Actualiser")}</span>
-      </button>
+      </button>}
       {onAccount&&<button type="button" className="cp-account-link" aria-label={tx('Mon compte d’équipe')} title={tx('Mon compte d’équipe')} aria-pressed={panel==='my-access'} disabled={busy} onClick={onAccount}>
        <UserRound aria-hidden size={18}/><span>{tx('Mon compte')}</span>
       </button>}

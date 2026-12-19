@@ -30,7 +30,7 @@ try{
    return route.fulfill({json:data[name]});
   });
   const button=(name)=>p.getByRole('button',{name,exact:true});
-  const roleHome=()=>p.getByRole('heading',{name:secondRole==='agency'?'Colis du bureau':'Colis affectés',exact:true}).waitFor();
+  const roleHome=()=>secondRole==='carrier'?button('Scanner un colis').waitFor():p.getByRole('heading',{name:secondRole==='agency'?'Colis du bureau':'Colis affectés',exact:true}).waitFor();
   const nativeBack=()=>p.evaluate(()=>window.dispatchEvent(new Event('colispret-native-back',{cancelable:true})));
   const enter=()=>p.locator('.tg-header').getByRole('link',{name:/^(Connexion|Espace équipe)$/}).click();
   const login=async()=>{

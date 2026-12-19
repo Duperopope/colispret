@@ -6,6 +6,8 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||u
 const context=await browser.newContext({viewport:{width:390,height:820}});
 const p=await context.newPage();
 p.setDefaultTimeout(7500);
+const dualControl=process.env.TEST_DUAL_PICKUP==='1';
+let clearance=false, approvals=0;
 const url=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
 assert(['localhost','127.0.0.1'].includes(new URL(url).hostname));
 const id='c26e18ea-935a-4a36-8396-d183caa102fd',site='e768303a-ef66-4bfc-b36e-cdfe8afbf9c8',driver='48bd2807-e4cf-4fc7-b6ab-1a25b109ba89', agency='11e3da99-e56a-4245-bd2e-86690da01f9f';
@@ -32,7 +34,7 @@ await p.route('https://*.supabase.co/**',async route=>{
  if(name==='cp_city_colors')data={};
  if(name==='cp_my_actor')data={user_id:role==='agency'?agency:driver,role,site_id:site,operator_id:({agency:'TG-0001',carrier:'TR-0001',depot:'DP-0001'})[role]};
  if(name==='cp_get_parcel'&&hidden)return route.fulfill({status:403,json:{code:'42501'}});
- if(name==='cp_page_parcels'||name==='cp_get_parcel'){const view=row?{...row,data:{...row.data,
+ if(name==='cp_page_parcels'||name==='cp_get_parcel'){const view=row?{...row,...(dualControl&&role==='agency'&&row.status==='stored'?{pickup_control_required:true,pickup_driver_matricule:'TR-0001'}:{}),data:{...row.data,
   sender:role==='agency'?row.data.sender:{city:row.data.sender.city},
   recipient:role==='carrier'?{city:row.data.recipient.city}:row.data.recipient,
  }}:null;data=name==='cp_get_parcel'?(args.p_id===id?view:null):{parcels:view&&firstPage?[view]:[],next_cursor:null};}
@@ -46,11 +48,20 @@ await p.route('https://*.supabase.co/**',async route=>{
   assert.ok(!Object.hasOwn(args.p_data.sender,'phone'));
   data=row={id,transport,carrier_user_id:driver,tracking_number:trackingNumber,status:'draft',created_at:'2026-01-01T10:00:00.000Z',source_site_id:site,agency_site_id:site,data:args.p_data,events:[]};
  }
+ if(name==='cp_confirm_pickup_release_v1'){
+  assert.equal(dualControl,true);assert.equal(role,'agency');assert.equal(args.p_parcel,id);assert.equal(args.p_scanned_parcel,id);
+  assert.equal(row.status,'stored');assert.equal(row.events.length,3);clearance=true;approvals++;
+  data=new Date(Date.now()+600000).toISOString();
+ }
  if(name==='cp_advance_parcel'){
   assert.equal(args.p_expected_status,row.status);assert.equal(args.p_id,row.id);
   if(row.status==='draft')assert.equal(args.p_receipt_given,true);
   if(row.status==='labelled'){assert.equal(args.p_location,'A1');assert.equal(args.p_scanned_id,id);}
-  if(row.status==='stored'){assert.equal(role,'carrier');assert.equal(args.p_scanned_id,id);}
+  if(row.status==='stored'){
+   assert.equal(role,'carrier');assert.equal(args.p_scanned_id,id);
+   if(dualControl&&!clearance)return route.fulfill({status:400,json:{code:'CPR01',message:'Le bureau doit confirmer la remise en présence du conducteur'}});
+   clearance=false;
+  }
   if(row.status==='transit'){assert.equal(role,'depot');assert.equal(args.p_location,'Rabat Agdal');assert.equal(args.p_scanned_id,id);}
   if(row.status==='depot'){
     assert.equal(role,'depot');assert.equal(args.p_proof.shipmentId,id);
@@ -150,8 +161,25 @@ try{
  assert.equal(await p.evaluate(()=>history.state?.cpTeamView),undefined);
  await login('carrier');
  assert.equal(await btn('Créer un colis').count(),0);
- await p.locator('.record').click();
- await scan('Scanner pour l’enlèvement');
+ assert.equal(await p.locator('.record').count(),0);
+ await scan('Scanner un colis');
+ assert.equal(await p.getByText('Test Paris',{exact:true}).count(),0);
+ assert.equal(await btn('Confirmer l’arrivée au dépôt').count(),0);
+ if(dualControl){
+  await click('Confirmer l’enlèvement');
+  await p.getByRole('alert').getByText(/Le bureau doit confirmer la remise/).waitFor();
+  assert.equal(row.status,'stored');assert.equal(row.events.length,3);assert.equal(approvals,0);
+  await click('Se déconnecter');await login('agency');await p.locator('.record').click();
+  await scan('Scanner pour préparer la remise');
+  await btn('Confirmer la remise au conducteur').waitFor();
+  assert.equal(await btn('Confirmer la remise au conducteur').isDisabled(),true);
+  assert.equal(row.events.length,3);assert.equal(approvals,0);
+  await p.getByRole('checkbox',{name:'Le conducteur affecté prend ce colis devant moi.'}).check();
+  await click('Confirmer la remise au conducteur');
+  await p.getByRole('status').getByText(/Remise autorisée jusqu’à/).waitFor();
+  assert.equal(row.events.length,3);assert.equal(approvals,1);
+  await click('Se déconnecter');await login('carrier');await scan('Scanner un colis');
+ }
  await click('Confirmer l’enlèvement');await click('Confirmer le départ vers la destination');
  await p.getByText('En transit',{exact:true}).waitFor();
  await click('Se déconnecter');await login('depot');

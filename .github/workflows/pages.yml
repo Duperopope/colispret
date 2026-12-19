@@ -28,6 +28,7 @@ jobs:
           npx playwright install --with-deps chromium --only-shell
           sudo apt-get install -y poppler-utils
       - run: npm test
+      - run: npm run test:sql
       - run: node tests/pwa-browser.mjs
       - run: python native/android/tests/run.py
       - run: npm run build

@@ -24,7 +24,7 @@ export async function download(filename,value,mime='application/json'){
  const a=document.createElement('a');a.download=filename;a.href=URL.createObjectURL(blob);document.body.append(a);a.click();a.remove();
  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 }
-export function Dialog({title,back,close,children,wide=false,dirty}){
+export function Dialog({title,back,close,children,wide=false,dirty,className=""}){
  const tx=useTeamText();
  const ref=useRef();
  useEffect(()=>{
@@ -32,7 +32,7 @@ export function Dialog({title,back,close,children,wide=false,dirty}){
   return ()=>{d.close();if(el?.isConnected)el.focus({preventScroll:true})};
  },[]);
  function cancel(){if(!dirty?.current||confirm(tx("Quitter sans enregistrer les modifications ?")))close()}
- return <dialog ref={ref} aria-labelledby="modal-title" className={wide?'wide':''} onCancel={e=>{e.preventDefault();cancel()}}>
+ return <dialog ref={ref} aria-labelledby="modal-title" className={[wide?'wide':'',className].filter(Boolean).join(' ')} onCancel={e=>{e.preventDefault();cancel()}}>
   <div className="dialog-head">{back&&<button type="button" className="icon" aria-label={tx("Retour")} onClick={back}><ArrowLeft/></button>}<h2 id="modal-title">{tx(title)}</h2><button className="icon" type="button" onClick={cancel} aria-label={tx("Fermer")}><X/></button></div>
   {children}
  </dialog>

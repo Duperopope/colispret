@@ -87,7 +87,12 @@ try{
   await btn('Confirmer l’enlèvement').waitFor();
   assert.equal(mutations(),1);
   assert.equal(calls.filter(name=>name==='token').length,1,'Même session opérateur.');
-  await btn('Tous les colis').click();
+  await btn('Retour au scanner').click();
+  await btn('Scanner un colis').waitFor();
+  for(const name of ['Colis','Bureaux','Carnet clients','Transport','Comptes et accès','Mon compte d’équipe','Actualiser'])
+   assert.equal(await btn(name).count(),0,'Le conducteur ne voit pas '+name);
+  assert(!calls.includes('cp_page_parcels'),'Le scanner ne charge pas la liste des colis.');
+  assert(!calls.includes('cp_city_colors'),'Le scanner ne charge pas les couleurs des villes.');
   assert.equal(await next.count(),0);
   assert.deepEqual(errors,[]);
   console.log(ary?'Darija, mobile : QR successifs, doublon, fermeture, aucun changement implicite.':'Français, bureau : QR successifs, doublon, fermeture, aucun changement implicite.');

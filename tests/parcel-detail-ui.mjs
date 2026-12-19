@@ -1,4 +1,5 @@
 import {chromium,devices} from 'playwright';
+import {qrDataUrl} from '../src/qr.js';
 import assert from 'node:assert/strict';
 const url=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
 assert(['localhost','127.0.0.1'].includes(new URL(url).hostname));
@@ -6,6 +7,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||u
 const id='44444444-4444-4444-8444-444444444444',mySite='22222222-2222-4222-8222-222222222222',user='11111111-1111-4111-8111-111111111111';
 const token='fixture.'+Buffer.from(JSON.stringify({aal:'aal2'})).toString('base64url')+'.fixture';
 const tracking='TG-00AB-CD34-EF56-AB78-CD90';
+const driverQr=Buffer.from((await qrDataUrl('CP1:'+id)).split(',')[1],'base64');
 const parcel={id,source_site_id:mySite,tracking_number:tracking,status:'draft',created_at:'2026-01-01T10:00:00.000Z',
  data:{ref:'RAB-2601',sender:{name:'Expéditeur fictif',address:'1 rue Fictive',city:'Paris'},recipient:{name:'Destinataire fictif',address:'2 rue Fictive',city:'Rabat'}},
  transport:{profile_id:'mock-profile',first_name:'Transporteur',last_name:'Fictif',vehicle_identifier:'FOURGON-07'},events:[]};
@@ -15,7 +17,7 @@ try{
   const p=await c.newPage(), requests=[], errors=[];
   p.setDefaultTimeout(7500);
   p.on('pageerror',err=>errors.push(err.message));
-  let shown=role==='carrier'?{...parcel,status:'stored',data:{...parcel.data,sender:{city:'Paris'},recipient:{city:'Rabat'}},events:[{status:'stored',at:'2026-01-01T10:00:00.000Z',actorId:'TG-FICTIF',location:'A-02'}]}:parcel;
+  let shown=role==='carrier'?{...parcel,status:'stored',data:{sender:{city:'Paris'},recipient:{city:'Rabat'}},events:[{status:'stored',at:'2026-01-01T10:00:00.000Z',actorId:'TG-FICTIF',location:'A-02'}]}:parcel;
   if(heldFlow)shown={...shown,status:role==='carrier'?'stored':'labelled',operational_hold:role==='carrier'};
   let operations={revision:0,held:false,note:'',history:[]};
   const mutations=[],destinationChanges=[];let routeChoices=false;
@@ -56,15 +58,19 @@ try{
    assert.equal(await button('Colis mis de côté').count(),0);
    await c.close();continue;
   }
-  await p.locator('.cp-parcel-row').filter({hasText:'RAB-2601'}).click();
+  if(role==='carrier'){
+   await button('Scanner un colis').click();
+   await p.getByLabel('Photo du QR du colis').setInputFiles({name:'qr.png',mimeType:'image/png',buffer:driverQr});
+  }else await p.locator('.cp-parcel-row').filter({hasText:'RAB-2601'}).click();
   const detail=p.locator('.cp-parcel-detail');
-  await detail.getByRole('heading',{name:'RAB-2601',exact:true}).waitFor();
+  await detail.getByRole('heading',{name:role==='carrier'?tracking:'RAB-2601',exact:true}).waitFor();
   if(language==='ary')await button('الدارجة المغربية').click();
   const t=(fr,ary)=>language==='ary'?ary:fr;
   const identity=detail.locator('.cp-detail-identity'),next=detail.getByRole('region',{name:t('Prochaine étape','المرحلة الجاية'),exact:true});
   await next.waitFor();
-  assert.equal(await identity.locator('.cp-detail-tracking bdi').innerText(),tracking);
-  assert.equal(await identity.locator('.cp-detail-tracking bdi').getAttribute('dir'),'ltr');
+  if(role==='carrier')assert.equal(await identity.locator('h2 bdi').innerText(),tracking);
+  else{assert.equal(await identity.locator('.cp-detail-tracking bdi').innerText(),tracking);
+   assert.equal(await identity.locator('.cp-detail-tracking bdi').getAttribute('dir'),'ltr');}
   assert.equal(await identity.locator('.status').count(),1);
   assert((await identity.boundingBox()).y<(await next.boundingBox()).y);
   assert(await p.evaluate(()=>document.documentElement.scrollWidth===document.documentElement.clientWidth));
@@ -153,7 +159,8 @@ try{
   }else{
    assert.equal(await docs.count(),0);
    assert.equal(await admin.count(),0);
-   assert.equal(await button('Scanner pour l’enlèvement',next).isEnabled(),true);
+   assert.equal(await button('Confirmer l’enlèvement',next).isEnabled(),true);
+   assert.equal(requests.includes('cp_page_parcels'),false);
    assert.equal(await detail.getByText('Adresse privée fictive').count(),0);
   }
   assert.deepEqual(errors,[]);

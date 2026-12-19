@@ -1,6 +1,7 @@
 import {useTeamText} from './TeamLanguage';
 import {useEffect,useState} from 'react';
 import {cloudRPC} from './cloud.js';
+import {PickupPolicy} from './PickupPolicy';
 import './OfficeProfiles.css';
 
 const fields=[
@@ -10,7 +11,7 @@ const fields=[
 ];
 const kind={agency:'Agence',depot:'Point de dépôt'};
 
-export function OfficeProfiles({admin=false,onClose}) {
+export function OfficeProfiles({admin=false,owner=false,onClose}) {
  const tx=useTeamText();
  const [offices,setOffices]=useState([]),[site,setSite]=useState(''),[editing,setEditing]=useState(null);
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
@@ -73,6 +74,7 @@ export function OfficeProfiles({admin=false,onClose}) {
      {office.email&&<div dir="ltr">{office.email}</div>}
     </address>:<p>{tx("Coordonnées professionnelles non renseignées.")}</p>}
     {admin&&<button type="button" className="btn secondary" onClick={()=>{setEditing(office);setNotice('');}}>{tx("Modifier les coordonnées")}</button>}
+    {owner&&<PickupPolicy key={office.id} office={office}/>}
    </>}
   </div>}
  </section>;
