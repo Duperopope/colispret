@@ -5,13 +5,14 @@ import {useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import {cloudConfigured,cloudRPC,getCloudSession,restoreCloudSession,register,signIn,signOut} from './cloud.js';
 import {markActivity,idleRemaining,readTabView,saveTabView,syncAppHistory} from './tab-session.js';
 import {forgetLoginEmail,readLoginEmail,saveLoginEmail} from './login-email.js';
-import {Dialog,statusLabel,statuses} from './common.jsx';
+import {Dialog,statuses} from './common.jsx';
 import {DeliveryProof,ProofReader,IdentityProofDemo} from './DeliveryProof.jsx';
 import {Preview} from './Preview.jsx';
 import {TariffAdmin} from './TariffAdmin.jsx';
 import {TariffEstimate} from './TariffEstimate.jsx';
 import {ParcelDestination} from './ParcelDestination.jsx';
 import {ParcelStatusBadge} from './ParcelStatusCorrection.jsx';
+import {ParcelStatusSummary} from './ParcelManagementStatus.jsx';
 import {ParcelJourney, ParcelInspection, WaitingForDeparture} from './ParcelJourney.jsx';
 import {ParcelContactButtons,ParcelCorrectionDialog,ParcelDispatchButton} from './ParcelCorrections.jsx';
 import {AdminParcelOperations} from './AdminParcelOperations.jsx';
@@ -29,16 +30,19 @@ import {AdminMfa} from './AdminMfa.jsx';
 import {TeamNavigation} from './TeamNavigation.jsx';
 import {TeamTutorial,TeamTutorialDialog} from './TeamTutorial';
 import {TransportProfiles} from './TransportProfiles.jsx';
+import {ParcelScanAccount} from './ParcelScanAccount.jsx';
 import {ClientNameFields} from './ClientNameFields.jsx';
 import {usePublicLanguage} from './PublicLanguage.jsx';
 import './connected.css';
 import './ParcelDetail.css';
 import {ParcelDocuments} from './ParcelDocuments.jsx';
 
-const names={agency:'Agence',carrier:'Transporteur',depot:'Point de dépôt'};
 const panelTitles={declarations:'Registre des objets à signaler',contacts:'Carnet clients',cities:'Couleurs de tri',offices:'Coordonnées des bureaux',admin:'Comptes d’accès',tariffs:'Tarifs de transport',transport:'Transport et véhicules', 'proof-demo':'Preuve de remise fictive'};
 const roleHeadings={agency:'Suivi des expéditions',carrier:'Colis à transporter',depot:'Réception des colis'};
 const actions={received:'Confirmer le dépôt du colis',labelled:'Confirmer l’étiquetage',stored:'Confirmer le stockage',collected:'Confirmer l’enlèvement',transit:'Confirmer le départ vers la destination',depot:'Confirmer l’arrivée au dépôt',delivered:'Confirmer la remise'};
+const verifiedActionHeading={received:'Dépôt au bureau',labelled:'Étiquetage du colis',stored:'Rangement en réserve',
+ collected:'Enlèvement par le conducteur',transit:'Départ vers le bureau d’arrivée',depot:'Réception au bureau d’arrivée',delivered:'Retrait par le destinataire'};
+const verifiedActionHint={transit:'Le conducteur confirme le départ.',depot:'Le bureau d’arrivée scanne le colis.',delivered:'Le bureau contrôle l’identité avant le retrait.'};
 const scanActions={stored:'Scanner pour le stockage',collected:'Scanner pour l’enlèvement',depot:'Scanner pour la réception au dépôt',delivered:'Scanner pour le retrait'};
 const scanStages={labelled:'stored',stored:'collected',transit:'depot',depot:'delivered'};
 const places={stored:'Zone de stockage',depot:'Nom du point de dépôt'};
@@ -206,7 +210,7 @@ function Stage({parcel,next,busy,advance,scannedId,startScan}) {
  if(scanActions[next]&&scannedId!==parcel.id)return <div className="flow cp-detail-stage-content">
   <p className="cp-detail-instruction">{tx("Scannez le QR de ce colis pour confirmer le passage.")}</p><button className="btn primary cp-detail-step-button" onClick={startScan} disabled={busy}><QrCode size={18} aria-hidden="true"/>{tx(scanActions[next])}</button></div>;
  return <fieldset className="flow cp-detail-stage-content" disabled={busy}>
-  <legend className="sr-only">{tx("Prochaine étape")}</legend>
+  <legend className="sr-only">{tx(verifiedActionHeading[next])}</legend>
   {places[next]&&<label className="field">{tx(places[next])}<input maxLength={80} placeholder={next==='stored'?tx('Ex. A-02'):undefined} value={location} onChange={e=>locate(e.target.value)}/></label>}
   {next==='received'&&<>
    <p className="hint">{tx("Les conditions générales du bon sont en projet. Ne pas utiliser pour des envois réels.")}</p>
@@ -248,6 +252,10 @@ function ParcelDetail({parcel,actor,scannerOnly,busy,deleteDraft,advance,scanned
  const events=parcel.events||[];
  const proof=events.at(-1)?.proof;
  const agency=actor.role==='agency', reference=parcel.data.ref, tracking=parcel.tracking_number;
+ const inspectionNeeded=agency&&parcel.status==='received'&&parcel.inspection?.required&&
+   !['accepted','object_removed'].includes(parcel.inspection?.outcome);
+ const inReserve=parcel.status==='stored'&&agency&&!held;
+ const heading=held?'Enlèvement bloqué':inspectionNeeded?'Vérification du contenu':inReserve?'Départ du samedi':verifiedActionHeading[next];
  const showTracking=tracking&&reference&&tracking!==reference;
  const canManageTransport=agency&&parcel.transport?.profile_id&&vehicleStage(parcel.status);
  const changeScanAccount=canManageTransport&&attachCarrier;
@@ -271,14 +279,14 @@ function ParcelDetail({parcel,actor,scannerOnly,busy,deleteDraft,advance,scanned
    </div>}
   </header>
   {scannerOnly&&<div className="cp-detail-section"><bdi>{parcel.data.sender?.city}</bdi> ↔ <bdi>{parcel.data.recipient?.city}</bdi><StorageSpot parcel={parcel}/></div>}
-  <section className="cp-detail-section cp-detail-next" aria-labelledby={id+'-next'}>
-   <h3 id={id+'-next'}>{tx("Prochaine étape")}</h3>
-   <WaitingForDeparture parcel={parcel} lang={lang}/>
+  {heading&&(held||authorized||inReserve||agency)&&<section className="cp-detail-section cp-detail-next" aria-labelledby={id+'-next'}>
+   <h3 id={id+'-next'}>{tx(heading)}</h3>
+   {inReserve&&<WaitingForDeparture parcel={parcel} lang={lang}/>}
    {held?<p role="status">{tx("Ce colis est mis de côté. L’enlèvement est bloqué.")}</p>:authorized?<ParcelInspection key={parcel.id+':inspection:'+parcel.status} parcel={parcel} onSaved={onInspectionChanged} disabled={busy}>
      <Stage key={parcel.id+':'+parcel.status+':'+(parcel.status_revision||0)} {...{parcel,next,busy,advance,scannedId,startScan}}/>
-    </ParcelInspection>:
-    <p className="cp-detail-instruction">{next?tx('L’étape suivante est réservée au rôle')+' '+tx(names[roleForStage(next)]).toLowerCase()+'.':tx("Parcours terminé.")}</p>}
-  </section>
+    </ParcelInspection>:inReserve||!verifiedActionHint[next]?null:
+    <p className="cp-detail-instruction">{tx(verifiedActionHint[next])}</p>}
+  </section>}
   {pickupRelease}
   <ParcelJourney parcel={parcel}/>
   {(agency||hasAdminActions)&&<div className="cp-detail-support">
@@ -291,7 +299,7 @@ function ParcelDetail({parcel,actor,scannerOnly,busy,deleteDraft,advance,scanned
      {deleteDraft&&<button type="button" className="btn danger" disabled={busy} onClick={()=>setConfirmDelete(true)}>{tx("Supprimer le brouillon")}</button>}
     </div>
     {adminOperations}
-    {!deleteDraft&&<small>{tx("Les colis déjà traités gardent leurs scans et leurs documents. Seul un brouillon inutilisé peut être effacé.")}</small>}
+    {!deleteDraft&&<small>{tx(parcel.status==='draft'&&parcel.management_revision>0?"Ce brouillon a un historique administratif et ne peut pas être effacé.":"Les colis déjà traités gardent leurs scans et leurs documents. Seul un brouillon inutilisé peut être effacé.")}</small>}
    </section>}
   </div>}
   {!scannerOnly&&<div className="cp-connected-grid cp-detail-contacts">{[['Expéditeur',parcel.data.sender],['Destinataire',parcel.data.recipient]].map(([label,address])=>
@@ -364,10 +372,10 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
  },[pickupExpiry]);
  const [options,setOptions]=useState(null),[print,setPrint]=useState(null),[receipt,setReceipt]=useState(null);
  const [batch,setBatch]=useState(null),[batchPrint,setBatchPrint]=useState(null),batchEpoch=useRef(0);
- const [listFilter,setListFilter]=useState({opened:false,query:'',order:'recent'});
+ const [listFilter,setListFilter]=useState({opened:false,query:'',order:'recent',statusFilter:''});
  useEffect(()=>()=>{batchEpoch.current++;},[]);
  const activeRows=rows.filter(row=>!row.operational_hold);
- const displayRows=visibleParcels(activeRows,listFilter.query,listFilter.order,language);
+ const displayRows=visibleParcels(activeRows,listFilter.query,listFilter.order,language,actor?.role==='agency'?listFilter.statusFilter:'');
  const selectedIds=new Set(batch??[]);
  const batchRows=batch?visibleParcels(activeRows.filter(p=>selectedIds.has(p.id)&&batchScope(p,actor)),'',listFilter.order,language):[];
  const displayedIds=new Set(displayRows.map(p=>p.id));
@@ -535,7 +543,7 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
  async function perform(task,{clearRows=false}={}) {
   setBusy(true);setError('');
   try{await task();}catch(e){
-   if(e?.status===401){setParcelVehicle(null);resetBatch();setPrint(null);setReceipt(null);setSession(null);setActor(null);setRows([]);setExtraParcel(null);setCursor(null);setOptions(null);closeScan();setLastScannedId(null);select(null);setScanProof(null);setAdmin(null);setColors({});setPanel(null);}
+   if(e?.status===401){setAssignment(null);setParcelVehicle(null);resetBatch();setPrint(null);setReceipt(null);setSession(null);setActor(null);setRows([]);setExtraParcel(null);setCursor(null);setOptions(null);closeScan();setLastScannedId(null);select(null);setScanProof(null);setAdmin(null);setColors({});setPanel(null);}
    else if(clearRows)setRows([]);setError(showError(e));
   }
   finally{setBusy(false);}
@@ -590,7 +598,7 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
    if(dispatch)setOptions(dispatch);
   }else if(panel&&!allowedPanel(panel,id,privileged))setPanel(null);
  }
- function openPanel(name){setEditParcel(null);setPickupExpiry(null);resetBatch();setAdminStart(null);setReturnParcel(null);setReturnTransportProfile(null);setTransportMode("");setTransportCarry(null);setAdminSite(null);setPanel(name);clearCreate();select(null);setLastScannedId(null);setScanProof(null);setError('');}
+ function openPanel(name){setAssignment(null);setEditParcel(null);setPickupExpiry(null);resetBatch();setAdminStart(null);setReturnParcel(null);setReturnTransportProfile(null);setTransportMode("");setTransportCarry(null);setAdminSite(null);setPanel(name);clearCreate();select(null);setLastScannedId(null);setScanProof(null);setError('');}
  function openSetup(view){openPanel(view==='transport'?'transport':'admin');setAdminStart(view);}
  function openTransportFromParcel(parcel,mode=''){
   openPanel('transport');setReturnParcel(parcel.id);
@@ -656,20 +664,50 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
   if(returnParcel){const id=returnParcel;openPanel(null);select(id);setExtraParcel(await cloudRPC('cp_get_parcel',{p_id:id}));return;}
   openPanel(null);
  }
- async function attachTransportAccount(parcel){
+ function closeAssignment(){if(!busy){setAssignment(null);setError('');}}
+ async function attachTransportAccount(id){
+  setNotice('');setAssignment({id,loading:true});
+  const fresh=await cloudRPC('cp_get_parcel',{p_id:id});
+  if(fresh?.id!==id||!fresh.data||fresh.source_site_id!==actor?.site_id){
+   setAssignment({id,blocked:'Ce colis n’est plus accessible depuis ce bureau.'});return;
+  }
+  if(!vehicleStage(fresh.status)||!fresh.transport?.profile_id){
+   setAssignment({id,blocked:'Ce colis ne permet plus de modifier le compte de scan.'});return;
+  }
+  applyVehicleParcel(fresh);
   const directory=await cloudRPC('cp_dispatch_options');
-  const p=directory.profiles?.find(p=>p.id===parcel.transport?.profile_id);
-  const c=directory.carriers?.find(c=>c.user_id===p?.carrier_user_id);
-  if(!c)throw Error('Aucun compte conducteur actif n’est lié à cette fiche. Ouvrez les fiches transporteurs pour l’associer.');
-  if(parcel.carrier_user_id===c.user_id){setNotice('Ce colis utilise déjà ce compte conducteur.');return;}
-  if(parcel.carrier_user_id){setAssignment({id:parcel.id,carrier:c});return;}
-  await saveTransportAccount(parcel.id,c.user_id);
+  if(!Array.isArray(directory?.profiles)||!Array.isArray(directory?.carriers))throw Error('Impossible de charger les comptes conducteurs. Réessayez.');
+  const profile=directory.profiles.find(p=>p.id===fresh.transport.profile_id);
+  const carrier=directory.carriers.find(c=>c.user_id&&c.user_id===profile?.carrier_user_id&&c.site_id===actor.site_id);
+  const current=directory.carriers.find(c=>c.user_id===fresh.carrier_user_id);
+  if(!profile){setAssignment({id,blocked:'La fiche transporteur liée au colis n’est plus disponible.'});return;}
+  if(!carrier){
+   setAssignment({id,fresh,current,manage:true,blocked:directory.carriers.length?
+    'Aucun compte conducteur actif n’est lié à cette fiche.':'Aucun compte conducteur actif dans ce bureau.'});return;
+  }
+  setAssignment({id,fresh,current,carrier,blocked:fresh.carrier_user_id===carrier.user_id?'Ce colis utilise déjà ce compte conducteur.':null});
  }
- async function saveTransportAccount(id,userId){
-  const result=await cloudRPC('cp_admin_assign_carrier',{p_parcel_id:id,p_carrier_user_id:userId});
-  if(result?.data)setExtraParcel(result);else setExtraParcel(await cloudRPC('cp_get_parcel',{p_id:id}));
-  setAssignment(null);
-  setNotice('Compte conducteur associé à ce colis.');
+ async function saveTransportAccount(choice){
+  if(!choice?.fresh||!choice.carrier||choice.blocked)return;
+  try{
+   const fresh=choice.fresh,carrier=choice.carrier;
+   const result=await cloudRPC('cp_admin_assign_carrier_checked',{p_parcel_id:fresh.id,p_carrier_user_id:carrier.user_id,
+    p_expected_carrier_id:fresh.carrier_user_id||null,p_expected_profile_id:fresh.transport.profile_id,p_expected_status:fresh.status});
+   if(result?.id!==fresh.id||!result.data||result.status!==fresh.status||
+      result.carrier_user_id!==carrier.user_id||result.transport?.profile_id!==fresh.transport.profile_id||
+      result.source_site_id!==fresh.source_site_id)throw Error('Association non confirmée. Revérifiez le compte avant de recommencer.');
+   applyVehicleParcel(result);setPickupExpiry(null);setScanProof(null);setAssignment(null);
+   setNotice('Compte conducteur associé à ce colis.');
+  }catch(e){
+   if(e?.status===401)throw e;
+   setAssignment({id:choice.id,fresh:choice.fresh,current:choice.current});
+   if(e?.code==='40001')throw Error('Ce colis a changé entre-temps. Revérifiez le compte de scan.');
+   if(e?.reason==='carrier_unavailable')throw Error('Ce compte n’est plus lié à cette fiche ou n’est plus actif. Revérifiez le compte.');
+   if(e?.reason==='assignment_unavailable')throw Error('Ce colis ne permet plus de modifier le compte de scan.');
+   if(e?.reason==='CP_CARRIER_MFA_REQUIRED')throw Error('La double vérification administrateur est requise pour associer un compte.');
+   if(e?.status===0)throw Error('Association non confirmée. Revérifiez le compte avant de recommencer.');
+   throw e;
+  }
  }
  async function loadMore(){
   if(!cursor)return;
@@ -865,7 +903,7 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
        throw Error(tx("Le bon de dépôt est indisponible."));
       setReceipt(result);setPrint(format);
      }):undefined}
-     deleteDraft={!parcel.deposit_receipt_id&&admin&&elevated&&actor.role==='agency'&&parcel.status==='draft'&&parcel.tracking_number&&!parcel.events?.length?()=>perform(async()=>{
+     deleteDraft={!parcel.management_revision&&!parcel.deposit_receipt_id&&admin&&elevated&&actor.role==='agency'&&parcel.status==='draft'&&parcel.tracking_number&&!parcel.events?.length?()=>perform(async()=>{
       setNotice('');
       let removed;
       try{removed=await cloudRPC('cp_delete_parcel_draft',{p_id:parcel.id,p_tracking_number:parcel.tracking_number});}
@@ -878,7 +916,7 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
       setRows(list=>list.filter(row=>row.id!==parcel.id));setExtraParcel(null);select(null);setScanProof(null);
       setNotice('Brouillon supprimé.');
      }):undefined}
-     attachCarrier={admin&&elevated?()=>perform(()=>attachTransportAccount(parcel)):undefined}
+     attachCarrier={admin&&elevated?()=>perform(()=>attachTransportAccount(parcel.id)):undefined}
      chooseVehicle={actor.role==='agency'?()=>perform(()=>chooseParcelVehicle(parcel.id)):undefined}
      manageTransport={actor.role==='agency'?()=>openTransportFromParcel(parcel):undefined}
      createTransport={admin&&elevated&&actor.role==='agency'&&vehicleStage(parcel.status)?()=>openTransportFromParcel(parcel,'profile'):undefined}
@@ -912,13 +950,14 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
      onToggle={()=>setListFilter(current=>({...current,opened:!current.opened}))}
      onQuery={query=>setListFilter(current=>({...current,query}))}
      onOrder={order=>setListFilter(current=>({...current,order}))}
+     onStatusFilter={actor.role==='agency'?statusFilter=>setListFilter(current=>({...current,statusFilter})):undefined}
      onStart={()=>setBatch([])} onCancel={resetBatch} onPreview={prepareBatch}/>}
     {displayRows.length?<ul className="records cp-parcel-list">{displayRows.map(p=><li key={p.id}>{batch?
      <BatchParcelRow parcel={p} label={labelOf(p)} checked={selectedIds.has(p.id)}
       disabled={busy||!batchScope(p,actor)||(!selectedIds.has(p.id)&&batchRows.length>=batchLimit)} onChange={()=>toggleBatch(p.id)}/>:
      <button className="record cp-parcel-row" disabled={busy} onClick={()=>{setExtraParcel(null);select(p.id);setLastScannedId(null);setScanProof(null);setError('')}}>
       <span className="cp-parcel-copy"><strong dir="auto">{p.data.recipient?.city||tx('Colis')}</strong><bdi className="cp-parcel-reference">{labelOf(p)}</bdi><StorageSpot parcel={p}/></span>
-      {statusLabel(p.status,tx)}<ChevronRight size={18} aria-hidden="true" className="cp-op-chevron"/></button>}</li>)}</ul>:
+      <ParcelStatusSummary parcel={p}/><ChevronRight size={18} aria-hidden="true" className="cp-op-chevron"/></button>}</li>)}</ul>:
      !busy&&!error&&(activeRows.length?<p role="status">{tx('Aucun colis affiché ne correspond à la recherche.')}</p>:
      <div className="cp-team-empty"><strong>{actor.role==='agency'?tx("Aucun envoi dans ce bureau"):tx("Aucun colis affecté")}</strong><p>{actor.role==='agency'?tx("Les envois apparaîtront ici au fur et à mesure."):tx("Actualisez la liste après un passage à l’étape précédente.")}</p></div>)}
     {cursor&&<button className="btn secondary" disabled={busy} onClick={()=>perform(loadMore)}>{tx("Charger les colis suivants")}</button>}
@@ -954,11 +993,10 @@ export function Connected({navigationRef,mobileDock,externalParcel,onExternalPar
      onClick={()=>perform(()=>chooseParcelVehicle(parcelVehicle.id))}>{tx("Revérifier les véhicules")}</button>}
    </div>
   </form></Dialog>}
-  {assignment&&<Dialog title={tx("Remplacer le compte de scan ?")} close={()=>setAssignment(null)}><div className="body flow">
-   <p>{tx("Le compte")+' '}<bdi dir="ltr">{assignment.carrier.operator_id}</bdi>{' '+tx("recevra ce colis dans sa liste. Le compte précédent n’y aura plus accès.")}</p>
-   <div className="row"><button type="button" className="btn secondary" disabled={busy} onClick={()=>setAssignment(null)}>{tx("Annuler")}</button>
-    <button type="button" className="btn primary" disabled={busy} onClick={()=>perform(()=>saveTransportAccount(assignment.id,assignment.carrier.user_id))}>{tx("Confirmer le remplacement")}</button></div>
-  </div></Dialog>}
+  {assignment&&<ParcelScanAccount {...{assignment,busy,error}} onClose={closeAssignment}
+   onConfirm={()=>perform(()=>saveTransportAccount(assignment))}
+   onCheck={()=>perform(()=>attachTransportAccount(assignment.id))}
+   onManage={()=>{if(!busy&&assignment.manage)openTransportFromParcel(assignment.fresh,'account');}}/>}
   {leave&&<Dialog title={tx("Quitter le nouveau colis ?")} close={()=>setLeave(null)}><div className="body flow">
    <p>{tx("Les informations saisies dans ce formulaire ne sont pas encore enregistrées.")}</p>
    <div className="row"><button type="button" className="btn primary" onClick={()=>setLeave(null)}>{tx("Continuer la saisie")}</button>

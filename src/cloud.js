@@ -4,12 +4,14 @@ const url='https://npduxphuhsalmkmlhebs.supabase.co';
 const publicKey='sb_publishable_Mm-hU9FxjTFjnX5C52C2SA_BVaWzvBx';
 export const cloudConfigured=Boolean(publicKey&&url);
 const allowed=new Set([
+ 'cp_parcel_management_status','cp_set_parcel_management_status',
  'cp_record_parcel_inspection','cp_correct_parcel_contact','cp_correct_parcel_dispatch','cp_parcel_status_correction','cp_correct_parcel_status',
 'cp_pickup_policy_v1','cp_configure_pickup_v1','cp_confirm_pickup_release_v1','cp_admin_rename_site','cp_pricing_my_rules','cp_pricing_admin_list','cp_pricing_admin_save','cp_refresh_parcel_vehicle','cp_set_parcel_vehicle_checked','cp_admin_transport_profile_lifecycle','cp_admin_site_retirement_preview','cp_admin_parcel_destination_options','cp_admin_reassign_parcel_destination','cp_admin_parcel_operations','cp_admin_update_parcel_operations','cp_admin_held_parcels','cp_create_deposit_receipt','cp_get_deposit_receipt','cp_declaration_sites','cp_weekly_declarations','cp_add_parcel_declaration','cp_my_actor','cp_activate_my_team','cp_activate_my_agency','cp_list_parcels','cp_dispatch_options','cp_create_parcel','cp_delete_parcel_draft','cp_advance_parcel','cp_city_colors','cp_set_city_color','cp_my_admin','cp_activate_my_admin','cp_activate_my_admin_invite','cp_admin_add_site','cp_admin_enable_dual_site','cp_admin_set_site_active','cp_admin_team','cp_admin_health','cp_admin_invite','cp_admin_invite_named','cp_admin_invite_owner_named','cp_admin_invite_owner_account','cp_admin_update_operator_named','cp_admin_revoke','cp_claim_invite','cp_search_contacts','cp_save_contact','cp_delete_contact','cp_office_profiles','cp_set_office_profile','cp_admin_update_operator','cp_admin_invite_owner','cp_admin_revoke_owner','cp_page_parcels','cp_get_parcel','cp_transport_directory','cp_save_transport_profile','cp_save_transport_vehicle','cp_link_transport_account','cp_create_profile_parcel','cp_admin_assign_carrier','cp_set_parcel_vehicle']);
 let current=null, pending=null, epoch=0;
 let loginFactors=null; // null only after the factor check has allowed the session
 const fail=(message,status,code)=>Object.assign(new Error(message),{status,code});
 for(const name of ['cp_my_parcel_permissions','cp_admin_parcel_contact_permission','cp_admin_set_parcel_contact_permission'])allowed.add(name);
+allowed.add('cp_admin_assign_carrier_checked');
 const messages={
  invalid_credentials:'Adresse ou mot de passe incorrect.',
  email_not_confirmed:'Confirmez votre adresse avant de vous connecter.',
@@ -34,6 +36,7 @@ async function request(path,data,{token,expectsBody=true,method='POST'}={}){
   const code=value?.error_code||value?.code;
   const officeReason=path==='/rest/v1/rpc/cp_admin_set_site_active'&&typeof value?.message==='string'&&
    /^CP_SITE_(?:HAS_OPEN_PARCELS|HAS_ACTIVE_ACCOUNTS|HAS_PENDING_INVITES|HAS_LINKED_TRANSPORT|NAME_CONFLICT|NOT_FOUND|RETRY)$/.test(value.message)?value.message:null;
+  const mfaCarrier=path==='/rest/v1/rpc/cp_admin_assign_carrier_checked'&&value?.message==='CP_CARRIER_MFA_REQUIRED'?'CP_CARRIER_MFA_REQUIRED':null;
   const reason=typeof value?.message==='string'&&/^(?:transport_invalid|profile_unavailable|vehicle_unavailable|vehicle_duplicate|carrier_unavailable|carrier_linked|vehicle_required|site_unavailable|assignment_unavailable)$/.test(value.message)?value.message:null;
   const parcelReason=typeof value?.message==='string'&&
    /^CP_PARCEL_(?:OPERATIONS_STALE|NOT_STORED|ON_HOLD)$/.test(value.message)?value.message:null;
@@ -41,7 +44,7 @@ async function request(path,data,{token,expectsBody=true,method='POST'}={}){
    /^CP_SITE_(?:INVALID_NAME|NAME_CONFLICT|NOT_FOUND|RENAME_CONFLICT)$/.test(value.message)?value.message:null;
   const flowReason=typeof value?.message==='string'&&/^CP_(?:INSPECTION_REQUIRED|WITHDRAWAL_QR_REQUIRED)$/.test(value.message)?value.message:null;
   const fleetReason=path==='/rest/v1/rpc/cp_admin_transport_profile_lifecycle'&&typeof value?.message==='string'&&/^CP_TRANSPORT_(?:STALE|LINKED|IN_USE)$/.test(value.message)?value.message:null;
-  throw Object.assign(fail((parcelReason==='CP_PARCEL_ON_HOLD'?'Ce colis est mis de côté. L’enlèvement est bloqué.':null)||(reason==='vehicle_required'?'Le bureau doit renseigner le véhicule avant l’enlèvement.':null)||messages[code]||(response.status===429?'Trop de tentatives. Réessayez dans quelques minutes.':response.status===401?'Reconnectez-vous à l’espace équipe.':'Le service équipe a refusé la demande.'),response.status,code),reason||officeReason||officeRenameReason||parcelReason||fleetReason||flowReason?{reason:reason||officeReason||officeRenameReason||parcelReason||fleetReason||flowReason}:{});
+  throw Object.assign(fail((parcelReason==='CP_PARCEL_ON_HOLD'?'Ce colis est mis de côté. L’enlèvement est bloqué.':null)||(reason==='vehicle_required'?'Le bureau doit renseigner le véhicule avant l’enlèvement.':null)||messages[code]||(response.status===429?'Trop de tentatives. Réessayez dans quelques minutes.':response.status===401?'Reconnectez-vous à l’espace équipe.':'Le service équipe a refusé la demande.'),response.status,code),reason||officeReason||officeRenameReason||parcelReason||fleetReason||mfaCarrier||flowReason?{reason:reason||officeReason||officeRenameReason||parcelReason||fleetReason||mfaCarrier||flowReason}:{});
  }
  if(expectsBody&&value===null&&path.startsWith('/auth/'))throw fail('La connexion n’a pas pu être confirmée.',502);
  return value;

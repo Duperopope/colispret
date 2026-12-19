@@ -1,8 +1,8 @@
 import {useId} from 'react';
 import {ListChecks,MapPin,Printer,Search} from 'lucide-react';
 import {useTeamText} from './TeamLanguage';
-import {normalize,statusLabel} from './common.jsx';
-import {stages} from './workflow.js';
+import {normalize} from './common.jsx';
+import {managementSteps,managementStatusOf,managementLabel,ParcelStatusSummary} from './ParcelManagementStatus.jsx';
 import './BatchPrint.css';
 
 export const batchLimit=30;
@@ -22,13 +22,13 @@ const matches=(p,input)=>{
  const compact=needle.replace(/[\s-]/g,'');
  return label.some(v=>v.includes(needle))||(compact&&label[2].replace(/-/g,'').includes(compact));
 };
-export function visibleParcels(rows,query,order,language){
- const visible=rows.filter(p=>matches(p,query));
+export function visibleParcels(rows,query,order,language,statusFilter=''){
+ const visible=rows.filter(p=>(!statusFilter||managementStatusOf(p)===statusFilter)&&matches(p,query));
  if(order==='recent')return visible;
  const collator=new Intl.Collator(language==='ary'?'ar-MA':'fr-FR',{sensitivity:'base',numeric:true});
  const city=p=>p.data?.recipient?.city?.trim()||'';
  const cityOrder=(a,b)=>{const first=city(a),second=city(b);return !first||!second?Number(!first)-Number(!second):collator.compare(first,second);};
- const position=p=>p.status==='draft'?-1:p.status==='returned'?stages.length+1:stages.includes(p.status)?stages.indexOf(p.status):stages.length;
+ const position=p=>{const i=managementSteps.indexOf(managementStatusOf(p));return i===-1?managementSteps.length:i;};
  if(order==='storage')return visible.sort((a,b)=>{
   const left=storageSpot(a),right=storageSpot(b);
   return (!left||!right?Number(!left)-Number(!right):collator.compare(left,right))||cityOrder(a,b);
@@ -36,7 +36,7 @@ export function visibleParcels(rows,query,order,language){
  return visible.sort(order==='status'?(a,b)=>position(a)-position(b)||cityOrder(a,b):cityOrder);
 }
 
-export function ParcelListTools({query,onQuery,order,onOrder,opened,onToggle,partial,canBatch,batch,busy,onStart,onCancel,onPreview,hiddenCount}){
+export function ParcelListTools({query,onQuery,order,onOrder,statusFilter,onStatusFilter,opened,onToggle,partial,canBatch,batch,busy,onStart,onCancel,onPreview,hiddenCount}){
  const tx=useTeamText(), id=useId();
  return <div className="cp-list-tools">
   <div className="row cp-list-quick">
@@ -51,6 +51,11 @@ export function ParcelListTools({query,onQuery,order,onOrder,opened,onToggle,par
     <option value="status">{tx('Étape du colis')}</option>
     <option value="storage">{tx('Zone de stockage')}</option>
    </select></label>
+   {onStatusFilter&&<label className="field">{tx('Filtrer par statut de gestion')}<select aria-label={tx('Filtrer par statut de gestion')}
+    disabled={busy} value={statusFilter} onChange={event=>onStatusFilter(event.target.value)}>
+    <option value="">{tx('Tous les statuts')}</option>
+    {managementSteps.map(stage=><option key={stage} value={stage}>{managementLabel(stage,tx)}</option>)}
+   </select></label>}
    {partial&&<p className="hint">{tx('La recherche ne couvre que les colis déjà chargés.')}</p>}
   </div>
   {batch&&<div className="cp-batch-bar">
@@ -72,6 +77,6 @@ export function BatchParcelRow({parcel,label,checked,disabled,onChange}){
   <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange}
    aria-label={tx('Sélectionner le colis')+' '+label+(ref&&ref!==label?' · '+ref:'')}/>
   <span className="cp-parcel-copy"><strong dir="auto">{parcel.data.recipient?.city||tx('Colis')}</strong><bdi className="cp-parcel-reference">{label}</bdi><StorageSpot parcel={parcel}/></span>
-  {statusLabel(parcel.status,tx)}
+  <ParcelStatusSummary parcel={parcel}/>
  </label>;
 }

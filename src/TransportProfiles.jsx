@@ -31,7 +31,7 @@ export function TransportProfiles({canEdit=false,originSiteId,onManageAccounts,o
  const [sites,setSites]=useState(null),[site,setSite]=useState(originSiteId||'');
  const [data,setData]=useState(null),[attempt,retry]=useState(0);
  const [selected,select]=useState(initialProfileId),[query,search]=useState('');
- const [mode,setMode]=useState(canEdit&&initialMode==='profile'?'profile':''),[vehicle,setVehicle]=useState(null),[account,setAccount]=useState('');
+ const [mode,setMode]=useState(canEdit&&['profile','account'].includes(initialMode)?initialMode:''),[vehicle,setVehicle]=useState(null),[account,setAccount]=useState('');
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
  const [lifecycle,setLifecycle]=useState(null),[lifecycleError,setLifecycleError]=useState('');
  const heading=useRef(null);
@@ -49,7 +49,15 @@ export function TransportProfiles({canEdit=false,originSiteId,onManageAccounts,o
    if(canEdit&&!site)return;
    const result=canEdit?await cloudRPC('cp_transport_directory',{p_site_id:site}):await cloudRPC('cp_dispatch_options');
    if(!Array.isArray(result?.profiles)||!Array.isArray(result?.carriers))throw new Error('Données indisponibles.');
-   if(live)setData(result);
+   if(live){
+    if(initialMode==='account'&&selected===initialProfileId){
+     const current=result.profiles.find(p=>p.id===selected);
+     const used=new Set([...result.profiles,...(result.archived_profiles||[])].filter(p=>p.id!==selected).map(p=>p.carrier_user_id));
+     if(!current||!result.carriers.some(c=>!used.has(c.user_id)))setMode('');
+     if(current?.carrier_user_id)setAccount(current.carrier_user_id);
+    }
+    setData(result);
+   }
   }
   load().catch(e=>{if(live)setError(e.status===401?e.message:'Impossible de charger les transporteurs. Vérifiez votre connexion ou vos droits.');});
   return()=>{live=false};

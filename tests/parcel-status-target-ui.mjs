@@ -18,6 +18,8 @@ try{
   let shown=pending;
   await p.route('https://*.supabase.co/**',route=>{
    const name=new URL(route.request().url()).pathname.split('/').pop();
+   if(name==='cp_parcel_management_status')return route.fulfill({json:{status:null,revision:0,verified_status:shown.status,
+    verified_revision:shown.status_revision||0,targets:[],history:[]}});
    if(name==='cp_parcel_status_correction'){
     assert.deepEqual(route.request().postDataJSON(),{p_parcel_id:id});
     return route.fulfill({json:{status:shown.status,revision:shown.status_revision??0,eligible:shown.status==='stored',blocked:shown.status==='stored'?null:'no_reversible_stage',
@@ -47,6 +49,7 @@ try{
   await openParcel.click();
   const detail=p.locator('.cp-parcel-detail'),modal=p.getByRole('dialog',{name:'Statut du colis'});
   await button('Corriger le statut : En stockage',detail).click();
+  await button('Annuler une étape',modal).click();
   const confirm=button('Confirmer la correction',modal);
   await confirm.waitFor();
   assert.equal(await confirm.isEnabled(),false);
@@ -68,6 +71,7 @@ try{
    await detail.or(openParcel).first().waitFor();
    if(await openParcel.isVisible())await openParcel.click();
    await button('Corriger le statut : Déposé au bureau',detail).click();
+   await button('Annuler une étape',modal).click();
    await modal.getByText('Historique des corrections de statut',{exact:true}).click();
    await modal.getByText('A-01',{exact:true}).waitFor();
   }

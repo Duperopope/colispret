@@ -66,7 +66,7 @@ try{
   await detail.getByRole('heading',{name:role==='carrier'?tracking:'RAB-2601',exact:true}).waitFor();
   if(language==='ary')await button('الدارجة المغربية').click();
   const t=(fr,ary)=>language==='ary'?ary:fr;
-  const identity=detail.locator('.cp-detail-identity'),next=detail.getByRole('region',{name:t('Prochaine étape','المرحلة الجاية'),exact:true});
+  const identity=detail.locator('.cp-detail-identity'),next=detail.locator('.cp-detail-next');
   await next.waitFor();
   if(role==='carrier')assert.equal(await identity.locator('h2 bdi').innerText(),tracking);
   else{assert.equal(await identity.locator('.cp-detail-tracking bdi').innerText(),tracking);

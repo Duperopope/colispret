@@ -1,7 +1,8 @@
 import {useEffect,useState} from 'react';
 import {Pencil,RotateCcw} from 'lucide-react';
-import {Dialog,statusLabel,statuses} from './common.jsx';
+import {Dialog,statuses} from './common.jsx';
 import {cloudRPC} from './cloud.js';
+import {managementStatusOf,managementLabel,ParcelManagementStatus,ParcelStatusSummary} from './ParcelManagementStatus.jsx';
 import {useTeamText} from './TeamLanguage.jsx';
 import './ParcelStatusCorrection.css';
 
@@ -27,12 +28,14 @@ export function ParcelStatusBadge({parcel,agency=false,admin=false,busy=false,on
  const tx=useTeamText();
  const [open,setOpen]=useState(false),[reload,recheck]=useState(0),[details,setDetails]=useState(null);
  const [saving,setSaving]=useState(false),[reason,setReason]=useState(''),[confirmed,setConfirmed]=useState(false);
+ const [mode,setMode]=useState('verified');
  const [target,setTarget]=useState('');
  const [error,setError]=useState(''),[notice,setNotice]=useState('');
- const current=parcel.status;
+ const current=parcel.status, displayed=managementStatusOf(parcel),manual=Boolean(parcel.management_status);
+ const manages=agency&&admin;
  const targets=eligibleTargets(details);
  useEffect(()=>{
-  if(!open)return;
+  if(!open||mode!=='verified')return;
   let alive=true;
   setDetails(null);setError('');setReason('');setConfirmed(false);setTarget('');
   rpc('cp_parcel_status_correction',{p_parcel_id:parcel.id}).then(result=>{
@@ -40,8 +43,8 @@ export function ParcelStatusBadge({parcel,agency=false,admin=false,busy=false,on
    if(alive){setDetails(result);setTarget(eligibleTargets(result)[0]||'');}
   }).catch(()=>{if(alive)setError(readFailed);});
   return()=>{alive=false};
- },[open,parcel.id,reload,rpc]);
- function openEditor(){setNotice('');setOpen(true);}
+ },[open,mode,parcel.id,reload,rpc]);
+ function openEditor(){setNotice('');setMode(manages?'management':'verified');setOpen(true);}
  async function save(e){
   e.preventDefault();
   if(!details?.eligible||!targets.includes(target)||saving||!confirmed||reason.trim().length<3)return;
@@ -59,13 +62,21 @@ export function ParcelStatusBadge({parcel,agency=false,admin=false,busy=false,on
  }
  return <>
   {agency&&(admin||reversible.has(current))?
-   <button type="button" className={'status cp-status-edit '+current} disabled={busy}
-    aria-label={tx('Corriger le statut')+' : '+tx(statuses[current])} onClick={openEditor}>
-    <span>{tx(statuses[current])}</span><Pencil size={14} aria-hidden="true"/>
-   </button>:statusLabel(current,tx)}
+   <button type="button" className={'status cp-status-edit '+(manual?'cp-status-manual':current)} disabled={busy}
+    aria-label={tx('Corriger le statut')+' : '+managementLabel(displayed,tx)} onClick={openEditor}>
+    <span>{managementLabel(displayed,tx)}{manual&&<small>{tx('Gestion')}</small>}</span><Pencil size={14} aria-hidden="true"/>
+   </button>:<ParcelStatusSummary parcel={parcel}/>}
+  {manual&&agency&&(admin||reversible.has(current))&&<p className="cp-status-notice">{tx('Suivi vérifié :')} <strong>{tx(statuses[current])}</strong></p>}
   {notice&&<p className="cp-status-notice" role="status">{tx(notice)}</p>}
   {open&&<Dialog title={tx('Statut du colis')} close={()=>{if(!saving)setOpen(false)}} className="cp-status-dialog">
    <div className="body flow">
+    {manages&&<div className="cp-status-modes" role="group" aria-label={tx('Mode de correction')}>
+     <button className="btn secondary" type="button" aria-pressed={mode==='management'} disabled={saving} onClick={()=>setMode('management')}>{tx('Statut de gestion')}</button>
+     <button className="btn secondary" type="button" aria-pressed={mode==='verified'} disabled={saving} onClick={()=>setMode('verified')}>{tx('Annuler une étape')}</button>
+    </div>}
+    {mode==='management'?<ParcelManagementStatus parcelId={parcel.id} rpc={rpc} onBusy={setSaving} onSaved={next=>{
+     onChanged?.(next);setOpen(false);setNotice('Statut de gestion enregistré. Aucun scan ni suivi client n’a été modifié.');
+    }}/>:<>
     {!details&&!error&&<p role="status">{tx('Communication avec le serveur…')}</p>}
     {error&&<div className="flow"><p role="alert">{tx(error)}</p>
      <button type="button" className="btn secondary" onClick={()=>recheck(n=>n+1)}>{tx('Revérifier le statut')}</button>
@@ -92,6 +103,7 @@ export function ParcelStatusBadge({parcel,agency=false,admin=false,busy=false,on
        {event.original_at&&<div>{tx('Étape d’origine :')} <bdi>{event.original_operator}</bdi> · <time dateTime={event.original_at}>{new Date(event.original_at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</time>{event.original_location&&<> · <bdi>{event.original_location}</bdi></>}</div>}
       </li>)}</ol>
      </details>}
+    </>}
     </>}
    </div>
   </Dialog>}

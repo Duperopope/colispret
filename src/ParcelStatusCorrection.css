@@ -3,3 +3,15 @@
 .cp-status-dialog .body{gap:.7rem}
 .cp-status-target{display:flex;align-items:center;gap:.55rem;background:#edf5ef;padding:.55rem .7rem;border-radius:.6rem}
 .cp-status-dialog li+li{margin-block-start:.45rem}
+.cp-status-summary{display:inline-grid;gap:.22rem;justify-items:end;text-align:end;min-width:0}
+.cp-status-summary>small{font-size:.72rem;color:#425650}
+#root .cp-status-manual{background:#f4edf9;color:#513469;border:1px solid #c5afd5}
+.cp-status-manual small{display:block;font-size:.7rem;line-height:1.15;font-weight:600;margin-block-start:.12rem}
+.cp-status-modes,.cp-status-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.cp-status-modes .btn{padding-inline:.4rem}
+.cp-status-modes .btn[aria-pressed=true]{background:#e8f4ec;border-color:#50946e}
+.cp-status-compare>div{background:#f1f5f2;padding:.55rem;border-radius:.55rem}
+.cp-status-compare dt{font-size:.8rem;color:#40534a}
+.cp-status-compare dd{font-weight:700}
+.tg-team .cp-parcel-row .cp-status-summary{flex:0 1 43%;max-inline-size:43%}
+.tg-team .cp-parcel-row .cp-status-summary .status{max-width:100%;margin-inline-start:0}

@@ -21,6 +21,8 @@ try{
   const jwt='fixture.'+Buffer.from(JSON.stringify({aal:admin?'aal2':'aal1'})).toString('base64url')+'.fixture';
   await p.route('https://*.supabase.co/**',route=>{
    const name=new URL(route.request().url()).pathname.split('/').pop();
+   if(name==='cp_parcel_management_status')return route.fulfill({json:{status:null,revision:0,verified_status:current.status,
+    verified_revision:current.status_revision||0,targets:[],history:[]}});
    if(name==='cp_parcel_status_correction')return route.fulfill({json:{status:current.status,revision:current.status_revision||0,eligible:true,target:'labelled',history}});
    if(name==='cp_correct_parcel_status'){
     const a=route.request().postDataJSON();changes++;
@@ -49,6 +51,7 @@ try{
   const badge=button('Corriger le statut : En stockage');
   await badge.click();
   const dialog=p.getByRole('dialog',{name:'Statut du colis'});
+  if(admin)await button('Annuler une étape',dialog).click();
   const confirm=button('Confirmer la correction',dialog);
   await dialog.getByLabel('Motif de la correction').fill('Scan prématuré');
   assert.equal(await confirm.isEnabled(),false);
@@ -65,6 +68,7 @@ try{
    await button('Confirmer le stockage').click();
    await badge.waitFor();
    await badge.click();
+   if(admin)await button('Annuler une étape',dialog).click();
    await dialog.getByText('Historique des corrections de statut',{exact:true}).click();
    await dialog.getByText('Scan prématuré',{exact:true}).waitFor();
    await dialog.getByText(/A-01/).waitFor();

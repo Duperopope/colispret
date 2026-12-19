@@ -5,8 +5,9 @@ assert(['localhost','127.0.0.1'].includes(new URL(url).hostname));
 const browser=await chromium.launch();
 const origin='15000000-0000-4000-8000-000000000001',depot='15000000-0000-4000-8000-000000000002',driver='15000000-0000-4000-8000-000000000003',profile='15000000-0000-4000-8000-000000000004',vehicle='15000000-0000-4000-8000-000000000005',id='15000000-0000-4000-8000-000000000006';
 const session={access_token:'fixture.'+Buffer.from(JSON.stringify({aal:'aal2'})).toString('base64url')+'.fixture',refresh_token:'fixture',user:{id:'fixture'}};
-let sites=[{id:origin,kind:'agency',name:'Saint-Étienne',active:true}],profiles=[],row=null,invited=false,deletions=0;
-const p=await browser.newPage({viewport:{width:360,height:720},isMobile:true,hasTouch:true});
+let sites=[{id:origin,kind:'agency',name:'Saint-Étienne',active:true}],profiles=[],row=null,invited=false,deletions=0,assignments=0,uncertain=true;
+const width=Number(process.env.CP_ASSIGN_TEST_WIDTH)||360;
+const p=await browser.newPage({viewport:{width,height:720},isMobile:width<600,hasTouch:width<600});
 const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(7500);
 try{
  await p.route('https://*.supabase.co/**',async route=>{
@@ -14,6 +15,7 @@ try{
   let json;
   switch(name){
    case 'token':json=session;break;
+   case 'user':json={...session.user,factors:[]};break;
    case 'cp_my_actor':json={role:'agency',operator_id:'TG-9901',site_id:origin};break;
    case 'cp_my_admin':json={role:'dev_admin'};break;
    case 'cp_admin_health':json={schema_version:'fixture'};break;
@@ -22,7 +24,7 @@ try{
    case 'cp_my_parcel_permissions':return route.fulfill({json:{correct_contacts:false}});
    case 'cp_page_parcels':json={parcels:row?[row]:[],next_cursor:null};break;
    case 'cp_get_parcel':json=row;break;
-   case 'cp_dispatch_options':json={depots:sites.filter(s=>['depot','both'].includes(s.kind)),carriers:profiles[0]?.carrier_user_id?[{user_id:driver,operator_id:'TR-0007'}]:[],profiles};break;
+   case 'cp_dispatch_options':json={depots:sites.filter(s=>['depot','both'].includes(s.kind)),carriers:profiles[0]?.carrier_user_id?[{user_id:driver,operator_id:'TR-0007',site_id:origin}]:[],profiles};break;
    case 'cp_transport_directory':assert.equal(args.p_site_id,origin);json={carriers:[],profiles};break;
    case 'cp_admin_add_site':
     assert.deepEqual(args,{p_name:'Rabat Agdal',p_kind:'depot'});
@@ -40,7 +42,7 @@ try{
    case 'cp_create_profile_parcel':
     assert.equal(args.p_profile_id,profile);assert.equal(args.p_vehicle_id,null);assert.equal(args.p_depot_site_id,depot);
     assert.deepEqual([args.p_data.sender.firstName,args.p_data.sender.lastName,args.p_data.sender.name],['Mina','El Exemple','Mina El Exemple']);
-    json=row={id,status:'draft',created_at:'2026-01-01T10:00:00Z',tracking_number:'TG-1234-5678-90AB-CDEF-1234',carrier_user_id:null,
+    json=row={id,status:'draft',source_site_id:origin,created_at:'2026-01-01T10:00:00Z',tracking_number:'TG-1234-5678-90AB-CDEF-1234',carrier_user_id:null,
      transport:{profile_id:profile,first_name:'Nabil',last_name:'El Exemple',vehicle_identifier:null},data:args.p_data,events:[]};break;
    case 'cp_delete_parcel_draft':
     assert.deepEqual(args,{p_id:id,p_tracking_number:row.tracking_number});
@@ -49,8 +51,11 @@ try{
     row=null;json=true;break;
    case 'cp_set_parcel_vehicle_checked':
     assert.deepEqual(args,{p_parcel_id:id,p_vehicle_id:vehicle,p_expected_vehicle_id:null,p_expected_status:'draft',p_expected_profile_id:profile});json=row={...row,transport:{...row.transport,vehicle_id:vehicle,vehicle_identifier:'PARC-07'}};break;
-   case 'cp_admin_assign_carrier':
-    assert.deepEqual(args,{p_parcel_id:id,p_carrier_user_id:driver});json=row={...row,carrier_user_id:driver};break;
+   case 'cp_admin_assign_carrier_checked':
+    assert.deepEqual(args,{p_parcel_id:id,p_carrier_user_id:driver,p_expected_carrier_id:null,p_expected_profile_id:profile,p_expected_status:'draft'});
+    assignments++;
+    if(uncertain){uncertain=false;json=row;break;}
+    json=row={...row,carrier_user_id:driver};break;
    default:throw Error('RPC inattendue: '+name);
   }
   await route.fulfill({json});
@@ -102,9 +107,25 @@ try{
  await p.getByRole('dialog',{name:'Véhicule du colis'}).locator('select').selectOption(vehicle);
  await button('Enregistrer le véhicule').click();
  await p.getByText('PARC-07',{exact:true}).waitFor();
+ // No real account exists yet: present a focused fallback, not a silent write.
+ await button('Associer le compte pour le scan').click();
+ const account=p.getByRole('dialog',{name:'Compte de scan du colis'});
+ await account.getByText('Aucun compte conducteur actif dans ce bureau.',{exact:true}).waitFor();
+ await account.getByRole('button',{name:'Ouvrir la fiche transporteur'}).click();
+ await button('Gérer les comptes conducteurs').waitFor();
+ await button('Retour au colis').click();
  // Simulate a later administrative link to a genuinely activated operator.
  profiles[0].carrier_user_id=driver;
  await button('Associer le compte pour le scan').click();
+ await account.getByText('TR-0007',{exact:true}).waitFor();
+ assert.equal(assignments,0);
+ await account.getByRole('button',{name:'Confirmer l’association'}).click();
+ await account.getByRole('alert').getByText('Association non confirmée.',{exact:false}).waitFor();
+ assert.equal(row.carrier_user_id,null);
+ await account.getByRole('button',{name:'Revérifier le compte'}).click();
+ await account.getByRole('button',{name:'Confirmer l’association'}).click();
+ await p.getByText('Compte conducteur associé',{exact:true}).waitFor();
+ await p.reload();
  await p.getByText('Compte conducteur associé',{exact:true}).waitFor();
  assert.equal(row.carrier_user_id,driver);
  assert(!(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)));
