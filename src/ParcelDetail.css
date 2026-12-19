@@ -69,3 +69,34 @@
 .cp-vehicle-refresh>small{flex-basis:100%}
 .cp-vehicle-refresh{background:#e8f4ec;border:1px solid #d5e7db}
 #root .cp-detail-transport .cp-vehicle-create{justify-self:start}
+.cp-edit-actions{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}
+.cp-edit-form fieldset{display:grid;min-inline-size:0;gap:.8rem;margin:0;padding:0;border:0}
+.cp-edit-grid{display:grid;gap:.65rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}
+.cp-edit-form>.cp-edit-actions{justify-content:flex-end}
+.cp-edit-form select{min-height:44px}
+.cp-edit-form small{color:#435e57}
+.cp-parcel-detail .cp-admin-parcel-ops{border:0;border-top:1px solid #e4d7ba;border-radius:0;padding:.6rem 0 0;background:transparent}
+.cp-parcel-detail .cp-detail-admin .cp-admin-parcel-ops-toggle{border-color:transparent;background:transparent}
+.cp-parcel-detail .cp-detail-admin>:is(small,.cp-admin-parcel-ops)>p{margin:0}
+@media(max-width:600px){
+ .cp-edit-form>.cp-edit-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+ .cp-edit-actions .btn{min-height:44px;white-space:normal;padding-inline:.48rem}
+}
+/* One surface for the two operator tools, rather than stacked cards inside cards. */
+.cp-detail-support{gap:0;align-items:stretch;border:1px solid #d5e0dc;border-radius:.85rem;background:#fff;overflow:clip}
+.cp-detail-support>.cp-detail-section{border:0;border-radius:0;background:transparent;padding:clamp(.85rem,2.1vw,1.3rem)}
+.cp-detail-support:has(.cp-detail-documents):has(.cp-detail-admin){grid-template-columns:1fr}
+.cp-detail-support:has(.cp-detail-documents)>.cp-detail-admin{border-block-start:1px solid #e4e9e5;background:#fbfaf6}
+.cp-detail-contacts{padding:.68rem .75rem;gap:.45rem .8rem;border:1px solid #d5e0dc;border-radius:.85rem;background:#fff}
+.cp-detail-contacts .cp-detail-address{border:0;border-radius:0;background:transparent;padding:.28rem .14rem}
+.cp-detail-contacts>.cp-edit-actions{grid-column:1/-1;border-block-start:1px solid #e4e9e5;padding-block-start:.38rem}
+@media(min-width:925px) and (hover:hover){
+ .cp-detail-support:has(.cp-detail-documents):has(.cp-detail-admin){grid-template-columns:minmax(0,1.08fr) minmax(0,1fr)}
+ .cp-detail-support:has(.cp-detail-documents)>.cp-detail-admin{border-block-start:0;border-inline-start:1px solid #e4e9e5}
+}
+@media(max-width:600px){
+ .cp-detail-contacts{grid-template-columns:minmax(0,1fr)}
+ .cp-detail-contacts .cp-detail-address+.cp-detail-address{border-block-start:1px solid #e4e9e5;padding-block-start:.55rem}
+ .cp-detail-contacts>.cp-edit-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+ .cp-detail-contacts>.cp-edit-actions .btn{justify-content:flex-start}
+}

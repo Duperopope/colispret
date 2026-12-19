@@ -1,6 +1,10 @@
 import {chromium} from 'playwright';
 import {createServer} from 'vite';
 import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
 const site='f9204ef7-d422-44e1-a23b-dfa229f37fce',id='c26e18ea-935a-4a36-8396-d183caa102fd',other='c26e18ea-935a-4a36-8396-d183caa102fe';
 const groupId='abfe6980-aaaa-4b79-bc89-87e1e3bd7ded';
 const server=await createServer({server:{host:'127.0.0.1',port:0}});
@@ -10,7 +14,7 @@ try{
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
  const page=await browser.newPage({viewport:{width:375,height:820}});
  page.setDefaultTimeout(7500);
- let parcels=[],group=null,attempts=[];
+ let parcels=[],group=null,attempts=[],badGroup=false;
  const errors=[];
  page.on('pageerror',err=>errors.push(err.message));
  await page.route('https://*.supabase.co/**',async route=>{
@@ -38,7 +42,7 @@ try{
     assert.equal(args.p_request_id,attempts[0].p_request_id);
     return reply(group);
    }
-   case 'cp_get_deposit_receipt':return reply(parcels.some(p=>p.id===args.p_parcel_id)?group:null);
+   case 'cp_get_deposit_receipt':return reply(parcels.some(p=>p.id===args.p_parcel_id)?badGroup?{...group,parcels:[group.parcels[0],group.parcels[0]]}:group:null);
    default:errors.push(name);return route.abort();
   }
  });
@@ -73,6 +77,43 @@ try{
  await btn('Retour').click();
  await btn('Tous les colis').click();
  await page.getByRole('button',{name:/Boîte B/}).click();
+ await btn('Étiquette QR').click();
+ await page.locator('.cp-thermal').waitFor();
+ assert.equal(await page.locator('.cp-thermal').count(),1,'Étiquette individuelle même dans un bon groupé');
+ assert.match(await page.locator('.cp-thermal').innerText(),/TG-BBBB/);
+ assert.equal(await page.locator('#cp-print-format option[value=dossier]').count(),0,'Le dossier groupé ne se compose pas depuis une seule étiquette');
+ await btn('Retour').click();
+ badGroup=true;await btn('Tout imprimer').click();
+ await page.getByRole('alert').getByText(/Le bon de dépôt est indisponible/).waitFor();
+ assert.equal(await page.locator('.cp-preview-toolbar').count(),0,'Un groupe incomplet ou incohérent ne s’imprime pas');
+ badGroup=false;await btn('Tout imprimer').click();
+ await page.locator('.cp-receipt + .cp-a4 + .cp-slip + .cp-slip + .cp-manifest').waitFor();
+ assert.equal(await page.locator('.cp-sheet').count(),5);
+ assert.equal(await page.locator('.cp-a4 img.cp-qr').count(),2);
+ const allCodes=await page.locator('.cp-a4 img.cp-qr').evaluateAll(nodes=>nodes.map(node=>node.src));
+ assert.equal(new Set(allCodes).size,2,'Un QR unique par colis');
+ assert.equal(await page.locator('.cp-receipt').count(),1);
+ assert.equal(await page.locator('.cp-thermal').count(),0,'Ne pas mélanger le papier A4 et thermique');
+ const printed=await mkdtemp(join(tmpdir(),'colispret-dossier-'));
+ try{
+  const path=join(printed,'dossier.pdf');
+  await page.pdf({path,preferCSSPageSize:true,printBackground:true});
+  const info=execFileSync('pdfinfo',['-f','1','-l','5',path],{encoding:'utf8'});
+  assert.match(info,/Pages:\s+5\b/);
+  const sizes=[...info.matchAll(/Page\s+\d+ size:\s+([\d.]+) x ([\d.]+) pts/g)];
+  assert.equal(sizes.length,5,'Cinq pages physiques, aucun saut blanc');
+  for(const size of sizes){
+   assert(Math.abs(Number(size[1])*25.4/72-210)<.2,'Largeur A4 réelle');
+   assert(Math.abs(Number(size[2])*25.4/72-297)<.2,'Hauteur A4 réelle');
+  }
+  const contents=execFileSync('pdftotext',['-layout',path,'-'],{encoding:'utf8'});
+  for(const heading of [/Bon de dépôt groupé/,/ÉTIQUETTE COLIS/i,/Bon de livraison/,/Liste de remise/])assert.match(contents,heading);
+ }finally{await rm(printed,{recursive:true,force:true});}
+ await btn('Retour').click();
+ await btn('Liste de remise groupée').click();
+ await page.locator('.cp-manifest').waitFor();
+ assert.equal(await page.locator('.cp-sheet').count(),1);
+ await btn('Retour').click();
  await btn('Bon de dépôt groupé').click();
  await page.locator('.cp-preview-pages').waitFor();
  assert.match(await page.locator('.cp-preview-pages').innerText(),/Boîte A/);

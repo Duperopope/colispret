@@ -32,7 +32,7 @@ try{
    const data={token:{access_token:'fixture',refresh_token:'fixture',expires_in:3600,user:{id:user}},user:{id:user,factors:[]},
     cp_my_actor:{user_id:user,role,site_id:changedOffice?foreignSite:mySite,operator_id:'TG-9901'},cp_my_admin:null,cp_activate_my_admin:false,cp_activate_my_admin_invite:false,
     cp_city_colors:{rabat:'#dd3c75',fes:'#295f8b'},
-    cp_page_parcels:args?.p_before_id?{parcels:[rows[2]],next_cursor:null}:
+    cp_my_parcel_permissions:{correct_contacts:false},cp_page_parcels:args?.p_before_id?{parcels:[rows[2]],next_cursor:null}:
      {parcels:[rows[0],rows[1],other],next_cursor:{id:rows[1].id,created_at:rows[1].created_at}}};
    assert(Object.hasOwn(data,name),'Aucune écriture ni autre RPC : '+name);
    return route.fulfill({json:data[name]});

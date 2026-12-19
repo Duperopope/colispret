@@ -56,3 +56,10 @@
 .cp-office-blockers{display:grid;gap:.45rem;padding:.75rem;border-radius:.75rem;background:#fff2e4;color:#603a14;overflow-wrap:anywhere}
 .cp-office-blockers ul{padding-inline-start:1.25rem}
 .cp-office-blockers button{justify-self:start}
+[data-team-admin] .cp-person-permissions[role=group]{
+ display:grid;justify-items:start;gap:.45rem;min-width:0;padding:.65rem .75rem;border-radius:.65rem;
+ background:#f4f8f3;border:1px solid #d5e0dc;
+}
+[data-team-admin] .cp-person-permissions[role=group] label{
+ display:flex;align-items:center;gap:.5rem;min-height:44px;
+}

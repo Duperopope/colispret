@@ -1,0 +1,5 @@
+#root .cp-detail-identity>.cp-status-edit{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-height:44px;padding:.3rem .55rem;overflow-wrap:anywhere;border:1px solid currentColor}
+.cp-status-notice{grid-column:1/-1;color:#205740;font-size:.88rem}
+.cp-status-dialog .body{gap:.7rem}
+.cp-status-target{display:flex;align-items:center;gap:.55rem;background:#edf5ef;padding:.55rem .7rem;border-radius:.6rem}
+.cp-status-dialog li+li{margin-block-start:.45rem}

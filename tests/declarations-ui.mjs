@@ -19,6 +19,7 @@ try{
    case 'user':return route.fulfill({json:{id,factors:[]}});
    case 'token':return route.fulfill({json:{access_token:'test',refresh_token:'test',expires_in:3600,user:{id}}});
    case 'cp_my_actor':return route.fulfill({json:{user_id:id,site_id:site,role:'agency',operator_id:'TG-0001'}});
+   case 'cp_my_parcel_permissions':return route.fulfill({json:{correct_contacts:false}});
    case 'cp_page_parcels':return route.fulfill({json:{parcels:[parcel],next_cursor:null}});
    case 'cp_get_parcel':return route.fulfill({json:parcel});
    case 'cp_city_colors':return route.fulfill({json:{}});

@@ -11,3 +11,17 @@ export async function prepareCounterPrint(options){
  deposit.append(...labels.children);
  return deposit;
 }
+
+/** A parcel or an entire grouped deposit in a single A4 print job.
+ * Thermal paper is deliberately excluded. All pages are detached until they
+ * are ready, so failures cannot yield partly assembled paperwork. */
+export async function prepareParcelDocuments(options){
+ const [pack,slips,manifest]=await Promise.all([
+  prepareCounterPrint(options),
+  preparePrint({...options,format:'slip',offset:0}),
+  options.depositReceipt?preparePrint({...options,format:'manifest',offset:0}):null
+ ]);
+ pack.append(...slips.children,...(manifest?manifest.children:[]));
+ pack.dataset.format='dossier';
+ return pack;
+}

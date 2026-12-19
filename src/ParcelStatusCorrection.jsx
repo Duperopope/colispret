@@ -1,0 +1,87 @@
+import {useEffect,useState} from 'react';
+import {Pencil,RotateCcw} from 'lucide-react';
+import {Dialog,statusLabel,statuses} from './common.jsx';
+import {cloudRPC} from './cloud.js';
+import {useTeamText} from './TeamLanguage.jsx';
+import './ParcelStatusCorrection.css';
+
+const reversible=new Set(['labelled','stored']);
+const blockedMessage={
+ stage_locked:'Après l’enlèvement, les étapes de remise ne peuvent pas être annulées ici.',
+ no_reversible_stage:'Aucune étape réversible n’a encore été enregistrée.',
+ hold_active:'Ce colis est mis de côté. Remettez-le dans le circuit avant de corriger son statut.',
+ event_missing:'Aucune étape vérifiable ne peut être annulée.',
+ not_own_recent:'Seul un administrateur peut corriger cette étape. Un agent peut annuler sa propre action pendant cinq minutes.'
+};
+const readFailed='Impossible de vérifier le statut. Réessayez.';
+const conflict='Le colis a changé entre-temps. Vérifiez le statut avant de réessayer.';
+const writeFailed='Correction non confirmée. Revérifiez le statut avant de réessayer.';
+const valid=data=>Object.hasOwn(statuses,data?.status??'')&&Number.isInteger(data.revision)&&data.revision>=0
+ &&typeof data.eligible==='boolean'&&Array.isArray(data.history)&&(!data.eligible||Object.hasOwn(statuses,data.target??''));
+
+export function ParcelStatusBadge({parcel,agency=false,admin=false,busy=false,onChanged,rpc=cloudRPC}){
+ const tx=useTeamText();
+ const [open,setOpen]=useState(false),[reload,recheck]=useState(0),[details,setDetails]=useState(null);
+ const [saving,setSaving]=useState(false),[reason,setReason]=useState(''),[confirmed,setConfirmed]=useState(false);
+ const [error,setError]=useState(''),[notice,setNotice]=useState('');
+ const current=parcel.status;
+ useEffect(()=>{
+  if(!open)return;
+  let alive=true;
+  setDetails(null);setError('');setReason('');setConfirmed(false);
+  rpc('cp_parcel_status_correction',{p_parcel_id:parcel.id}).then(result=>{
+   if(!valid(result))throw Error();
+   if(alive)setDetails(result);
+  }).catch(()=>{if(alive)setError(readFailed);});
+  return()=>{alive=false};
+ },[open,parcel.id,reload,rpc]);
+ function openEditor(){setNotice('');setOpen(true);}
+ async function save(e){
+  e.preventDefault();
+  if(!details?.eligible||saving||!confirmed||reason.trim().length<3)return;
+  setSaving(true);setError('');
+  try{
+   const next=await rpc('cp_correct_parcel_status',{p_parcel_id:parcel.id,p_expected_status:details.status,
+    p_expected_revision:details.revision,p_reason:reason.trim(),p_confirmed_in_office:true});
+   if(next?.id!==parcel.id||next.status!==details.target||next.status_revision!==details.revision+1)throw Error();
+   onChanged?.(next);
+   setOpen(false);setNotice('Statut corrigé. Les scans précédents restent dans l’historique.');
+  }catch(e){setDetails(null);setConfirmed(false);setError(e.code==='40001'?conflict:writeFailed);}
+  finally{setSaving(false);}
+ }
+ return <>
+  {agency&&(admin||reversible.has(current))?
+   <button type="button" className={'status cp-status-edit '+current} disabled={busy}
+    aria-label={tx('Corriger le statut')+' : '+tx(statuses[current])} onClick={openEditor}>
+    <span>{tx(statuses[current])}</span><Pencil size={14} aria-hidden="true"/>
+   </button>:statusLabel(current,tx)}
+  {notice&&<p className="cp-status-notice" role="status">{tx(notice)}</p>}
+  {open&&<Dialog title={tx('Statut du colis')} close={()=>{if(!saving)setOpen(false)}} className="cp-status-dialog">
+   <div className="body flow">
+    {!details&&!error&&<p role="status">{tx('Communication avec le serveur…')}</p>}
+    {error&&<div className="flow"><p role="alert">{tx(error)}</p>
+     <button type="button" className="btn secondary" onClick={()=>recheck(n=>n+1)}>{tx('Revérifier le statut')}</button>
+    </div>}
+    {details&&<>
+     <p>{tx('Statut actuel :')} <strong>{tx(statuses[details.status])}</strong></p>
+     {!details.eligible&&<p>{tx(blockedMessage[details.blocked]||'Aucune étape vérifiable ne peut être annulée.')}</p>}
+     {details.eligible&&<form className="flow" onSubmit={save}>
+      <p className="cp-status-target"><RotateCcw size={17} aria-hidden="true"/><span>{tx('Revenir à :')} <strong>{tx(statuses[details.target])}</strong></span></p>
+      <label className="field">{tx('Motif de la correction')}<input maxLength={120} minLength={3} required value={reason} disabled={saving} onChange={e=>setReason(e.target.value)}/></label>
+      <label className="check"><input type="checkbox" checked={confirmed} required disabled={saving} onChange={e=>setConfirmed(e.target.checked)}/>{tx('Je confirme que le colis est toujours au bureau.')}</label>
+      <button className="btn primary" disabled={saving||!confirmed||reason.trim().length<3}>{tx(saving?'Enregistrement…':'Confirmer la correction')}</button>
+     </form>}
+     {details.history.length>0&&<details>
+      <summary>{tx('Historique des corrections de statut')}</summary>
+      <ol>{details.history.map(event=><li key={event.revision}>
+       <strong>{tx(event.stage===3?'Stockage annulé':'Étiquetage annulé')}</strong>
+       <div><bdi>{event.operator_id}</bdi> · <time dateTime={event.at}>{new Date(event.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</time></div>
+       <bdi>{event.reason}</bdi>
+       {event.original_at&&<div>{tx('Étape d’origine :')} <bdi>{event.original_operator}</bdi> · <time dateTime={event.original_at}>{new Date(event.original_at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</time>{event.original_location&&<> · <bdi>{event.original_location}</bdi></>}</div>}
+      </li>)}</ol>
+     </details>}
+    </>}
+   </div>
+  </Dialog>}
+ </>;
+}

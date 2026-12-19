@@ -44,7 +44,7 @@ try{
    }
    const data={token:{access_token:token,refresh_token:'fixture',expires_in:3600,user:{id:user}},user:{id:user,factors:[]},
     cp_my_actor:{user_id:user,role,site_id:mySite,operator_id:'TG-9901'},cp_my_admin:owner?{role:'dev_admin'}:null,cp_activate_my_admin:false,cp_activate_my_admin_invite:false,
-    cp_city_colors:{rabat:'#dd3c75'},cp_page_parcels:{parcels:[shown],next_cursor:null},cp_get_parcel:shown};
+    cp_my_parcel_permissions:{correct_contacts:false},cp_city_colors:{rabat:'#dd3c75'},cp_page_parcels:{parcels:[shown],next_cursor:null},cp_get_parcel:shown};
    assert(Object.hasOwn(data,name),'Aucune écriture ni RPC non prévue : '+name);
    return route.fulfill({json:data[name]});
   });
@@ -80,7 +80,9 @@ try{
   const admin=detail.getByRole('region',{name:t('Administration du colis','تسيير الكولي'),exact:true});
   if(role==='agency'){
    assert.equal(await docs.count(),1);
-   assert.equal(await docs.getByRole('button').count(),2);
+   assert.equal(await docs.getByRole('button').count(),4);
+   await button(t('Tout imprimer','طبع كولشي'),docs).waitFor();
+   await button(t('Bon de livraison','وصل التسليم'),docs).waitFor();
    if(heldFlow){
     await button('Administration',detail).click();
     await button('Changer le bureau d’arrivée',admin).click();
@@ -124,7 +126,7 @@ try{
    assert.equal(await next.getByRole('button').first().isEnabled(),false,'La réception exige toujours la vérification');
    if(owner){
     assert.equal(await admin.count(),1);
-    assert.equal(await admin.getByRole('button').count(),3);
+    assert.equal(await admin.getByRole('button').count(),4);
    }else assert.equal(await admin.count(),0,'Les droits d’admin ne sont pas donnés aux agents');
    if(process.env.TEAM_DIR&&owner){
     const scroller=p.locator('#contenu');
@@ -139,6 +141,18 @@ try{
     if(process.env.TEAM_DIR)await p.screenshot({path:process.env.TEAM_DIR+'/parcel-admin-'+language+'-'+width+'.png',scale:'css'});
    }
    if(language==='fr'){
+    await button('Tout imprimer',docs).click();
+    await p.locator('.cp-receipt + .cp-a4 + .cp-slip').waitFor();
+    assert.equal(await p.locator('.cp-sheet').count(),3,'Dossier A4 : une page par type, sans thermique');
+    assert.equal(await p.locator('.cp-a4 img.cp-qr').count(),1);
+    assert.equal(await p.locator('.cp-sheet.cp-thermal').count(),0);
+    await p.keyboard.press('Escape');
+    await docs.waitFor();
+    await button('Bon de livraison',docs).click();
+    await p.locator('.cp-slip').waitFor();
+    assert.equal(await p.locator('.cp-sheet').count(),1);
+    await p.keyboard.press('Escape');
+    await docs.waitFor();
     await button('Bon de dépôt',docs).click();
     await p.locator('.cp-receipt').waitFor();
     await p.keyboard.press('Escape');

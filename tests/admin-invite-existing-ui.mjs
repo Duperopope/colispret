@@ -8,7 +8,8 @@ const operator={user_id:'44444444-4444-4444-8444-444444444444',operator_id:'TG-9
 const browser=await chromium.launch();
 try{
  const page=await browser.newPage({...devices['Pixel 7'],viewport:{width:360,height:800},locale:'fr-FR'});
- const calls=[],errors=[];
+ const calls=[],errors=[],grants=[];
+ let permission=false;
  page.setDefaultTimeout(7500);
  page.on('pageerror',err=>errors.push(err.message));
  let invitations=[],owner=true;
@@ -22,6 +23,16 @@ try{
    cp_admin_health:{schema_version:'fixture'},
    cp_admin_team:{sites:[{id:site,name:'Bureau fictif',kind:'both',active:true}],operators:[operator,{...operator,user_id:'inactive',operator_id:'TG-9903',email:'inactif@example.invalid',active:false}],admins:[],admin_invites:invitations}
   };
+  if(name==='cp_admin_parcel_contact_permission'){
+   assert.deepEqual(route.request().postDataJSON(),{p_user_id:operator.user_id});
+   return route.fulfill({json:{site_id:site,correct_contacts:permission}});
+  }
+  if(name==='cp_admin_set_parcel_contact_permission'){
+   const body=route.request().postDataJSON();
+   assert.deepEqual(body,{p_user_id:operator.user_id,p_site_id:site,p_enabled:!permission,p_expected:permission});
+   grants.push(body.p_enabled);permission=body.p_enabled;
+   return route.fulfill({json:{site_id:site,correct_contacts:permission}});
+  }
   if(name==='logout')return route.fulfill({status:204});
   if(name==='cp_admin_invite_owner_account'){
    assert(owner,'Only dev owner can invite another administrator');
@@ -55,6 +66,17 @@ try{
  await form.getByLabel('Prénom',{exact:true}).fill('Modification non enregistrée');
  assert(await shortcut.isDisabled(),'Ne pas perdre une saisie pour ouvrir les droits');
  await form.getByLabel('Prénom',{exact:true}).fill(operator.first_name);
+ const rights=form.getByRole('group',{name:'Droits sur les colis'});
+ await rights.getByRole('button',{name:'Voir les droits sur les colis'}).click();
+ const editRight=rights.getByRole('checkbox',{name:'Autoriser la correction des coordonnées'});
+ const saveRight=rights.getByRole('button',{name:'Enregistrer les droits sur les colis'});
+ assert.equal(await editRight.isChecked(),false);
+ await editRight.check();assert.deepEqual(grants,[]);
+ await saveRight.click();await rights.getByRole('status').waitFor();
+ assert.deepEqual(grants,[true]);
+ await editRight.uncheck();
+ await saveRight.click();await rights.getByRole('status').waitFor();
+ assert.deepEqual(grants,[true,false]);
  await shortcut.click();
  const option=page.getByLabel('Compte d’équipe existant');
  assert.equal(await option.inputValue(),operator.user_id);

@@ -19,6 +19,7 @@ try{
    case 'cp_admin_health':json={schema_version:'fixture'};break;
    case 'cp_admin_team':json={sites,invites:[],operators:[]};break;
    case 'cp_city_colors':json={};break;
+   case 'cp_my_parcel_permissions':return route.fulfill({json:{correct_contacts:false}});
    case 'cp_page_parcels':json={parcels:row?[row]:[],next_cursor:null};break;
    case 'cp_get_parcel':json=row;break;
    case 'cp_dispatch_options':json={depots:sites.filter(s=>['depot','both'].includes(s.kind)),carriers:profiles[0]?.carrier_user_id?[{user_id:driver,operator_id:'TR-0007'}]:[],profiles};break;

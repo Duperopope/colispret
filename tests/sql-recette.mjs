@@ -5,8 +5,9 @@ import {readFile,readdir} from 'node:fs/promises';
 const root=new URL('../supabase/',import.meta.url);
 const pg=new PGlite();
 const files=[
+ 'parcel_contact_permission','parcel_corrections',
  'transport_profiles','transport_profile_lifecycle','parcel_vehicle_checked','site_archiving',
- 'office_rename','pickup_dual_control','pricing','parcel_operations','parcel_pagination','deposit_receipts','parcel_arrival_reassignment'
+ 'parcel_status_correction','office_rename','pickup_dual_control','pricing','parcel_operations','parcel_pagination','deposit_receipts','parcel_arrival_reassignment'
 ];
 try{
  await pg.exec(`

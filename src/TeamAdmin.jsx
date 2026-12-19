@@ -3,6 +3,7 @@ import {useEffect,useState} from 'react';
 import {cloudRPC} from './cloud.js';
 import {statuses} from './common.jsx';
 import {TeamTutorial} from './TeamTutorial';
+import {ParcelContactGrant} from './ParcelContactGrant.jsx';
 import './admin-grid.css';
 import {Archive,ArchiveRestore,ArrowLeft,ArrowLeftRight,Building2,LayoutGrid,PackageCheck,PackagePlus,Pencil,ScanLine,ShieldCheck,Truck,UserPlus,UserRound,UserX,Users} from 'lucide-react';
 
@@ -476,6 +477,8 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
      <ActionIcon icon={ShieldCheck} label={tx('Préparer l’invitation administrateur')} disabled={busy||operatorEditChanged(a)} onClick={()=>openAdminInvite(a)}>{tx('Droits administrateur')}</ActionIcon>
      {operatorEditChanged(a)&&<small>{tx('Enregistrez ou annulez vos modifications pour ouvrir les droits admin.')}</small>}
     </div>}
+    {a.active&&a.role==='agency'&&!a.protected&&!team.admins?.some(member=>member.user_id===a.user_id&&member.active)&&(technical||a.site_id===originSiteId)&&
+     <ParcelContactGrant key={a.user_id+':'+a.site_id} account={a} disabled={busy||operatorEditChanged(a)}/>}
     <AccountName value={edit} onChange={setEdit}/>
     <AccountRole value={edit.role} onChange={next=>setEdit({...edit,role:next,site:''})}/>
     <label className="field"><span>{tx("Bureau")}</span><select value={edit.site} required onChange={e=>setEdit({...edit,site:e.target.value})}>
@@ -502,7 +505,7 @@ export function TeamAdmin({admin,onClose,initialView=null,originSiteId}){
     {team.audit?.length?<ul className="records">{team.audit.map(l=>{
      const adminUser=team.admins?.find(a=>a.user_id===l.actor_id);
      const op=team.operators?.find(a=>a.user_id===l.actor_id);
-     const areas={actors:'Compte opérateur',sites:'Bureau',team_invites:'Invitation équipe',admin_invites:'Invitation administrateur',team_admins:'Compte administrateur'};
+     const areas={actors:'Compte opérateur',sites:'Bureau',team_invites:'Invitation équipe',admin_invites:'Invitation administrateur',team_admins:'Compte administrateur',parcel_contact_grants:'Droits sur les colis'};
      return <li className="record" key={l.id}><span>{dateTime(l.at)} · {tx(areas[l.resource])??l.resource} · {tx(l.details?.revoked?'Annulation':l.details?.claimed?'Activation':l.action==='insert'?'Création':'Modification')} · {adminUser?.email??op?.operator_id??l.actor_id??tx("Configuration serveur")}</span></li>;
     })}</ul>:<p>{tx("Aucune modification enregistrée.")}</p>}
    </details>}

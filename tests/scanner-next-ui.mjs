@@ -37,7 +37,7 @@ try{
     token:{access_token:'scanner-carrier',refresh_token:'scanner-refresh',expires_in:3600,user:{id:'scanner-fictif'}},
     user:{id:'scanner-fictif',factors:[]},cp_my_admin:null,cp_activate_my_admin:false,cp_activate_my_admin_invite:false,
     cp_my_actor:{user_id:'scanner-fictif',role:'carrier',site_id:site,operator_id:'TR-SCAN'},
-    cp_city_colors:{},cp_page_parcels:{parcels:rows,next_cursor:null},cp_get_parcel:row||null,
+    cp_city_colors:{},cp_my_parcel_permissions:{correct_contacts:false},cp_page_parcels:{parcels:rows,next_cursor:null},cp_get_parcel:row||null,
    };
    if(name==='cp_advance_parcel'){
     assert.equal(args.p_id,ids[0]);assert.equal(args.p_scanned_id,ids[0]);assert.equal(args.p_expected_status,'stored');

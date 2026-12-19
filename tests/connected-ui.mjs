@@ -71,6 +71,7 @@ await p.route('https://*.supabase.co/**',async route=>{
   row.status=actions[row.status];row.events.push({status:row.status,at:'2026-01-01T10:00:00.000Z',actorId:({agency:'TG-0001',carrier:'TR-0001',depot:'DP-0001'})[role],role,proof:args.p_proof});
   data=row;
  }
+ if(name==='cp_my_parcel_permissions')return route.fulfill({json:{correct_contacts:false}});
  if(name==='logout')return route.fulfill({status:204});
  assert.notEqual(data,undefined,'Unmocked API: '+name);
  return route.fulfill({json:data});
