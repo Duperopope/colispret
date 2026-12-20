@@ -85,7 +85,7 @@ try{
   await button('Associer le compte pour le scan',transport).click();
   const account=p.getByRole('dialog',{name:'Compte de scan du colis'});
   const original=await rpc('cp_get_parcel',{p_id:fixture.id});
-  const publicBefore=await rpc('cp_track_public',{p_tracking_number:fixture.tracking},null,'aal1','anon');
+  await assert.rejects(rpc('cp_track_public',{p_tracking_number:fixture.tracking},null,'aal1','anon'),{code:'42501'});
   const picker=account.getByRole('combobox',{name:'Compte conducteur existant',exact:true});
   await picker.waitFor();
   assert(await noHorizontalScroll(),'Association : défilement horizontal');
@@ -173,7 +173,7 @@ try{
   await modal.waitFor({state:'hidden'});
   await button('Corriger le statut : En stockage',detail).waitFor();
   assert.equal((await rpc('cp_get_parcel',{p_id:fixture.id})).management_status,null);
-  assert.deepEqual(await rpc('cp_track_public',{p_tracking_number:fixture.tracking},null,'aal1','anon'),publicBefore);
+  await assert.rejects(rpc('cp_track_public',{p_tracking_number:fixture.tracking},null,'aal1','anon'),{code:'42501'});
   assert.deepEqual(errors,[]);
   await c.close();
  }

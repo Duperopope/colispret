@@ -93,7 +93,7 @@ try{
  }
  const original=await rpc('cp_get_parcel',{p_id:p.id});
  const targetReserve=await rpc('cp_admin_add_reserve',{p_site_id:locations.target,p_name:'Rayon Sud 3'},users.target);
- const publicBefore=await rpc('cp_track_public',{p_tracking_number:p.tracking_number},null,'aal1','anon');
+ await assert.rejects(rpc('cp_track_public',{p_tracking_number:p.tracking_number},null,'aal1','anon'),{code:'42501'});
  assert.equal(original.status,'stored');
  const capture=await cameraFixture(p.id);
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-video-capture='+capture]});
@@ -204,7 +204,7 @@ try{
  assert.equal(received.carrier_user_id,null,'Aucun accès conducteur automatique');
  assert.deepEqual(received.events,original.events,'Aucun ancien scan n’est réécrit');
  assert.equal((await rpc('cp_get_parcel',{p_id:p.id},users.driver,'aal1')),null);
- assert.deepEqual(await rpc('cp_track_public',{p_tracking_number:p.tracking_number},null,'aal1','anon'),publicBefore);
+ await assert.rejects(rpc('cp_track_public',{p_tracking_number:p.tracking_number},null,'aal1','anon'),{code:'42501'});
  await target.button('Retour aux colis').click();
  await target.page.locator('.cp-parcel-row').filter({hasText:ref}).click();
  await target.page.getByText(/Réserve.*Rayon Sud 3/).waitFor();
