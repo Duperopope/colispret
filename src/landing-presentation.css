@@ -40,3 +40,6 @@
 #root .tg-fondu .tg-fondu-controls button:focus-visible{outline-offset:-3px}
 @media(hover:hover){#root .tg-fondu .tg-fondu-controls button:hover{background:#e8c38c1b}}
 @media(prefers-reduced-motion:reduce){.tg-fondu-timeline i{transition:none}}
+
+/* The approved film previews a service that is not open to the public yet. */
+.tg-fondu-player .tg-fondu-tracking-note{position:absolute;inset:5px 6px auto;z-index:2;margin:0 auto;width:fit-content;max-width:calc(100% - 12px);padding:4px 8px;border-radius:8px;background:#102c29ed;color:#fff4dc;text-align:center;font-size:clamp(10px,1vw,13px);line-height:1.35;pointer-events:none}

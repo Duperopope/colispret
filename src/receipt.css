@@ -59,3 +59,6 @@
 .cp-receipt-customs .cp-public-tracking{padding-block:1.6mm}
 .cp-receipt-customs .cp-fields{padding-block:1mm}
 .cp-receipt-customs .cp-addresses{padding-bottom:1mm}
+
+.cp-receipt-customs .cp-sender-ack{border-top:1px solid #d6b7b7;margin-top:1.6mm;padding-top:1.5mm}
+.cp-receipt-customs .cp-receipt-terms:has(.cp-sender-ack)+.cp-signatures{margin-top:2mm}

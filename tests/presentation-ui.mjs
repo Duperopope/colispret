@@ -38,6 +38,8 @@ try{
   await page.waitForFunction(()=>document.querySelector('.tg-fondu-player video')?.currentTime>.2);
   await play.waitFor({state:'detached'});
   await section.locator(dock).waitFor();
+  assert(await section.locator('.tg-fondu-tracking-note').isVisible());
+  assert.match(await section.locator('.tg-fondu-tracking-note').innerText(),arabic?/مازال ما خدامش/:/n’est pas encore ouvert/);
   assert.deepEqual(await player.evaluate(v=>[v.controls,v.muted]),[false,false]);
   assert(await section.locator(dock).evaluate(v=>v.contains(document.activeElement)));
   assert(requests.length>0);

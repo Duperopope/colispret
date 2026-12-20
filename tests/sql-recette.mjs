@@ -27,7 +27,9 @@ try{
  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
  create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$;
  grant usage on schema auth to anon,authenticated;`);
- for(const file of (await readdir(new URL('migrations/',root))).filter(x=>x.endsWith('.sql')).sort()){
+ const pause='202612200050_pause_public_tracking.sql';
+ // Keep regression coverage of the dormant public tracking feature before deactivation.
+ for(const file of (await readdir(new URL('migrations/',root))).filter(x=>x.endsWith('.sql')&&x!==pause).sort()){
   await pg.exec(await readFile(new URL('migrations/'+file,root),'utf8')).catch(error=>{throw new Error(file+': '+error.message);});
  }
  for(const file of files){
@@ -37,5 +39,10 @@ try{
   // were mandatory; the new-flow suite above verifies the real new default.
   if(file==='parcel_inspection_workflow')await pg.exec('alter table cp_private.parcels alter column inspection_required set default false');
 
+ }
+ await pg.exec(await readFile(new URL('migrations/'+pause,root),'utf8'));
+ for(const file of ['public_tracking_pause','office_reserves']){
+  await pg.exec(await readFile(new URL('tests/'+file+'.sql',root),'utf8'));
+  console.log(file+': OK (public tracking disabled)');
  }
 }finally{await pg.close();}

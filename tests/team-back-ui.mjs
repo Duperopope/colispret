@@ -40,9 +40,9 @@ try{
   };
   await p.goto(base);
   await enter();await login();
-  await p.goBack();await p.getByRole('button',{name:'Suivre mon colis',exact:true}).waitFor();
+  await p.goBack();await p.getByRole('heading',{name:'France ↔ Maroc',exact:true}).waitFor();
   await p.goForward();await roleHome();
-  await p.getByRole('link',{name:'Accueil suivi'}).click();await p.getByRole('button',{name:'Suivre mon colis',exact:true}).waitFor();
+  await p.getByRole('link',{name:'Accueil',exact:true}).click();await p.getByRole('heading',{name:'France ↔ Maroc',exact:true}).waitFor();
   await p.locator('.tg-header').getByRole('link',{name:'Espace équipe',exact:true}).waitFor();
   await p.reload();await enter();await roleHome();
   assert.equal(connections,1,'Retour vers le public et nouvelle entrée après rechargement ne redemandent pas le mot de passe');
@@ -75,7 +75,7 @@ try{
   await button('Se déconnecter').click();
   await button('Se connecter').waitFor();
   assert.equal(logouts,1);
-  await p.goBack();await p.getByRole('button',{name:'Suivre mon colis',exact:true}).waitFor();
+  await p.goBack();await p.getByRole('heading',{name:'France ↔ Maroc',exact:true}).waitFor();
   await enter();
   await button('Se connecter').waitFor();
   assert.equal(await p.locator('.cp-parcel-row').count(),0);

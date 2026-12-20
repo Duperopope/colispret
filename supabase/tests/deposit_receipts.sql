@@ -75,8 +75,8 @@ begin
   raise exception 'bad edition accepted';
  exception when invalid_parameter_value then null; end;
  if public.cp_get_parcel(second_id)->>'status'<>'draft' then raise exception 'partial edition write'; end if;
- perform public.cp_advance_parcel(second_id,'draft',0,true,'TG-DEPOT-03-DOUANE');
- if public.cp_get_deposit_receipt(second_id)#>>'{parcels,1,events,0,termsVersion}' is distinct from 'TG-DEPOT-03-DOUANE'
+ perform public.cp_advance_parcel(second_id,'draft',0,true,'TG-DEPOT-04-AGENCE');
+ if public.cp_get_deposit_receipt(second_id)#>>'{parcels,1,events,0,termsVersion}' is distinct from 'TG-DEPOT-04-AGENCE'
  then raise exception 'new edition missing from grouped reprint'; end if;
 
 end$$;

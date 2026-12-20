@@ -216,9 +216,6 @@ export async function cloudRPC(name,params={}){
 }
 
 // This endpoint never receives the signed-in operator's access token.
-export function trackPublic(trackingNumber){
- return request('/rest/v1/rpc/cp_track_public',{p_tracking_number:trackingNumber});
-}
 
 // Re-authenticate with the current account through Supabase Auth only. The
 // previous UI session stays active until the same user completes MFA. No

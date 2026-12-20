@@ -949,7 +949,7 @@ export const darija = Object.freeze({
  "Papier A4.": "ورق A4.",
  "Taille réelle / 100 %, sans marges ni en-têtes ajoutés. Choisissez « Enregistrer au format PDF » dans la fenêtre d’impression pour télécharger le document.": "الحجم الحقيقي / 100٪، بلا هوامش وبلا عناوين زايدة. باش تحمّل الوثيقة، اختار « سجّل بصيغة PDF » من نافذة الطباعة.",
  "Exemple fictif, non enregistré.": "مثال وهمي، ما تسجّلش.",
- "Gardez le bon de dépôt et le numéro de suivi.": "احتافظ بوصل الإيداع ونمرة التتبّع.",
+ "Gardez le bon de dépôt et le numéro de colis.": "احتافظ بوصل الإيداع ونمرة الكولي.",
  "Projet à valider par TATA GOLDEN avant utilisation.": "مسودّة خاص TATA GOLDEN تصادق عليها قبل ما تتستعمل.",
  "Ces documents ne constituent pas un affranchissement.": "هاد الوثائق ماشي دليل على خلّاص مصاريف الإرسال.",
  "Impossible de vérifier la configuration. Réessayez.": "ما قدرناش نتحقّقو من الإعدادات. عاود جرّب.",

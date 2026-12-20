@@ -56,13 +56,12 @@ try{
   }
   if(role==='guest'){
    await p.goto(pageUrl+fragment(id));
-   await button('Suivre mon colis').waitFor();
+   await p.getByRole('link',{name:'Connexion',exact:true}).waitFor();
    assert.equal(new URL(p.url()).hash,'');
    assert.equal(calls.length,0);
    assert.equal(await p.getByText(marker,{exact:true}).count(),0);
    assert.equal(await p.getByText(issuedTitle,{exact:true}).count(),0);
-   await button('Suivre mon colis').click();
-   await p.getByRole('dialog',{name:'Suivre mon colis'}).waitFor();
+   assert.equal(await p.locator('#suivi,.tg-track-trigger').count(),0);
    assert.equal(calls.length,0);
   }else{
    await p.goto(pageUrl+(signinFromLink&&!expired?fragment(id):'#equipe'));
@@ -76,7 +75,7 @@ try{
     await p.evaluate(hash=>{location.hash=hash;},fragment(id));
    }
    if(signinFromLink){
-    await button('Suivre mon colis').waitFor();
+    await p.getByRole('link',{name:'Connexion',exact:true}).waitFor();
     assert.equal(new URL(p.url()).hash,'');
     assert.equal(calls.length,0);
     await p.getByRole('link',{name:'Connexion',exact:true}).click();

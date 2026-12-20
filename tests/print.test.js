@@ -137,13 +137,13 @@ test('physical print pages, safe text and actual QR decoding',async()=>{
     if(format==='receipt')assert.doesNotMatch(contents,/affranchissement|Agence de dépôt\s*:/);
     else assert.match(contents,/affranchissement/);
     if(format==='receipt'){
-     assert.match(contents,/TG-DEPOT-03-DOUANE/);
+     assert.doesNotMatch(contents,/TG-DEPOT-04-AGENCE|Consultez votre suivi/);
      assert.match(contents,/50\s+€/);
      assert.match(contents,/500\s+DH/);
      assert.match(contents,/SHEIN interdits/);
     }
    }
-   if(connected){assert(contents.includes(trackingNumber));if(!sticker)assert(contents.includes('duperopope.github.io/colispret/#suivi'));assert(!contents.includes(parcel.id));}
+   if(connected){assert(contents.includes(trackingNumber));assert(!contents.includes('duperopope.github.io/colispret/#suivi'));assert(!contents.includes(parcel.id));}
    if(format==='a4'||format==='thermal'){
     const allLegalInside=await page.locator('.cp-label .cp-footer').evaluateAll(nodes=>nodes.every(node=>{
      const label=node.closest('.cp-label'),bottom=label.getBoundingClientRect().bottom;

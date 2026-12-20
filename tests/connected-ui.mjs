@@ -71,7 +71,7 @@ await p.route('https://*.supabase.co/**',async route=>{
  }
  if(name==='cp_advance_parcel'){
   assert.equal(args.p_expected_status,row.status);assert.equal(args.p_id,row.id);
-  if(row.status==='draft'){assert.equal(args.p_receipt_given,true);assert.equal(args.p_receipt_terms,'TG-DEPOT-03-DOUANE');assert.equal(args.p_expected_revision,0);}
+  if(row.status==='draft'){assert.equal(args.p_receipt_given,true);assert.equal(args.p_receipt_terms,'TG-DEPOT-04-AGENCE');assert.equal(args.p_expected_revision,0);}
   if(row.status==='received')assert.equal(inspection.outcome,'object_removed');
   if(row.status==='labelled'){assert(!namedReserve);assert.equal(args.p_location,'A1');assert.equal(args.p_scanned_id,id);}
   if(row.status==='stored'){
@@ -154,12 +154,12 @@ try{
   await doc.waitFor();
   const printed=await doc.textContent();
   assert(printed.includes(trackingNumber));
-  assert.equal(printed.includes('https://duperopope.github.io/colispret/#suivi'),format!=='thermal');
+  assert.doesNotMatch(printed,/#suivi|Consultez votre suivi|suivi s’active/);
   assert(printed.includes('932 800 352'));
   assert(!printed.includes(id));
   if(format==='receipt'){
    assert.match(printed,/Consignes de dépôt et de retrait.*50 €.*500 DH/s);
-   assert.match(printed,/Colis SHEIN interdits par Tata Golden/);
+   assert.match(printed,/Colis SHEIN interdits/);
    assert.doesNotMatch(printed,/10 jours|100 €|1 000 DH|Projet non contractuel/);
    assert(printed.includes('Test Paris')&&printed.includes('Test Rabat'));
   }

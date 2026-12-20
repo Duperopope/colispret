@@ -1,7 +1,7 @@
 import {cityColor,inkFor,handlingLabels,validateHandling,validateCityColors} from './labels.js';
 import './print.css';
 import './receipt.css';
-import {agency,company,registeredOffice,labelLegal,receiptDetails,LEGACY_RECEIPT_VERSION,RECEIPT_VERSION} from './receipt.js';
+import {agency,company,registeredOffice,labelLegal,receiptDetails,LEGACY_RECEIPT_VERSION,CUSTOMS_RECEIPT_VERSION,RECEIPT_VERSION} from './receipt.js';
 import {qrDataUrl} from './qr.js';
 import {connectedParcelQR} from './parcel-qr.js';
 import {handlingMarks} from './handling-marks.js';
@@ -51,16 +51,8 @@ function addressBlock(person,title,compact=false,autoDirection=false){
   return block;
 }
 function field(label,value){return append(el('div','cp-field'),el('span',null,label),el('strong',null,value||'—'));}
-export const publicTrackingPage = 'https://duperopope.github.io/colispret/#suivi';
-function trackingBlock(p){
-  const block=el('section','cp-public-tracking');
-  block.append(el('h2',null,'Numéro de suivi'),el('strong',null,p.trackingNumber||'Pas encore disponible'));
-  if(p.trackingNumber){
-    const link=el('a',null,publicTrackingPage);link.href=publicTrackingPage;
-    block.append(append(el('p'),el('span',null,'Consultez votre suivi : '),link));
-    if(p.draft)block.append(el('p',null,'Le suivi s’active après confirmation du dépôt.'));
-  }
-  return block;
+function parcelNumberBlock(p){
+  return append(el('section','cp-public-tracking'),el('h2',null,'Numéro de colis'),el('strong',null,p.trackingNumber||'Pas encore disponible'));
 }
 const connectedRef=p=>p.ref?('Référence : '+p.ref):'TATA GOLDEN';
 function fields(p){return append(el('div','cp-fields'),field('Référence',p.ref),field('Commande',p.order),field('Date',p.date),field('Poids',p.weight==null?'Non renseigné':p.weight.toLocaleString('fr-FR')+' kg'));}
@@ -98,7 +90,7 @@ function label(p,defaultSender,url,position,total){
   label.append(addressBlock(sender,'Expéditeur',true,true),addressBlock(p.recipient,'Destinataire',false,true),fields(p));
   const bottom=el('div','cp-label-bottom');
   const printedId=p.connected?
-    append(el('div','cp-carrier cp-connected-label'),field('Numéro de suivi',p.trackingNumber||'Pas encore disponible')):
+    append(el('div','cp-carrier cp-connected-label'),field('Numéro de colis',p.trackingNumber||'Pas encore disponible')):
     append(el('div','cp-carrier'),field('Transporteur',p.carrier),field('Suivi',p.tracking),el('p','cp-id',p.id));
   printedId.append(el('footer','cp-footer',labelLegal));
   bottom.append(qr(url),printedId);
@@ -114,7 +106,7 @@ function slip(p,sender,url){
   const pages=[],perPage=p.connected?8:10,count=Math.max(1,Math.ceil(p.items.length/perPage));
   for(let i=0;i<count;i++){
     const page=sheet('slip');page.append(header('Bon de livraison',p.connected?connectedRef(p):`Colis ${p.id}`));
-    if(p.connected){page.classList.add('cp-shared-slip');page.append(trackingBlock(p));}
+    if(p.connected){page.classList.add('cp-shared-slip');page.append(parcelNumberBlock(p));}
     page.append(fields(p));
     page.append(append(el('div','cp-addresses'),addressBlock(sender,'Client expéditeur'),addressBlock(p.recipient,'Client destinataire')));
     page.append(table(['Référence article','Désignation','Quantité'],p.items.slice(i*perPage,(i+1)*perPage).map(item=>[item.sku,item.name,item.quantity]),['24%','62%','14%']));
@@ -127,7 +119,13 @@ function slip(p,sender,url){
 }
 const historicalProject=version=>version===LEGACY_RECEIPT_VERSION;
 const receiptTitle=version=>historicalProject(version)?'Conditions générales de dépôt · Projet à valider par TATA GOLDEN':'Consignes de dépôt et de retrait';
-const receiptFooter=(version,page)=>[historicalProject(version)?'Projet non contractuel':null,version,'Page '+page].filter(Boolean).join(' · ');
+const customsLayout=version=>version===RECEIPT_VERSION||version===CUSTOMS_RECEIPT_VERSION;
+const receiptFooter=(version,page)=>[historicalProject(version)?'Projet non contractuel':null,'Page '+page].filter(Boolean).join(' · ');
+function appendSenderAcknowledgement(conditions,version){
+ if(version!==RECEIPT_VERSION)return;
+ conditions.append(append(el('p','cp-sender-ack'),el('strong',null,'Déclaration de l’expéditeur avant signature : '),
+  el('span',null,'Je reconnais être responsable du contenu de mes colis et de l’exactitude de ma déclaration auprès des douanes et des autorités compétentes, notamment si un produit est illicite ou prohibé. Ce bon ne remplace pas une déclaration en douane. Tata Golden reste tenue de ses propres obligations.')));
+}
 function appendReceiptTerms(conditions,terms){
  for(const [title,description,tone] of terms){
   const line=el('p',tone==='alert'?'cp-receipt-alert':tone==='ary'?'cp-receipt-ar':null);
@@ -143,18 +141,18 @@ function receipt(p,sender,url,events){
     p.items.slice(0,3).every(x=>x.name.length<=30&&x.sku.length<=16);
   // Keep the terms and the signatures on the signed first page. Move long
   // inventories to the numbered annex, rather than reducing legal font size.
-  const denseCustoms=version===RECEIPT_VERSION&&!roomy;
+  const denseCustoms=customsLayout(version)&&!roomy;
   const pages=[],first=denseCustoms?1:3,more=denseCustoms?11:10;
   const count=1+Math.ceil(Math.max(0,p.items.length-first)/more);
   for(let i=0;i<count;i++){
     const page=sheet('receipt');
     if(!historicalProject(version))page.classList.add('cp-receipt-updated');
-    if(version===RECEIPT_VERSION)page.classList.add('cp-receipt-customs');
-    if(version!==RECEIPT_VERSION && !i && roomy)page.classList.add('cp-receipt-roomy');
+    if(customsLayout(version))page.classList.add('cp-receipt-customs');
+    if(!customsLayout(version) && !i && roomy)page.classList.add('cp-receipt-roomy');
     const heading=header(i?'Annexe · Contenu déclaré':'Bon de dépôt',(p.connected?connectedRef(p):`Réf. ${p.ref} · Colis ${p.id}`)+(i?'':' · Total colis : 1'));
     if(!p.connected)heading.append(qr(url));
     page.append(heading);
-    if(p.connected){page.classList.add('cp-shared-receipt');page.append(trackingBlock(p));}
+    if(p.connected){page.classList.add('cp-shared-receipt');page.append(parcelNumberBlock(p));}
     if(!i){
       page.append(append(el('div','cp-fields'),field('Réception',received),field('Agent de dépôt',text(actor,'agent',64)),field('Poids',p.weight==null?'Non renseigné':p.weight.toLocaleString('fr-FR')+' kg'),field('Unités',p.connected&&!p.items.length?'Non renseigné':String(p.items.reduce((n,x)=>n+x.quantity,0)))));
       page.append(append(el('div','cp-addresses'),addressBlock(sender,'Client expéditeur'),addressBlock(p.recipient,'Client destinataire')));
@@ -169,9 +167,10 @@ function receipt(p,sender,url,events){
       const conditions=el('section','cp-receipt-terms');
       conditions.append(el('h2',null,receiptTitle(version)));
       appendReceiptTerms(conditions,terms);
+      appendSenderAcknowledgement(conditions,version);
       page.append(conditions,append(el('div','cp-signatures'),el('section',null,'Client expéditeur · Nom, date et signature'),el('section',null,'Agent de dépôt · Identifiant, date et signature')));
     }
-    page.append(footer(receiptFooter(version,`${i+1}/${count}`),{currentReceipt:version===RECEIPT_VERSION}));
+    page.append(footer(receiptFooter(version,`${i+1}/${count}`),{currentReceipt:customsLayout(version)}));
     pages.push(page);
   }
   return pages;
@@ -182,14 +181,14 @@ function groupedReceipt(shipments,inputs,group){
  const {terms,version}=parts[0];
  const mixed=parts.some(part=>part.version!==version);
  if(mixed||!historicalProject(version))page.classList.add('cp-receipt-updated');
- if(!mixed&&version===RECEIPT_VERSION)page.classList.add('cp-receipt-customs');
+ if(!mixed&&customsLayout(version))page.classList.add('cp-receipt-customs');
  const allReceived=shipments.every(p=>!p.draft);
  const id=typeof group.id==='string'&&/^[0-9a-f-]{36}$/i.test(group.id)?group.id.replaceAll('-','').toUpperCase():'';
  if(!id)throw new TypeError('Bon de dépôt groupé invalide.');
  page.append(header('Bon de dépôt groupé',`BD-${id} · Total colis : ${shipments.length}`));
- page.append(el('p',null,allReceived?'Suivi en ligne : '+publicTrackingPage:'Bon préparé · les colis doivent être réceptionnés et suivis séparément.'));
+ if(!allReceived)page.append(el('p',null,'Bon préparé · chaque colis doit être réceptionné séparément.'));
  page.append(append(el('div','cp-addresses'),addressBlock(head.sender||address(),'Client expéditeur',true),addressBlock(head.recipient,'Client destinataire',true)));
- page.append(table(['Colis / Référence','Numéro de suivi','Poids','Dépôt'],shipments.map((p,i)=>[
+ page.append(table(['Colis / Référence','Numéro de colis','Poids','Dépôt'],shipments.map((p,i)=>[
   String(i+1)+(p.ref?' · '+p.ref:''),p.trackingNumber||'Non disponible',
   p.weight==null?'—':p.weight.toLocaleString('fr-FR')+' kg',p.draft?'À réceptionner':parts[i].received
  ]),['26%','35%','12%','27%']));
@@ -199,10 +198,10 @@ function groupedReceipt(shipments,inputs,group){
   conditions.append(el('p',null,'Les colis de ce bon n’ont pas tous la même édition. Consultez le bon individuel de chaque colis.'));
   const groups=new Map();
   parts.forEach((part,index)=>groups.set(part.version,[...(groups.get(part.version)??[]),index+1]));
-  for(const [edition,members] of groups)conditions.append(el('p',null,`${edition} : colis ${members.join(', ')}.`));
- }else appendReceiptTerms(conditions,terms);
+  for(const [edition,members] of groups)conditions.append(el('p',null,`${edition===RECEIPT_VERSION?'Consignes actuelles':edition} : colis ${members.join(', ')}.`));
+ }else {appendReceiptTerms(conditions,terms);appendSenderAcknowledgement(conditions,version);}
  page.append(conditions,append(el('div','cp-signatures'),el('section',null,'Client expéditeur · Nom, date et signature'),el('section',null,'Agent de dépôt · Identifiant, date et signature')));
- page.append(footer(mixed?'Voir les éditions par colis · Page 1/1':receiptFooter(version,'1/1'),{currentReceipt:parts.some(part=>part.version===RECEIPT_VERSION)}));
+ page.append(footer(mixed?'Voir les éditions par colis · Page 1/1':receiptFooter(version,'1/1'),{currentReceipt:parts.some(part=>customsLayout(part.version))}));
  return page;
 }
 /** Creates detached printable pages. The caller owns preview, insertion and print(). */
@@ -237,8 +236,7 @@ export async function preparePrint({parcels,sender,format,offset=0,cityColors,co
       const page=sheet('manifest');
       page.append(header('Liste de remise',`${shipments.length} colis sélectionné(s)`),
         multipleSenders?el('p',null,'Plusieurs expéditeurs · Voir les bons de dépôt.'):addressBlock(sharedSender||from,'Expéditeur',true));
-      if(connected)page.append(el('p',null,'Suivi en ligne : '+publicTrackingPage));
-      page.append(table(['Référence / commande','Destinataire',connected?'Numéro de suivi':'Transporteur / suivi','Poids'],shipments.slice(i*6,(i+1)*6).map(p=>[[p.ref,p.order].filter(Boolean).join(' / ')||(connected?'—':p.id),[p.recipient.name,p.recipient.company,p.recipient.postalCode,p.recipient.city].filter(Boolean).join(' · '),connected?(p.trackingNumber||'Pas encore disponible'):[p.carrier,p.tracking].filter(Boolean).join(' / '),p.weight==null?'—':p.weight.toLocaleString('fr-FR')+' kg']),['26%','34%','29%','11%']));
+      page.append(table(['Référence / commande','Destinataire',connected?'Numéro de colis':'Transporteur / suivi','Poids'],shipments.slice(i*6,(i+1)*6).map(p=>[[p.ref,p.order].filter(Boolean).join(' / ')||(connected?'—':p.id),[p.recipient.name,p.recipient.company,p.recipient.postalCode,p.recipient.city].filter(Boolean).join(' · '),connected?(p.trackingNumber||'Pas encore disponible'):[p.carrier,p.tracking].filter(Boolean).join(' / '),p.weight==null?'—':p.weight.toLocaleString('fr-FR')+' kg']),['26%','34%','29%','11%']));
       page.append(el('div','cp-manifest-sign','Remis le : ____________________    Remis par / reçu par : ____________________'),footer(`Page ${i+1}/${count}`));root.append(page);
     }
   }else{

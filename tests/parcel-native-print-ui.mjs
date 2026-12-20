@@ -17,7 +17,7 @@ const contacts={
 const parcels=ids.map((id,i)=>({
  id,source_site_id:site,deposit_receipt_id:i<2?groupId:null,receipt_position:i<2?i+1:null,
  tracking_number:'TG-00A'+i+'-CD34-EF56-AB78-CD90',status:'received',created_at:'2026-03-30T09:00:00Z',
- events:[{status:'received',at:'2026-03-30T09:00:00Z',actorId:'TG-FICTIF',termsVersion:i===1&&process.env.TEST_MIXED_RECEIPTS==='1'?'TG-DEPOT-01-PROJET':'TG-DEPOT-03-DOUANE'}],
+ events:[{status:'received',at:'2026-03-30T09:00:00Z',actorId:'TG-FICTIF',termsVersion:i===1&&process.env.TEST_MIXED_RECEIPTS==='1'?'TG-DEPOT-01-PROJET':process.env.TEST_MIXED_RECEIPTS==='1'?'TG-DEPOT-03-DOUANE':'TG-DEPOT-04-AGENCE'}],
  data:{...(i===2?{
   sender:{...contacts.sender,phone:'06 00 00 00 00'},
   recipient:{...contacts.sender,address:'Lotissement 12',city:'Meknès',postalCode:'50000',country:'Maroc',phone:'06 00 00 00 00'}
@@ -143,11 +143,13 @@ try{
  tab=await printThroughApp('Bon de dépôt',1);
  await tab.emulateMedia({media:'print'});
  const ink=await tab.locator('.cp-receipt-alert').evaluateAll(rows=>rows.map(row=>getComputedStyle(row).color));
- assert.deepEqual(ink,Array(4).fill('rgb(153, 27, 27)'));
+ assert.deepEqual(ink,Array(process.env.TEST_MIXED_RECEIPTS==='1'?4:3).fill('rgb(153, 27, 27)'));
  contents=await realPdf(tab,'bon-seul',1,{total:1});
  assert.match(contents,/50\s*€/);
  assert.match(contents,/500\s*DH/);
- assert.match(contents,/SHEIN interdits/); assert.match(contents,/L’indemnité est déterminée/); assert.doesNotMatch(contents,/100\s*€|1 000 DH|10 jours|affranchissement|fictif.*non enregistré|Agence de dépôt\s*:/i);
+ assert.match(contents,/SHEIN interdits/); assert.match(contents,/L’indemnité est (?:déterminée|calculée)/);
+ assert.doesNotMatch(contents,/#suivi|Consultez votre suivi|Suivi en ligne|TG-DEPOT-0[34]-/);
+ if(process.env.TEST_MIXED_RECEIPTS!=='1')assert.match(contents,/Déclaration de l’expéditeur avant signature/); assert.doesNotMatch(contents,/100\s*€|1 000 DH|10 jours|affranchissement|fictif.*non enregistré|Agence de dépôt\s*:/i);
  await button('Tous les colis').click();
  await openParcel(1);
  tab=await printThroughApp('Étiquette QR',1);

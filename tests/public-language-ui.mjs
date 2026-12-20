@@ -8,10 +8,9 @@ try{
   const page=await context.newPage();
   const errors=[];
   page.on('pageerror',err=>errors.push(err.message));
-  let sent;
+  let calls=0;
   await page.route('https://*/rest/v1/rpc/cp_track_public',async route=>{
-   sent=route.request().postDataJSON();
-   await route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{status:'transit',updated_at:'2026-12-16'}});
+   calls++;await route.abort();
   });
   await page.goto(base);
   const select=page.locator('.tg-ess-language select');
@@ -24,32 +23,23 @@ try{
   await select.waitFor();
   assert.equal(await select.inputValue(),'fr');
   await select.selectOption('ary');
-  await page.getByRole('button',{name:'تبّع الكولي ديالي',exact:true}).click();
-  await page.getByRole('dialog',{name:'تبّع الكولي ديالي'}).waitFor();
+  await page.getByRole('heading',{name:'فرنسا ↔ المغرب',exact:true}).waitFor();
   assert.equal(await page.locator('html').getAttribute('lang'),'ary-MA');
   assert.equal(await page.locator('.tg-site').getAttribute('dir'),'rtl');
-  const field=page.getByLabel('نمرة التتبّع');
-  assert.equal(await field.getAttribute('dir'),'ltr');
-  await field.fill('mauvais');
-  await field.press('Enter');
-  await page.getByText('كتب نمرة التتبّع اللي فالوصل ديالك.').waitFor();
-  await field.fill('tg c002 abcd e012 4567 face');
-  await field.press('Enter');
-  await page.getByText('الكولي فالطريق',{exact:true}).waitFor();
-  assert.deepEqual(sent,{p_tracking_number:'TG-C002-ABCD-E012-4567-FACE'});
+  await page.goto(base+'#suivi');await page.waitForURL(base);
+  assert.equal(await page.locator('#suivi,.tg-track-trigger').count(),0);
+  assert.equal(calls,0);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
-  await page.getByRole('button',{name:'سدّ التتبّع'}).click();
-  await page.waitForURL(base);
   const route=page.getByRole('heading',{name:'فرنسا ↔ المغرب',exact:true});
   assert(await route.isVisible());
   assert.equal(await page.locator('.tg-ess-language .tg-country-flag').count(),1);
   if(process.env.CAPTURES)await page.screenshot({path:process.env.CAPTURES+'/darija-'+width+'.png',fullPage:true});
   await page.getByRole('link',{name:'الدخول',exact:true}).click();
-  await page.getByRole('link',{name:'رجع للتتبّع'}).waitFor();
+  await page.getByRole('link',{name:'رجع للرئيسية'}).waitFor();
   await page.getByRole('button',{name:'دخل',exact:true}).waitFor();
   assert.equal(await page.locator('#contenu').getAttribute('lang'),'ary-MA');
   assert.deepEqual(errors,[]);
   await context.close();
-  console.log(width+'px : suggestion locale, choix persistant, RTL, saisie et suivi darija, aucun débordement');
+  console.log(width+'px : suggestion locale, choix persistant, RTL, accueil darija sans suivi public, aucun débordement');
  }
 }finally{await browser.close();}
