@@ -69,3 +69,30 @@ Source des textes : `destinations-narration-fr.json` et
 `THIRD_PARTY_NOTICES.md`. Une version de travail peut ne contenir que la
 version française ; ne pas activer la piste darija ancienne en nouvelle version
 lorsqu’elle n’a pas été remplacée.
+
+## Film d’agence : villes à l’oral et horaires fixes
+
+Le montage de départ est constitué des deux MP4 relus, nommés
+`tata-golden-francais.mp4` et `tata-golden-darija.mp4` (1 min 22,75 s).
+Il comporte les quatre cartes des 36 villes, sans scène de suivi public.
+Le tableau des horaires porte uniquement sur **Saint-Étienne**. Les heures
+ne sont ni un horaire de départ ni un horaire commun à toutes les destinations.
+
+```sh
+WORK_DIR="$(mktemp -d)"
+node tools/commercial-film/render-agency-hours.mjs "$WORK_DIR"
+python tools/commercial-film/narrate-destinations-fr.py "$WORK_DIR/voice" --agency-release
+# Produire la voix darija avec le même HADRA F1 local, le WAV de référence,
+# le vocabulaire et le vocodeur documentés plus haut ; passer --agency-release
+# et --output "$WORK_DIR/voice".
+python tools/commercial-film/finish-agency-films.py --source "$DOSSIER_DES_DEUX_MP4" \
+  --work "$WORK_DIR" --output "$WORK_DIR/export" --refresh-french-cities
+```
+
+Le script compare toutes les images hors tableau d’horaires au montage relu.
+La reprise de la voix française utilise des aides phonétiques pour les trois premières cartes ;
+les noms affichés demeurent ceux de `destinations.json`. En renouvelant les
+horaires, revalider la voix, les deux formats et le changement de fichiers
+dans le lecteur. Vérifier également la mise à jour après fermeture et
+réouverture d’une ancienne copie installée. Les vidéos ne sont pas
+préchargées par le service worker.

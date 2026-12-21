@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const expected=JSON.parse(readFileSync(new URL('../public/presentation-agence-20261221.json',import.meta.url)));
 import {chromium,devices} from 'playwright';
 const base=process.env.BASE_URL||'http://127.0.0.1:35982/colispret/';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--autoplay-policy=no-user-gesture-required','--disable-gpu']});
@@ -8,8 +10,8 @@ try{
   const context=await browser.newContext({...profile,locale:arabic?'ar-MA':'fr-FR',reducedMotion:'reduce'});
   const page=await context.newPage();
   const requests=[];
-  page.on('request',req=>{if(/\/presentation-destinations(?:-ary)?\.(mp4|webm)(?:\?|$)/.test(req.url()))requests.push(req.url());});
-  if(fallback)await page.route(/\/presentation-destinations(?:-ary)?\.mp4(?:\?|$)/,route=>route.abort());
+  page.on('request',req=>{if(/\/presentation-agence-20261221(?:-ary)?\.(mp4|webm)(?:\?|$)/.test(req.url()))requests.push(req.url());});
+  if(fallback)await page.route(/\/presentation-agence-20261221(?:-ary)?\.mp4(?:\?|$)/,route=>route.abort());
   await page.goto(base);
   const section=page.getByRole('region',{name:arabic?'الفيديو التعريفي ديال طاطا گولدن':'Présentation vidéo de Tata Golden'});
   await section.scrollIntoViewIfNeeded();
@@ -38,18 +40,21 @@ try{
   await page.waitForFunction(()=>document.querySelector('.tg-fondu-player video')?.currentTime>.2);
   await play.waitFor({state:'detached'});
   await section.locator(dock).waitFor();
-  assert(await section.locator('.tg-fondu-tracking-note').isVisible());
-  assert.match(await section.locator('.tg-fondu-tracking-note').innerText(),arabic?/مازال ما خدامش/:/n’est pas encore ouvert/);
+  assert.equal(await section.locator('.tg-fondu-tracking-note').count(),0,'Aucune ancienne annonce de suivi');
   assert.deepEqual(await player.evaluate(v=>[v.controls,v.muted]),[false,false]);
   assert(await section.locator(dock).evaluate(v=>v.contains(document.activeElement)));
   assert(requests.length>0);
   assert.equal((await player.evaluate(v=>v.currentSrc)).includes('-ary.'),arabic);
   if(fallback)assert.match(await player.evaluate(v=>v.currentSrc),/\.webm(?:\?|$)/);
   assert(await player.evaluate(v=>v.webkitAudioDecodedByteCount>0));
-  assert(Math.abs(await player.evaluate(v=>v.duration)-88)<.08,'Les quatre cartes complètent le film sans retirer de plan');
+  assert(Math.abs(await player.evaluate(v=>v.duration)-expected.seconds)<.08,'Film révisé avec les horaires');
   await player.evaluate(v=>{v.pause();v.currentTime=32;});
   await page.waitForFunction(()=>{const v=document.querySelector('.tg-fondu-player video');return v&&!v.seeking&&v.readyState>=2;});
   if(process.env.CP_FILM_CAPTURE)await section.screenshot({path:process.env.CP_FILM_CAPTURE+'/destinations-'+(arabic?'ary':'fr')+'-'+(profile.viewport?.width||1440)+(fallback?'-webm':'')+'.png'});
+  await player.evaluate((v,t)=>{v.currentTime=t+1;},expected.hoursAt);
+  await page.waitForFunction(()=>{const v=document.querySelector('.tg-fondu-player video');return v&&!v.seeking&&v.readyState>=2;});
+  assert(Math.abs(await player.evaluate(v=>v.currentTime)-expected.hoursAt-1)<.25);
+  if(process.env.CP_FILM_CAPTURE)await section.screenshot({path:process.env.CP_FILM_CAPTURE+'/horaires-'+(arabic?'ary':'fr')+'-'+(profile.viewport?.width||1440)+(fallback?'-webm':'')+'.png'});
   await player.evaluate(v=>v.play());
 
   if(profile.isMobile&&!arabic){
@@ -78,7 +83,7 @@ try{
   await context.close();
  }
  // A normal arrival opts in once. A preference or blocked autoplay leaves the same manual entry.
- const videos=/\/presentation-destinations(?:-ary)?\.(mp4|webm)(?:\?|$)/;
+ const videos=/\/presentation-agence-20261221(?:-ary)?\.(mp4|webm)(?:\?|$)/;
  const visual='.tg-fondu-player video';
  for(const [profile,mode] of [[devices['Pixel 7'],'muted'],[{viewport:{width:1440,height:920},locale:'ar-MA'},'with-sound'],
                              [{viewport:{width:1440,height:920}},'saveData'],[devices['Pixel 7'],'blocked'],

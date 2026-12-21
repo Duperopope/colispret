@@ -1,0 +1,27 @@
+{
+  "agency": "Tata Golden Saint-Étienne",
+  "address": "77 rue Antoine Durafour, 42100 Saint-Étienne",
+  "weekdays": [
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "opens": "11:00",
+  "closes": "17:00",
+  "fr": {
+    "kicker": "HORAIRES D’OUVERTURE",
+    "title": "Agence de Saint-Étienne",
+    "days": "Du mardi au samedi",
+    "hours": "11 h – 17 h",
+    "voice": "À Saint-Étienne, notre agence est ouverte du mardi au samedi, de onze heures à dix-sept heures."
+  },
+  "ary": {
+    "kicker": "أوقات الخدمة",
+    "title": "الوكالة ديال سانت إيتيان",
+    "days": "من التلات حتى للسبت",
+    "hours": "11:00 – 17:00",
+    "voice": "فسانت إيتيان، كنحلو من التلات للسبت، من حداش دالصباح تالخمسة دالعشية."
+  }
+}

@@ -6,11 +6,10 @@ import './landing-presentation.css';
 
 const base=import.meta.env.BASE_URL;
 const version='?v=raccord-20261218';
-const filmVersion='?v=destinations-v1-20261219';
 const poster=base+'kangourou-entree.webp'+version;
 const mediaFor=language=>{
- const stem=base+'presentation-destinations'+(language==='ary'?'-ary':'');
- return {film:stem+'.mp4'+filmVersion,fallback:stem+'.webm'+filmVersion};
+ const stem=base+'presentation-agence-20261221'+(language==='ary'?'-ary':'');
+ return {film:stem+'.mp4',fallback:stem+'.webm'};
 };
 
 function clearMedia(media){
@@ -150,9 +149,6 @@ function PresentationPlayer({t,film,fallback,code,takeArrival}){
    onClick={()=>start(player.current,false)}><Play size={23} fill="currentColor" aria-hidden="true"/></button>}
   {busy&&<button type="button" className="tg-fondu-play" aria-label={sound.stop}
    onClick={stop}><Square size={19} aria-hidden="true"/></button>}
-  {active&&<p className="tg-fondu-tracking-note">{code==='ary'
-   ?'التتبّع فالإنترنت مازال ما خدامش. سول الوكالة على الكولي ديالك.'
-   :'Le suivi en ligne n’est pas encore ouvert. Pour un colis, contactez votre agence.'}</p>}
   {active&&<div className="tg-fondu-controls" role="group" aria-label={label}>
    <div className="tg-fondu-timeline" aria-hidden="true"><i style={{transform:`scaleX(${progress})`}}/></div>
    <div className="tg-fondu-actions">
